@@ -49,7 +49,7 @@
   --island-accent-soft: rgba(var(--spice-rgb-button), 0.35);
 
   /* Inseln: Notch-Schwarz, halbtransparent, damit das Cover durchscheint */
-  --island-black: rgba(var(--spice-rgb-shadow), 0.8);
+  --island-black: rgba(var(--spice-rgb-shadow), 0.45); /* Desktop soll durchscheinen */
   --island-black-deep: rgba(var(--spice-rgb-shadow), 0.9);
   --island-blur: blur(24px) saturate(1.2);
   /* Karte auf der Insel: alpha(fgBackground, 0.05) wie NowPlayingRow */
@@ -210,6 +210,24 @@ body,
 .Root__right-sidebar-peekContent::before { background-image: var(--island-art); opacity: 0.32; }
 .Root__main-view > *,
 .Root__right-sidebar-peekContent > * { position: relative; z-index: 1; }
+
+/* ---------- Spotify 1.3.8: neue Struktur (Root__*-Klassen sind weg) -------- */
+.Root > div,
+#global-nav-bar,
+#Desktop_LeftSidebar_Id,
+.Root > div > div:has(> [data-testid="now-playing-bar"]),
+.YourLibraryX,
+#Desktop_PanelContainer_Id,
+#Desktop_PanelContainer_Id::before,
+#Desktop_PanelContainer_Id > div { background-color: transparent !important; }
+
+#Desktop_LeftSidebar_Id > nav > div,
+#main-view,
+.Root__right-sidebar-peek {
+  background-color: var(--island-black) !important;
+  border-radius: var(--island-radius);
+  box-shadow: inset 0 0 0 1px var(--island-line-soft);
+}
 
 /* ---------- Globale Navigation (oben) --------------------------------------- */
 .Root__globalNav {
