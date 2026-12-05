@@ -40,10 +40,21 @@ vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
     end))
   end,
 })
-vim.api.nvim_create_autocmd({ "InsertLeave", "FocusLost" }, {
+-- Esc speichert nur: rustfmt wuerde sonst halb getippte Zeilen umbauen (z.B. Komma am Ende loeschen)
+vim.api.nvim_create_autocmd("InsertLeave", {
   group = rust_grp,
   pattern = "*.rs",
-  nested = true, -- sonst feuern BufWritePre/Post nicht: kein rustfmt, kein cargo check
+  nested = true, -- sonst feuern BufWritePre/Post nicht: kein cargo check
+  callback = function(ev)
+    rust_timer:stop()
+    rust_save(ev.buf, false)
+  end,
+})
+-- rustfmt erst bei Fokusverlust (oder manuell mit :w)
+vim.api.nvim_create_autocmd("FocusLost", {
+  group = rust_grp,
+  pattern = "*.rs",
+  nested = true,
   callback = function(ev)
     rust_timer:stop()
     rust_save(ev.buf, true)
