@@ -8,3 +8,10 @@
 -- e.g. vim.api.nvim_del_augroup_by_name("lazyvim_wrap_spell")
 
 -- Transparenz macht jetzt catppuccin (lua/plugins/colorscheme.lua, <leader>uo).
+
+-- Rust: speichern beim Verlassen des Insert-Modus, damit cargo check/clippy (laeuft nur auf Dateien) sofort prueft.
+vim.api.nvim_create_autocmd({ "InsertLeave", "FocusLost" }, {
+  group = vim.api.nvim_create_augroup("rust_autosave", { clear = true }),
+  pattern = "*.rs",
+  command = "silent! update",
+})
