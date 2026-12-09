@@ -26,6 +26,8 @@ import urllib.request
 API = "https://lrclib.net/api"
 AGENT = "dynamic-island-shell (github.com/Gamecat-HD/Hyprland-Rice)"
 NONE_TTL = 7 * 24 * 3600
+# Kana, CJK, Hangul: Text in Originalschrift statt Romaji
+NATIVE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 STAMP = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 
 
@@ -39,6 +41,10 @@ def get(path: str, params: dict) -> object:
         if e.code == 404:
             return None
         raise
+
+
+def native(h: dict) -> bool:
+    return bool(NATIVE.search(h.get("syncedLyrics") or h.get("plainLyrics") or ""))
 
 
 def parse_lrc(text: str) -> list:
@@ -74,18 +80,20 @@ def lookup(artist: str, title: str, album: str, duration: float) -> dict:
     if duration > 0:
         params["duration"] = round(duration)
     hit = get("get", params)
-    if hit and (hit.get("syncedLyrics") or hit.get("plainLyrics")):
+    has_text = lambda h: bool(h and (h.get("syncedLyrics") or h.get("plainLyrics")))
+    if has_text(hit) and native(hit):
         return pack(hit)
 
-    # Ohne exakten Treffer (anderes Album, Dauer weicht ab): suchen und den
-    # Treffer mit passender Dauer nehmen, synchrone Texte bevorzugt
-    found = get("search", {"artist_name": artist, "track_name": title}) or []
+    # Kein exakter Treffer (anderes Album, Dauer weicht ab) oder nur Romaji:
+    # suchen und den Treffer mit passender Dauer nehmen, synchrone Texte und
+    # Originalschrift bevorzugt, bei Gleichstand der exakte Treffer
+    found = [hit] if has_text(hit) else []
+    found += [h for h in get("search", {"artist_name": artist, "track_name": title}) or [] if has_text(h)]
 
     def score(h: dict) -> tuple:
         off = abs((h.get("duration") or 0) - duration) if duration > 0 else 0
-        return (off > 4, not h.get("syncedLyrics"), off)
+        return (off > 4, not h.get("syncedLyrics"), not native(h), h is not hit, off)
 
-    found = [h for h in found if h.get("syncedLyrics") or h.get("plainLyrics")]
     return pack(min(found, key=score) if found else None)
 
 
