@@ -312,6 +312,7 @@ monitors.bind_workspaces()
 hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blur = true })
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" }) -- slurp
 hl.layer_rule({ match = { namespace = "hyprpicker" }, animation = "fade" })
+hl.layer_rule({ match = { namespace = "exit-animation" }, no_anim = true }) -- blendet selbst ein
 
 --------------------------------------------------------------------------------
 -- Autostart (nur beim Hyprland-Start, nicht bei jedem Reload)
