@@ -71,6 +71,26 @@ dynamic-island shell -d   # Shell starten
 
 Wo der Klon liegt, ist egal.
 
+### NixOS
+
+Die Flake bringt Pakete, Dienste, Schriften und die fertig gebaute CLI mit;
+die Configs selbst kommen weiter aus dem Klon (die Shell schreibt hinein, im
+schreibgeschuetzten Store ginge das nicht). In der eigenen System-Flake
+(nixos-unstable, x86_64):
+
+```nix
+inputs.rice = {
+  url = "github:Gamecat-HD/Hyprland-Rice";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# in der modules-Liste des nixosSystem:
+rice.nixosModules.default
+```
+
+Nach `nixos-rebuild switch` das Repo klonen und `./install.sh` ausfuehren (ohne
+`--install-deps`). Login-Screen und Benutzer richtest du selbst ein.
+
 ### Optionen
 
 | Option | Wirkung |

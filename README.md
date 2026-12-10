@@ -73,6 +73,26 @@ dynamic-island shell -d   # start the shell
 
 It doesn't matter where the clone lives.
 
+### NixOS
+
+The flake brings the packages, services, fonts and the prebuilt CLI; the
+configs themselves still come from the clone (the shell writes into them, so
+they can't live in the read-only store). In your system flake
+(nixos-unstable, x86_64):
+
+```nix
+inputs.rice = {
+  url = "github:Gamecat-HD/Hyprland-Rice";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# in the modules list of your nixosSystem:
+rice.nixosModules.default
+```
+
+After `nixos-rebuild switch`, clone the repo and run `./install.sh` (without
+`--install-deps`). The login screen and your user are up to you.
+
 ### Options
 
 | Option | Effect |
