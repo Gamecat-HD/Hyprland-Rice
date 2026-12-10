@@ -50,6 +50,8 @@ EXTRAS=0
 MONITORS_ONLY=0
 FAILED=0
 PATH_HINT=0
+# NixOS mit dem Modul aus flake.nix: CLI und Rust-Helfer liegen fertig im System
+NIX_CLI=/run/current-system/sw/bin/dynamic-island
 
 # Was aus config/ nach ~/.config gehoert (Pfade relativ zu beiden)
 DEPLOY_PATHS=(hypr quickshell/dynamic-island dynamic-island)
@@ -540,7 +542,9 @@ check_notifications() {
 link_files() {
     step "Befehle und Completions verlinken"
     # Der Symlink bleibt: Themes.qml findet ueber ihn die Farbschemata (bin/../src)
-    if [ -x "$DI_DIR/bin/dynamic-island-rs" ]; then
+    if [ -x "$NIX_CLI" ]; then
+        link "$NIX_CLI" "$BIN_DIR/dynamic-island"
+    elif [ -x "$DI_DIR/bin/dynamic-island-rs" ]; then
         link "$DI_DIR/bin/dynamic-island-rs" "$BIN_DIR/dynamic-island"
     else
         link "$DI_DIR/bin/dynamic-island" "$BIN_DIR/dynamic-island"
@@ -694,6 +698,10 @@ RUST_HELPERS=(dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-
 
 build_helpers() {
     step "Rust-Helfer bauen"
+    if [ -x "$NIX_CLI" ]; then
+        skip "kommen aus der Flake"
+        return 0
+    fi
     if ! command -v cargo >/dev/null 2>&1; then
         warn "cargo fehlt, die Shell nimmt die Python-Helfer"
         return 0
@@ -722,6 +730,10 @@ build_helpers() {
 
 check_helpers() {
     step "Rust-Helfer"
+    if [ -x "$NIX_CLI" ]; then
+        ok "aus der Flake"
+        return 0
+    fi
     local helper
     for helper in "${RUST_HELPERS[@]}"; do
         if [ -x "$BIN_DIR/$helper" ]; then
