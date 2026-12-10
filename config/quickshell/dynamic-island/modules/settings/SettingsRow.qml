@@ -509,6 +509,9 @@ Item {
                            : row.entry?.editor === "vpn" ? vpnEditor
                            : row.entry?.editor === "system" ? systemEditor
                            : row.entry?.editor === "account" ? accountEditor
+                           : row.entry?.editor === "users" ? usersEditor
+                           : row.entry?.editor === "useradd" ? userAddEditor
+                           : row.entry?.editor === "useredit" ? userEditEditor
                            : row.entry?.editor === "network" ? networkEditor
                            : row.entry?.editor === "bluetooth" ? bluetoothEditor
                            : row.entry?.editor === "wallpaperhero" ? heroEditor
@@ -579,6 +582,24 @@ Item {
             id: accountEditor
 
             AccountEditor {}
+        }
+
+        Component {
+            id: usersEditor
+
+            UsersEditor {}
+        }
+
+        Component {
+            id: userAddEditor
+
+            UserAddEditor {}
+        }
+
+        Component {
+            id: userEditEditor
+
+            UserEditEditor {}
         }
 
         Component {
