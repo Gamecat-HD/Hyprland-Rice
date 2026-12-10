@@ -69,7 +69,7 @@ PathView {
     preferredHighlightBegin: 0.5
     preferredHighlightEnd: 0.5
     highlightRangeMode: PathView.StrictlyEnforceRange
-    highlightMoveDuration: 180
+    highlightMoveDuration: 120
 
     // Mausrad blaettert durchs Karussell. Hi-Res-Raeder liefern Bruchteile
     // einer Rastung, deshalb aufsummieren (gleiches Muster wie im DatePanel).
