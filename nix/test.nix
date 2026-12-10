@@ -18,7 +18,7 @@ testers.runNixOSTest {
     home = "/home/anna"
     for f in ["hypr/hyprland.lua", "quickshell/dynamic-island/shell.qml", "hypr/scheme/current.lua"]:
         machine.succeed(f"runuser -u anna -- test -w {home}/.config/{f}")
-    machine.succeed(f"test -x {home}/.config/dynamic-island/scripts/hypr-profile")
+    machine.succeed(f"test -x {home}/.config/dynamic-island/scripts/rice-shell")
     machine.succeed(f"find {home}/Pictures/Wallpapers -name '*.*' | grep -q .")
 
     # die Shell laeuft in der Sitzung

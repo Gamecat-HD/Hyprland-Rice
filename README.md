@@ -161,11 +161,11 @@ Every monitor gets its own workspaces 1–10 (shown as 1–10 in the bar).
 
 ### 2. Keyboard
 
-`kbLayout = "de"` in `config/hypr/profiles/simple.lua` — `"us"` for a US keyboard.
+`kbLayout = "de"` in `config/hypr/rice.lua` — `"us"` for a US keyboard.
 
 ### 3. Programs
 
-The top of `config/hypr/profiles/simple.lua` (the `cfg` block) defines which apps the
+The top of `config/hypr/rice.lua` (the `cfg` block) defines which apps the
 keybinds launch: `kitty` (terminal), `zen-browser`, `codium` (editor),
 `dolphin` (files), `pavucontrol` (audio), `fuzzel` (launcher). Install what
 you're missing or replace it with your own program — otherwise the keybind
@@ -220,7 +220,7 @@ shows all keybinds; rebind or disable them under Settings > Keyboard shortcuts
 | `SUPER + ALT + D` | arrange desktop widgets (`Esc` = done) |
 | `CTRL + SUPER + ALT + R` | restart the shell |
 
-The defaults are at the bottom of `config/hypr/profiles/simple.lua` under
+The defaults are at the bottom of `config/hypr/rice.lua` under
 `Keybinds`; changes made in the settings are stored in
 `~/.config/dynamic-island/keybinds.json`.
 
@@ -279,16 +279,10 @@ own changes on GitHub: click **Fork** at the top right, then clone your fork.
 ## When something doesn't work
 
 * **What's missing?** `./install.sh --check`
-* **No bar / no wallpaper:** `hypr-profile status` shows what's running.
-  Usually `hypr-profile simple` or `CTRL + SUPER + ALT + R` helps. Error
-  messages: `qs -c dynamic-island log`.
-* **Profile switcher:** `CTRL + SUPER + SHIFT + P` cycles through
-  `simple`, `shell2` and `caelestia`. The other two are my tinkering profiles
-  and need shells that aren't in this repo — only `simple` makes sense for
-  you. Switched by accident? `hypr-profile simple`.
-* **Error in `simple.lua`:** for that session Hyprland falls back to the
-  full config of the `caelestia` profile (windows and keybinds work, the bar
-  is missing). Fix the error, then `hyprctl reload`.
+* **No bar / no wallpaper:** `CTRL + SUPER + ALT + R` restarts the shell.
+  Error messages: `qs -c dynamic-island log`.
+* **Error in `rice.lua`:** you only get `SUPER + Q` (terminal) and
+  `CTRL + ALT + Delete` (log out). Fix the error, then `hyprctl reload`.
 * **Empty boxes instead of icons:** the Material Symbols font is missing
   (`ttf-material-symbols-variable-git` from the AUR).
 * **Notifications don't arrive:** another daemon (mako, dunst, swaync) owns
@@ -327,18 +321,6 @@ media player), `ddcutil` (brightness via DDC/CI), `nordvpn` and `warp-cli`
 feature is missing.
 
 `./install.sh --check` tells you what's missing.
-
-## Profiles
-
-`~/.config/hypr/profile` decides which profile Hyprland loads:
-
-* `simple` — this rice with the dynamic-island shell (default)
-* `shell2` — test profile for a new shell (not in this repo)
-* `caelestia` — the full config with the Caelestia shell (not in here
-  either). Separate from this rice; its caelestia-cli config lives in
-  `config/caelestia/cli.json`.
-
-Switch: `hypr-profile toggle` or `CTRL + SUPER + SHIFT + P`.
 
 ## Credits and license
 

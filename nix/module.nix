@@ -95,7 +95,7 @@ in
     qt.enable = mkDefault true;
     qt.platformTheme = mkDefault "kde";
 
-    # dynamic-island, hypr-profile und theme-set verlinkt install.sh nach ~/.local/bin
+    # dynamic-island und theme-set verlinkt install.sh nach ~/.local/bin
     environment.localBinInPath = true;
     environment.sessionVariables = {
       # QtWebSockets steckt nicht im Quickshell-Paket, die Shell importiert es

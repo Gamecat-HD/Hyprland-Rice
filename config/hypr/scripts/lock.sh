@@ -2,7 +2,7 @@
 # Sitzung sperren: der Lockscreen der dynamic-island-Shell (modules/lock),
 # laeuft die Shell nicht, hyprlock (~/.config/hypr/hyprlock.conf).
 #
-# Benutzt von SUPER+L (profiles/simple.lua), hypridle (lock_cmd) und dem
+# Benutzt von SUPER+L (rice.lua), hypridle (lock_cmd) und dem
 # Power-Menue der Notch. Stuerzt die Shell bei gesperrter Sitzung ab, holt
 # SUPER+ALT+L hyprlock zur Rettung (allow_session_lock_restore).
 
