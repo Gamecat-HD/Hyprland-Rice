@@ -13,6 +13,13 @@ import qs.modules.services.wallpaper
 // man in der Auswahl blaettert – das vorgeschaute. Welche Animation, sagt
 // Config.wallpaper.transition (Auswahl im Menue).
 //
+// Beim Blaettern startet der Uebergang sofort (Bildschirm-Cache,
+// Wallpapers.displayFor – ~20 ms Dekodieren), ist kurz und bremst nur aus
+// (OutCubic statt InOut, damit gleich etwas passiert). Kommt der naechste
+// Schritt mitten hinein, wird der laufende abgeschlossen und der neue
+// beginnt. Still geht es, wenn nur die Datei wechselt, nicht das Bild
+// (Cache -> Original beim Setzen).
+//
 // Frueher hing der Hintergrund hier manchmal auf einem alten Bild: kam der
 // Pfad auf ein Bild zurueck, das die verdeckte Ebene noch fertig geladen
 // hatte, aenderte sich ihr `status` nicht mehr – das Signal, auf das der
@@ -31,12 +38,30 @@ Item {
 
     property string kind: "blende"
     property real progress: 1
+    // Laufender Uebergang ist einer beim Blaettern (kurz, OutCubic)
+    property bool quick: false
     readonly property bool transitioning: anim.running
 
     clip: true
 
     onPathChanged: stage.show(stage.path)
     Component.onCompleted: stage.show(stage.path)
+
+    // Vorschau zu Ende, das Bild aber dasselbe (gesetzt, was man gerade
+    // ansah): `current` aendert sich nicht, die Datei aber schon – vom
+    // Cache-Bild aufs Original. Per callLater: erst wenn `current` und
+    // `path` nachgezogen haben (Reihenfolge der Benachrichtigung)
+    function reshow(): void {
+        stage.show(stage.path);
+    }
+
+    Connections {
+        target: Wallpapers
+
+        function onShowPreviewChanged(): void {
+            Qt.callLater(stage.reshow);
+        }
+    }
 
     function show(p: string): void {
         if (p === "")
@@ -56,15 +81,23 @@ Item {
             stage.settle();
         }
 
-        if (stage.front.path === p) {
+        // Ein kleines Vorschaubild (Wallpapers.previewThumb) wird in seiner
+        // Groesse dekodiert statt in Monitoraufloesung
+        const shown = Wallpapers.displayFor(p);
+
+        // Vorne steht das Bild schon – in derselben Datei oder als Original
+        // (nie gegen das Cache-Bild zuruecktauschen)
+        if (stage.front.path === p && (stage.front.file === shown.file || stage.front.file === p)) {
             // Ein anderes Bild, das hinten noch laedt, wird nicht mehr gebraucht
-            stage.back.load("", false);
+            stage.back.load("", "", false);
             return;
         }
 
-        // Ein kleines Vorschaubild (Wallpapers.previewThumb) wird in seiner
-        // Groesse dekodiert statt in Monitoraufloesung
-        stage.back.load(p, Wallpapers.smallFor(p));
+        // Laedt hinten schon genau das: weiter warten statt neu anfangen
+        if (stage.back.path === p && stage.back.file === shown.file && !stage.back.ready)
+            return;
+
+        stage.back.load(p, shown.file, shown.small);
         if (stage.back.ready)
             stage.begin();
         // sonst geht es in planeReady weiter, sobald das Bild dekodiert ist
@@ -79,13 +112,16 @@ Item {
         const incoming = stage.back;
         // Beim Start der Shell gibt es noch kein altes Bild – einfach einblenden
         const first = stage.front.path === "";
-        stage.kind = first ? "blende" : Wallpapers.transitionFor(incoming.path);
+        // Ohne Animation, wenn nur die Datei des gleichen Bilds wechselt
+        // (Cache -> Original)
+        const same = stage.front.path === incoming.path;
+        stage.kind = first ? "blende" : same ? "aus" : Wallpapers.transitionFor(incoming.path);
         stage.front = incoming;
 
         const full = Math.max(0, Config.wallpaper.duration);
-        // Beim Blaettern in der Auswahl kurz halten, sonst laeuft jeder
-        // Pfeiltastendruck hinter der letzten Animation her
-        stage.play(Wallpapers.showPreview ? Math.min(full, 350) : full);
+        // Beim Blaettern kurz, sonst laeuft jeder Schritt hinter dem letzten her
+        stage.quick = Wallpapers.showPreview;
+        stage.play(stage.quick ? Math.min(full, 280) : full);
     }
 
     function play(duration: int): void {
@@ -96,15 +132,15 @@ Item {
 
         stage.progress = 0;
         anim.duration = duration;
-        anim.easing.type = stage.kind === "blende" || stage.kind === "zoom" ? Easing.OutCubic
-                                                                           : Easing.InOutCubic;
+        anim.easing.type = stage.quick || stage.kind === "blende" || stage.kind === "zoom" ? Easing.OutCubic
+                                                                                          : Easing.InOutCubic;
         anim.restart();
     }
 
     // Uebergang fertig: vorne steht das neue Bild, das alte wird freigegeben
     function settle(): void {
         stage.progress = 1;
-        stage.back.load("", false);
+        stage.back.load("", "", false);
     }
 
     NumberAnimation {
