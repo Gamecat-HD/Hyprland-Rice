@@ -259,6 +259,10 @@ Singleton {
         "system.info": { title: "System", desc: "Shell-Version, Updates und Rechner", editor: "system" },
         // Konto (AccountEditor): Profilbild, Name, Passwort ueber AccountsService
         "account.profile": { title: "Konto", editor: "account" },
+        // Andere Konten (UsersEditor und seine Unterseiten)
+        "users.list": { title: "Nutzer", editor: "users" },
+        "users.add": { title: "Nutzer hinzufügen", editor: "useradd", page: "users-add" },
+        "users.edit": { title: "Nutzer bearbeiten", editor: "useredit", page: "users-edit" },
         "system.updateCheckHours": {
             title: "Im Hintergrund nach Shell-Updates suchen alle", group: "Update-Suche", desc: "git fetch im Repo der Shell; 0 = nur bei offener Ansicht",
             min: 0, max: 24, step: 1, unit: "h"
@@ -394,7 +398,7 @@ Singleton {
 
     // Reihenfolge und Symbole der Gruppen im Menue (Material-Symbols-Namen).
     // Gruppen, die hier fehlen, haengt das Menue hinten an.
-    readonly property var sectionOrder: ["bar", "battery", "quick", "network", "bluetooth", "osd", "notch", "media", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "appearance", "wallpaper", "notifications", "vpn"]
+    readonly property var sectionOrder: ["bar", "battery", "quick", "network", "bluetooth", "osd", "notch", "media", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "users", "appearance", "wallpaper", "notifications", "vpn"]
     readonly property var sectionIcons: ({
         "bar": "space_dashboard",
         "battery": "battery_horiz_075",
@@ -415,7 +419,8 @@ Singleton {
         "wallpaper": "wallpaper_slideshow",
         "notifications": "notifications",
         "vpn": "vpn_key",
-        "account": "account_circle"
+        "account": "account_circle",
+        "users": "group"
     })
 
     readonly property var sectionMeta: ({
@@ -437,7 +442,8 @@ Singleton {
         "keybinds": "Tastenkürzel",
         "monitors": "Monitore",
         "system": "System",
-        "account": "Konto"
+        "account": "Konto",
+        "users": "Nutzer"
     })
 
     // Die Datei als einfaches Objekt – daraus baut das Einstellungs-Fenster
@@ -855,6 +861,13 @@ Singleton {
             // Update-Pruefung der Shell selbst (services/system/ShellUpdate.qml)
             property JsonObject account: JsonObject {
                 property string profile: ""
+            }
+
+            // nur Anker fuer die Editoren (UsersEditor, UserAddEditor, UserEditEditor)
+            property JsonObject users: JsonObject {
+                property string list: ""
+                property string add: ""
+                property string edit: ""
             }
 
             property JsonObject system: JsonObject {
