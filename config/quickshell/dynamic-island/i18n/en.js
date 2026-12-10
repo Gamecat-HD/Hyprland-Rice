@@ -1328,5 +1328,11 @@ var strings = {
     "Sitzung": "Session",
     "Standardkonto": "Standard account",
     "Wirklich abmelden?": "Really log out?",
-    "seit %1": "for %1"
+    "seit %1": "for %1",
+    // Boot-Animation
+    "Startbildschirm": "Boot screen",
+    "Netz": "Mesh",
+    "Orbit": "Orbit",
+    "Animation beim Hochfahren": "Startup animation",
+    "Gilt ab dem nächsten Start, fragt nach dem Passwort": "Applies from the next boot, asks for your password"
 };
