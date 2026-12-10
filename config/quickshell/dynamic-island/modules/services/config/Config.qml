@@ -38,6 +38,7 @@ Singleton {
     readonly property alias bluetooth: adapter.bluetooth
     readonly property alias battery: adapter.battery
     readonly property alias system: adapter.system
+    readonly property alias login: adapter.login
 
     // Schrift fuer alle Texte der Shell (Icons behalten Material Symbols)
     readonly property string font: adapter.appearance.font
@@ -52,7 +53,8 @@ Singleton {
     //          options: [...]     feste Auswahl (Chips) fuer Strings
     //          source             Auswahl samt Namen live statt `options`:
     //                             "batteries" (UPower-Akkus), "bootSplash"
-    //                             (Wert und Setzen ueber services/system/BootSplash.qml)
+    //                             (Wert und Setzen ueber services/system/BootSplash.qml),
+    //                             "loginStyles" (services/system/LoginScreen.qml), "screens"
     //          labels: {...}      Anzeigenamen der Optionen (sonst I18n.tr(Wert))
     //          min, max, step     Zahl mit Schieberegler; `unit` haengt hinten dran
     //          requires           Zeile nur aktiv, wenn erfuellt: "bar.battery"
@@ -200,6 +202,19 @@ Singleton {
         "lock.media": { title: "Medien-Karte", hidden: true },
         "lock.notifications": { title: "Nachrichten-Zähler" },
         "lock.layout": { title: "Anordnung", editor: "lock" },
+        // Login-Screen (NixOS, services/system/LoginScreen.qml)
+        "login.style": { title: "Stil", group: "Stil", source: "loginStyles", labels: { "streifen": "Streifen" } },
+        "login.screens": { title: "Eigene Login-Screens", desc: "Ordner mit einer Login.qml, sieht beim Anmelden dein Passwort", group: "Stil", editor: "login" },
+        "login.blur": { title: "Unschärfe", group: "Hintergrund", min: 0, max: 100, step: 5, unit: "%" },
+        "login.dim": { title: "Abdunkeln", group: "Hintergrund", min: 0, max: 80, step: 5, unit: "%" },
+        "login.accent": { title: "Akzentfarbe aus dem Wallpaper", group: "Hintergrund" },
+        "login.size": { title: "Größe", group: "Anzeige", min: 60, max: 150, step: 5, unit: "%" },
+        "login.clock": { title: "Uhr", group: "Anzeige" },
+        "login.date": { title: "Datum", group: "Anzeige" },
+        "login.session": { title: "Sitzungsauswahl", group: "Anzeige" },
+        "login.power": { title: "Neu starten und Herunterfahren", group: "Anzeige" },
+        "login.monitor": { title: "Anmeldung auf", group: "Bildschirme", source: "screens", labels: { "auto": "Automatisch" } },
+        "login.others": { title: "Andere Monitore", group: "Bildschirme", options: ["wallpaper", "schwarz"] },
         // Inaktivitaet (services/idle), ersetzt hypridle
         "idle.enabled": { title: "Automatisch sperren", group: "Sperren" },
         "idle.lockMinutes": {
@@ -376,7 +391,7 @@ Singleton {
 
     // Reihenfolge und Symbole der Gruppen im Menue (Material-Symbols-Namen).
     // Gruppen, die hier fehlen, haengt das Menue hinten an.
-    readonly property var sectionOrder: ["bar", "battery", "quick", "bluetooth", "osd", "notch", "media", "lock", "idle", "sounds", "keybinds", "monitors", "system", "account", "appearance", "wallpaper", "notifications", "vpn"]
+    readonly property var sectionOrder: ["bar", "battery", "quick", "bluetooth", "osd", "notch", "media", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "appearance", "wallpaper", "notifications", "vpn"]
     readonly property var sectionIcons: ({
         "bar": "space_dashboard",
         "battery": "battery_horiz_075",
@@ -386,6 +401,7 @@ Singleton {
         "notch": "web_asset",
         "media": "music_note",
         "lock": "lock",
+        "login": "login",
         "idle": "bedtime",
         "sounds": "notifications_active",
         "keybinds": "keyboard",
@@ -739,6 +755,23 @@ Singleton {
                 // Positionen von Uhr und Medien-Karte, leer = Standard
                 // (modules/lock/LockLayout.qml)
                 property var layout: ({})
+            }
+
+            // Login-Screen; login-screen-sync reicht den Abschnitt weiter
+            property JsonObject login: JsonObject {
+                property string style: "streifen"
+                // nur Anker fuer den Editor (LoginEditor)
+                property string screens: ""
+                property int blur: 0
+                property int dim: 0
+                property bool accent: true
+                property int size: 100
+                property bool clock: true
+                property bool date: true
+                property bool session: true
+                property bool power: true
+                property string monitor: "auto"
+                property string others: "wallpaper"
             }
 
             // Inaktivitaet (services/idle/Idle.qml), Zeiten in Minuten

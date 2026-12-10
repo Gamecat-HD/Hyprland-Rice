@@ -1335,5 +1335,21 @@ var strings = {
     "Welle": "Wave",
     "Orbit": "Orbit",
     "Animation beim Hochfahren": "Startup animation",
-    "Gilt ab dem nächsten Start, fragt nach dem Passwort": "Applies from the next boot, asks for your password"
+    "Gilt ab dem nächsten Start, fragt nach dem Passwort": "Applies from the next boot, asks for your password",
+    // Login-Screen
+    "Login-Screen": "Login screen",
+    "Stil, Hintergrund, Monitore": "Style, background, monitors",
+    "Streifen": "Stripes",
+    "Eigene Login-Screens": "Custom login screens",
+    "Ordner mit einer Login.qml, sieht beim Anmelden dein Passwort": "Folder with a Login.qml, sees your password when you log in",
+    "Unschärfe": "Blur",
+    "Abdunkeln": "Dim",
+    "Akzentfarbe aus dem Wallpaper": "Accent color from the wallpaper",
+    "Sitzungsauswahl": "Session picker",
+    "Neu starten und Herunterfahren": "Restart and shut down",
+    "Anmeldung auf": "Log in on",
+    "Andere Monitore": "Other monitors",
+    "Schwarz": "Black",
+    "schwarz": "black",
+    "Ordner hinzufügen": "Add folder"
 };

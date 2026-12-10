@@ -57,6 +57,7 @@ Surface {
         { key: "connect", title: "Bluetooth & VPN", desc: "Geräte, Meldungen, VPN-Anbieter", icon: "bluetooth", sections: ["bluetooth", "vpn"] },
         { key: "battery", title: "Akku", desc: "Anzeige, Warnungen, Verlauf", icon: "battery_charging_full", sections: ["battery"] },
         { key: "lock", title: "Sperren & Standby", desc: "Sperrbildschirm, Ruhezustand", icon: "lock_clock", sections: ["idle", "lock"] },
+        { key: "login", title: "Login-Screen", desc: "Stil, Hintergrund, Monitore", icon: "login", sections: ["login"] },
         { key: "monitors", title: "Monitore", desc: "Anordnung, Auflösung, Skalierung", icon: "monitor", sections: ["monitors"] },
         { key: "keybinds", title: "Tastenkürzel", desc: "Kürzel ansehen und ändern", icon: "keyboard", sections: ["keybinds"] },
         { key: "region", title: "Sprache & Region", desc: "Sprache, Uhrzeit", icon: "language", sections: ["region"] },
@@ -66,7 +67,7 @@ Surface {
     readonly property var sidebarGroups: [
         ["account"],
         ["look", "notch", "bar", "quick"],
-        ["alerts", "connect", "battery", "lock"],
+        ["alerts", "connect", "battery", "lock"].concat(LoginScreen.available ? ["login"] : []),
         ["monitors", "keybinds", "region"],
         ["plugins", "info"].map(k => k === "plugins" ? card.managerKey : k)
     ]
@@ -299,6 +300,9 @@ Surface {
         const pages = needle === "" ? card.currentSections
                                     : card.allSections.concat(Object.keys(card.pageTitles));
         for (const section of pages) {
+            // gibt es nur mit dem NixOS-Modul
+            if (section === "login" && !LoginScreen.available)
+                continue;
 
 
             // Zeilen dieser Seite: die eigenen Schluessel ohne die, die per
@@ -384,6 +388,10 @@ Surface {
             return { options: Power.targetChoices, labels: Power.targetLabels };
         case "bootSplash":
             return { options: BootSplash.look === "" ? [] : Object.keys(meta.labels), value: BootSplash.look };
+        case "loginStyles":
+            return { options: LoginScreen.styles };
+        case "screens":
+            return { options: ["auto"].concat(Quickshell.screens.map(s => s.name)) };
         default:
             return null;
         }
