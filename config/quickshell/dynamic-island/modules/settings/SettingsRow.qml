@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.services.config
 import qs.modules.services.plugins
+import qs.modules.services.system
 import qs.modules.widgets
 import qs.modules.settings.wallpaper
 
@@ -465,7 +466,7 @@ Item {
                     current: row.entry?.value
                     labelOf: row.optionLabel
                     fontOf: row.isFont ? (v => String(v)) : null
-                    onPicked: v => Plugins.set(row.entry.section, row.entry.key, v)
+                    onPicked: v => row.entry.id === "appearance.bootSplash" ? BootSplash.set(v) : Plugins.set(row.entry.section, row.entry.key, v)
                 }
 
                 // Sonstiger Wert: steht nur da

@@ -1332,6 +1332,7 @@ var strings = {
     // Boot-Animation
     "Startbildschirm": "Boot screen",
     "Netz": "Mesh",
+    "Welle": "Wave",
     "Orbit": "Orbit",
     "Animation beim Hochfahren": "Startup animation",
     "Gilt ab dem nächsten Start, fragt nach dem Passwort": "Applies from the next boot, asks for your password"

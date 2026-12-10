@@ -19,7 +19,6 @@ import qs.modules.settings.system
 //   System    – Hostname, Geraet, Distribution, Kernel, Firmware, CPU, GPU,
 //               RAM, Pakete, Laufzeit (SystemInfo)
 //   Software  – Shell-Commit, CLI, Quickshell, Qt, Hyprland
-//   Startbildschirm – Boot-Animation (BootSplashCard, nur mit `boot-splash`)
 //   Plugins   – wie viele geladen sind und welche
 //
 // SystemInfo liest seine festen Daten und ShellUpdate den Git-Stand, sobald
@@ -222,10 +221,6 @@ Item {
                 pending: !SystemInfo.loaded
                 last: true
             }
-        }
-
-        BootSplashCard {
-            width: parent.width
         }
 
         // ---- Plugins ----

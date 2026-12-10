@@ -51,7 +51,8 @@ Singleton {
     // Felder:  title, desc        Beschriftung
     //          options: [...]     feste Auswahl (Chips) fuer Strings
     //          source             Auswahl samt Namen live statt `options`:
-    //                             "batteries" (UPower-Akkus)
+    //                             "batteries" (UPower-Akkus), "bootSplash"
+    //                             (Wert und Setzen ueber services/system/BootSplash.qml)
     //          labels: {...}      Anzeigenamen der Optionen (sonst I18n.tr(Wert))
     //          min, max, step     Zahl mit Schieberegler; `unit` haengt hinten dran
     //          requires           Zeile nur aktiv, wenn erfuellt: "bar.battery"
@@ -312,6 +313,13 @@ Singleton {
         },
         "appearance.shadow": { title: "Schatten", group: "Oberfläche" },
         "appearance.clock": { title: "Uhrzeit", page: "region", options: ["24h", "12h"], labels: { "24h": "24 Stunden", "12h": "12 Stunden" } },
+        "appearance.bootSplash": {
+            group: "Startbildschirm",
+            title: "Animation beim Hochfahren",
+            desc: "Gilt ab dem nächsten Start, fragt nach dem Passwort",
+            source: "bootSplash",
+            labels: { "netz": "Netz", "welle": "Welle", "orbit": "Orbit", "fortschritt": "Fortschritt" }
+        },
         // Kopf der Seite Aussehen (modules/settings/wallpaper/WallpaperHero.qml):
         // das gesetzte Bild gross, Knoepfe Wallpaper/Farben – nur Anker
         "wallpaper.hero": { title: "Wallpaper", editor: "wallpaperhero" },
@@ -633,6 +641,8 @@ Singleton {
                 // 0 = deckend, 60 = stark durchscheinend (Prozent)
                 property int transparency: 0
                 property string clock: "24h"
+                // nur Anker der Zeile, der Wert kommt aus BootSplash.qml
+                property string bootSplash: ""
             }
 
             property JsonObject vpn: JsonObject {
