@@ -475,6 +475,8 @@ bind(
 				sleep 0.5
 			done
 			hyprctl dispatch 'hl.dsp.focus({ workspace = "special:music" })'
+			# NixOS: steam-run (bwrap --die-with-parent) beendet Spotify mit dieser Shell
+			wait
 		fi
 	]]),
 	desc("Spotify")
