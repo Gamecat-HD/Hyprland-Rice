@@ -228,7 +228,7 @@ hl.window_rule({
 -- Terminals, Bild-/Grafik-Apps und Spiele bleiben deckend
 hl.window_rule({
 	match = {
-		class = "kitty|foot|imv|swappy|krita|gimp|inkscape|blender|kdenlive|zen|firefox|"
+		class = "kitty|foot|imv|swappy|krita|gimp|inkscape|blender|kdenlive|zen|zen-beta|firefox|"
 			.. "(steam_app_(default|[0-9]+))|gamescope",
 	},
 	opaque = true,
