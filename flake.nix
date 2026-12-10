@@ -12,6 +12,9 @@
       packages.x86_64-linux.default = pkgs.callPackage ./nix/package.nix { };
 
       # alles, was ./install.sh unter Arch per --install-deps holt, samt Diensten
-      nixosModules.default = ./nix/module.nix;
+      nixosModules.default = import ./nix/module.nix self;
+
+      # VM: frisches System, Rebuild, fertig
+      checks.x86_64-linux.default = pkgs.callPackage ./nix/test.nix { inherit self; };
     };
 }

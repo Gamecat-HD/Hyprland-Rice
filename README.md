@@ -75,10 +75,7 @@ It doesn't matter where the clone lives.
 
 ### NixOS
 
-The flake brings the packages, services, fonts and the prebuilt CLI; the
-configs themselves still come from the clone (the shell writes into them, so
-they can't live in the read-only store). In your system flake
-(nixos-unstable, x86_64):
+No clone needed. In your system flake (nixos-unstable, x86_64):
 
 ```nix
 inputs.rice = {
@@ -86,12 +83,19 @@ inputs.rice = {
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
-# in the modules list of your nixosSystem:
+# add `rice` to the outputs arguments, then in the modules list of your nixosSystem:
 rice.nixosModules.default
+{ rice.users = [ "your-user" ]; }
 ```
 
-After `nixos-rebuild switch`, clone the repo and run `./install.sh` (without
-`--install-deps`). The login screen and your user are up to you.
+After `nixos-rebuild switch`, log in to the Hyprland session — packages,
+services, fonts and configs are in place. Whatever was in the way is in
+`~/backups/`. The login screen is up to you.
+
+Update with `nix flake update rice` and another rebuild. That replaces the
+files from this repo in `~/.config` (the old ones go to `~/backups/`); what you
+set in the settings window stays. To edit the configs themselves, leave
+`rice.users` out, clone the repo and run `./install.sh` instead.
 
 ### Options
 
