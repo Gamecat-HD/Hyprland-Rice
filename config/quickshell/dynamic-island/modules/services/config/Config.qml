@@ -236,7 +236,10 @@ Singleton {
         "idle.media": { title: "Nicht bei laufender Musik", group: "Ausnahmen", requires: "idle.enabled" },
         "idle.fullscreen": { title: "Nicht bei Vollbild-Apps", group: "Ausnahmen", requires: "idle.enabled" },
         "idle.lockOnSleep": { title: "Vor dem Ruhezustand sperren", group: "Sperren" },
-        // Bluetooth (services/bluetooth); den Adapter waehlt das Bluetooth-Panel
+        // Netzwerk (NetworkEditor) und Bluetooth (BluetoothEditor, dort auch der
+        // Adapter): `wifi` und `devices` sind nur die Anker der Editoren
+        "network.wifi": { title: "Netzwerk", desc: "WLAN und LAN", editor: "network" },
+        "bluetooth.devices": { title: "Geräte", editor: "bluetooth" },
         "bluetooth.adapter": { hidden: true },
         "bluetooth.autoConnect": { hidden: true },
         "bluetooth.notify": { title: "Verbinden und Trennen melden", group: "Meldungen", desc: "Nur was von allein passiert, nicht Klicks im Panel" },
@@ -391,11 +394,12 @@ Singleton {
 
     // Reihenfolge und Symbole der Gruppen im Menue (Material-Symbols-Namen).
     // Gruppen, die hier fehlen, haengt das Menue hinten an.
-    readonly property var sectionOrder: ["bar", "battery", "quick", "bluetooth", "osd", "notch", "media", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "appearance", "wallpaper", "notifications", "vpn"]
+    readonly property var sectionOrder: ["bar", "battery", "quick", "network", "bluetooth", "osd", "notch", "media", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "appearance", "wallpaper", "notifications", "vpn"]
     readonly property var sectionIcons: ({
         "bar": "space_dashboard",
         "battery": "battery_horiz_075",
         "quick": "dashboard_customize",
+        "network": "wifi",
         "bluetooth": "bluetooth",
         "osd": "volume_up",
         "notch": "web_asset",
@@ -418,6 +422,7 @@ Singleton {
         "bar": "Leiste",
         "battery": "Akku",
         "quick": "Schnelleinstellungen",
+        "network": "Netzwerk",
         "bluetooth": "Bluetooth",
         "osd": "Regler am Rand",
         "notifications": "Benachrichtigungen",
@@ -786,8 +791,15 @@ Singleton {
                 property bool lockOnSleep: true
             }
 
+            // Seite "Netzwerk": nur Anker fuer den Editor (NetworkEditor)
+            property JsonObject network: JsonObject {
+                property string wifi: ""
+            }
+
             // Bluetooth (services/bluetooth/BluetoothService.qml)
             property JsonObject bluetooth: JsonObject {
+                // Nur Anker fuer den Editor (BluetoothEditor)
+                property string devices: ""
                 // adapterId ("hci1"), leer = automatisch
                 property string adapter: ""
                 property bool notify: true
@@ -795,7 +807,7 @@ Singleton {
                 property int lowBattery: 15
                 property int scanSeconds: 60
                 // Adressen ("AA:BB:…") der Geraete, die automatisch verbunden
-                // werden; schaltet das Geraetemenue im Bluetooth-Panel
+                // werden; schaltet die Bluetooth-Seite der Einstellungen
                 property list<string> autoConnect: []
             }
 
