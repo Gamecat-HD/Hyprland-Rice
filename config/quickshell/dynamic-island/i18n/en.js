@@ -578,7 +578,6 @@ var strings = {
     "Nicht stören, Alle löschen": "Do not disturb, Clear all",
     "nicht verbunden": "not connected",
     "Nicht verbunden · zuletzt gesehen %1": "Not connected · last seen %1",
-    "Nicht verwaltet": "Unmanaged",
     "Nichts": "Nothing",
     "Nichts ausgewählt": "Nothing selected",
     "Nichts gefunden": "Nothing found",
