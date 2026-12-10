@@ -194,7 +194,10 @@ copy_tracked() {  # copy_tracked <rel> <ziel> — config/<rel> nach <ziel> kopie
     # ueberschreiben oder es aufblaehen. Ohne Git (z. B. Zip) alles kopieren.
     local rel="$1" dst="$2" f n=0
     if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        run cp -a "$SRC_DIR/$rel/." "$dst/"
+        # ohne -a: im Nix-Store ist alles schreibgeschuetzt und von 1970 – mit
+        # gleichem Datum hielte Qt nach einem Update seinen QML-Cache fuer aktuell
+        run cp -r "$SRC_DIR/$rel/." "$dst/"
+        run chmod -R u+w "$dst"
         return
     fi
     while IFS= read -r -d '' f; do
@@ -672,7 +675,7 @@ kitty_setup() {
         # Ein frueherer Symlink zeigt auf die Quelle selbst – cp wuerde scheitern
         [ -L "$dst" ] && run rm -f "$dst"
         run mkdir -p "$(dirname "$dst")"
-        run cp "$src" "$dst"
+        run install -m644 "$src" "$dst"
         ok "$(short "$dst") kopiert"
     else
         link "$src" "$dst"

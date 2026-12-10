@@ -73,10 +73,7 @@ Wo der Klon liegt, ist egal.
 
 ### NixOS
 
-Die Flake bringt Pakete, Dienste, Schriften und die fertig gebaute CLI mit;
-die Configs selbst kommen weiter aus dem Klon (die Shell schreibt hinein, im
-schreibgeschuetzten Store ginge das nicht). In der eigenen System-Flake
-(nixos-unstable, x86_64):
+Ganz ohne Klon. In der eigenen System-Flake (nixos-unstable, x86_64):
 
 ```nix
 inputs.rice = {
@@ -84,12 +81,19 @@ inputs.rice = {
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
-# in der modules-Liste des nixosSystem:
+# `rice` bei den outputs-Argumenten ergaenzen, dann in der modules-Liste des nixosSystem:
 rice.nixosModules.default
+{ rice.users = [ "dein-benutzer" ]; }
 ```
 
-Nach `nixos-rebuild switch` das Repo klonen und `./install.sh` ausfuehren (ohne
-`--install-deps`). Login-Screen und Benutzer richtest du selbst ein.
+Nach `nixos-rebuild switch` in der Hyprland-Sitzung anmelden — Pakete, Dienste,
+Schriften und Configs sind da. Was im Weg lag, liegt in `~/backups/`. Den
+Login-Screen richtest du selbst ein.
+
+Updates: `nix flake update rice` und neu bauen. Das ersetzt die Dateien aus
+diesem Repo in `~/.config` (die alten landen in `~/backups/`); was du im
+Einstellungsfenster gesetzt hast, bleibt. Wer die Configs selbst bearbeiten
+will, laesst `rice.users` weg, klont das Repo und nimmt `./install.sh`.
 
 ### Optionen
 
