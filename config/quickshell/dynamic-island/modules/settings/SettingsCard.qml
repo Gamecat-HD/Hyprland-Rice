@@ -49,6 +49,7 @@ Surface {
     // Eine Kategorie zeigt ihre Abschnitte untereinander, je mit Ueberschrift.
     readonly property var categories: [
         { key: "account", title: "Konto", desc: "Profilbild, Name, Passwort", icon: "account_circle", sections: ["account"] },
+        { key: "users", title: "Nutzer", desc: "Konten auf diesem Rechner", icon: "group", sections: ["users"] },
         { key: "network", title: "Netzwerk", desc: "WLAN, LAN, VPN", icon: "wifi", sections: ["network", "vpn"] },
         { key: "bluetooth", title: "Bluetooth", desc: "Geräte, Kopplung, Meldungen", icon: "bluetooth", sections: ["bluetooth"] },
         { key: "look", title: "Aussehen", desc: "Wallpaper, Farben, Transparenz", icon: "palette", sections: ["wallpaper", "appearance"] },
@@ -66,7 +67,7 @@ Surface {
     ]
     // Die Leiste in Gruppen (Schluessel aus categories, dazu die Plugin-Verwaltung)
     readonly property var sidebarGroups: [
-        ["account"],
+        ["account", "users"],
         ["network", "bluetooth"],
         ["look", "notch", "bar", "quick"],
         ["alerts", "battery", "lock"].concat(LoginScreen.available ? ["login"] : []),
@@ -79,10 +80,12 @@ Surface {
     }
     // Seiten ohne eigenen shell.json-Abschnitt (nur Zeilen mit meta.page)
     readonly property var pageTitles: ({ "region": "Sprache & Region", "notch-media": "Medien", "notch-control": "Steuerung",
-                                         "notch-notifications": "Benachrichtigungen", "notch-system": "System" })
+                                         "notch-notifications": "Benachrichtigungen", "notch-system": "System",
+                                         "users-add": "Nutzer hinzufügen", "users-edit": "Nutzer bearbeiten" })
     // Unterseiten (Zeilen mit meta.sub oeffnen sie): Seite -> Kategorie fuer Zurueck und Leiste
     readonly property var subParents: ({ "notch-media": "notch", "notch-control": "notch",
-                                         "notch-notifications": "notch", "notch-system": "notch" })
+                                         "notch-notifications": "notch", "notch-system": "notch",
+                                         "users-add": "users", "users-edit": "users" })
     // Abschnitte aus shell.json, die keiner Kategorie gehoeren, landen unter Info
     readonly property var categorySections: {
         const known = [].concat(...card.categories.map(c => c.sections));
@@ -299,8 +302,9 @@ Surface {
             return i < 0 ? order.length : i;
         };
 
+        // Die Formulare der Nutzer-Seite sind keine Suchtreffer
         const pages = needle === "" ? card.currentSections
-                                    : card.allSections.concat(Object.keys(card.pageTitles));
+                                    : card.allSections.concat(Object.keys(card.pageTitles).filter(p => !p.startsWith("users-")));
         for (const section of pages) {
             // gibt es nur mit dem NixOS-Modul
             if (section === "login" && !LoginScreen.available)
@@ -406,7 +410,7 @@ Surface {
     // Caelestia; nur die Tastatur der Tastenkuerzel nimmt die ganze Breite.
     readonly property var fullEditors: ["keybinds"]
     // Editoren, die sich samt Containern selbst zeichnen (GroupCard.bare)
-    readonly property var bareEditors: ["system", "monitors", "keybinds", "wallpaperhero", "account", "network", "bluetooth"]
+    readonly property var bareEditors: ["system", "monitors", "keybinds", "wallpaperhero", "account", "users", "useradd", "useredit", "network", "bluetooth"]
     readonly property real columnWidth: Math.min(card.listRoom, 760)
     readonly property var groupCards: {
         const out = [];
