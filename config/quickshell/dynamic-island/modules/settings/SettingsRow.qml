@@ -501,6 +501,7 @@ Item {
             sourceComponent: row.entry?.editor === "quick" ? quickEditor
                            : row.entry?.editor === "desktop" ? desktopEditor
                            : row.entry?.editor === "lock" ? lockEditor
+                           : row.entry?.editor === "login" ? loginEditor
                            : row.entry?.editor === "sounds" ? soundsEditor
                            : row.entry?.editor === "battery" ? batteryEditor
                            : row.entry?.editor === "keybinds" ? keybindsEditor
@@ -522,6 +523,12 @@ Item {
             id: lockEditor
 
             LockLayoutEditor {}
+        }
+
+        Component {
+            id: loginEditor
+
+            LoginEditor {}
         }
 
         Component {
