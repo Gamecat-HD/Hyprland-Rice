@@ -9,6 +9,18 @@
 
 classes='^[Ss]potify$'
 
+# NixOS: Animation ueber den Bildschirm legen (/etc/nixos/boot-splash). Sie
+# muss einmal durchlaufen, denn mit der Sitzung endet auch sie.
+anim= shown=
+case "$1" in reboot|poweroff)
+    if command -v exit-animation >/dev/null; then
+        exit-animation "$1" >/dev/null 2>&1 &
+        anim=$!
+        sleep 3 &
+        shown=$!
+    fi ;;
+esac
+
 addrs=$(hyprctl -j clients | jq -r --arg re "$classes" \
     '.[] | select((.class | test($re)) or (.initialTitle | test("^Spotify"))) | .address')
 
@@ -33,7 +45,9 @@ done
 
 case "$1" in
     logout) hyprctl dispatch 'hl.dsp.exit()' ;;
-    reboot) systemctl reboot ;;
-    poweroff) systemctl poweroff ;;
+    reboot|poweroff)
+        [ -n "$shown" ] && wait "$shown"
+        # klappt es nicht, den Bildschirm wieder freigeben
+        systemctl "$1" || { [ -n "$anim" ] && kill "$anim"; } ;;
     *) echo "usage: $0 logout|reboot|poweroff" >&2; exit 1 ;;
 esac
