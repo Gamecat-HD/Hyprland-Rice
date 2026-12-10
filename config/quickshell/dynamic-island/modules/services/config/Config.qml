@@ -53,7 +53,8 @@ Singleton {
     //          options: [...]     feste Auswahl (Chips) fuer Strings
     //          source             Auswahl samt Namen live statt `options`:
     //                             "batteries" (UPower-Akkus), "bootSplash"
-    //                             (Wert und Setzen ueber services/system/BootSplash.qml),
+    //                             (Wert und Setzen ueber services/system/BootSplash.qml,
+    //                             `splash` nennt den Schluessel dort),
     //                             "loginStyles" (services/system/LoginScreen.qml), "screens"
     //          labels: {...}      Anzeigenamen der Optionen (sonst I18n.tr(Wert))
     //          min, max, step     Zahl mit Schieberegler; `unit` haengt hinten dran
@@ -336,11 +337,28 @@ Singleton {
         "appearance.shadow": { title: "Schatten", group: "Oberfläche" },
         "appearance.clock": { title: "Uhrzeit", page: "region", options: ["24h", "12h"], labels: { "24h": "24 Stunden", "12h": "12 Stunden" } },
         "appearance.bootSplash": {
-            group: "Startbildschirm",
+            group: "Start und Ausschalten",
             title: "Animation beim Hochfahren",
             desc: "Gilt ab dem nächsten Start, fragt nach dem Passwort",
             source: "bootSplash",
+            splash: "bootSplash",
             labels: { "netz": "Netz", "welle": "Welle", "orbit": "Orbit", "fortschritt": "Fortschritt" }
+        },
+        "appearance.exitSplash": {
+            group: "Start und Ausschalten",
+            title: "Animation beim Ausschalten",
+            desc: "Fragt nach dem Passwort",
+            source: "bootSplash",
+            splash: "exitSplash",
+            labels: { "punkte": "Punkte", "staub": "Staub", "roehre": "Röhre", "einklappen": "Einklappen", "sog": "Sog" }
+        },
+        "appearance.rebootSplash": {
+            group: "Start und Ausschalten",
+            title: "Animation beim Neustart",
+            desc: "Fragt nach dem Passwort",
+            source: "bootSplash",
+            splash: "rebootSplash",
+            labels: { "kreisel": "Kreisel", "neuaufbau": "Neuaufbau", "netzwelle": "Netzwelle" }
         },
         // Kopf der Seite Aussehen (modules/settings/wallpaper/WallpaperHero.qml):
         // das gesetzte Bild gross, Knoepfe Wallpaper/Farben – nur Anker
@@ -668,8 +686,10 @@ Singleton {
                 // 0 = deckend, 60 = stark durchscheinend (Prozent)
                 property int transparency: 0
                 property string clock: "24h"
-                // nur Anker der Zeile, der Wert kommt aus BootSplash.qml
+                // nur Anker der Zeilen, die Werte kommen aus BootSplash.qml
                 property string bootSplash: ""
+                property string exitSplash: ""
+                property string rebootSplash: ""
             }
 
             property JsonObject vpn: JsonObject {

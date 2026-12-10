@@ -393,7 +393,7 @@ Surface {
         case "batteries":
             return { options: Power.targetChoices, labels: Power.targetLabels };
         case "bootSplash":
-            return { options: BootSplash.look === "" ? [] : Object.keys(meta.labels), value: BootSplash.look };
+            return { options: BootSplash.looks[meta.splash] ? Object.keys(meta.labels) : [], value: BootSplash.looks[meta.splash] };
         case "loginStyles":
             return { options: LoginScreen.styles };
         case "screens":

@@ -466,7 +466,7 @@ Item {
                     current: row.entry?.value
                     labelOf: row.optionLabel
                     fontOf: row.isFont ? (v => String(v)) : null
-                    onPicked: v => row.entry.id === "appearance.bootSplash" ? BootSplash.set(v) : Plugins.set(row.entry.section, row.entry.key, v)
+                    onPicked: v => row.entry.section === "appearance" && row.entry.key in BootSplash.args ? BootSplash.set(row.entry.key, v) : Plugins.set(row.entry.section, row.entry.key, v)
                 }
 
                 // Sonstiger Wert: steht nur da
