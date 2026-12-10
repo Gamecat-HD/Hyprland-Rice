@@ -11,7 +11,7 @@ import qs.modules.services.media
 import qs.modules.services.system
 
 // Inaktivitaet: abdunkeln -> sperren -> Bildschirme aus -> (optional) Ruhezustand.
-// Ersetzt hypridle im simple-Profil (hyprland.lua startet es dort nicht).
+// Ersetzt hypridle (startet nur, wenn die Shell es nicht tut: scripts/rice-shell).
 //
 // Gesperrt wird ueber hypr/scripts/lock.sh (Shell-Lock, sonst hyprlock), auch
 // vor dem Ruhezustand und bei `loginctl lock-session`. idlehelper.py haelt den

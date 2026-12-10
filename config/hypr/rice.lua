@@ -1,25 +1,13 @@
--- Profil "simple" — schlanke Hyprland-Config ohne Caelestia und ohne Quickshell.
+-- Die Rice: alle Hyprland-Einstellungen in einer Datei, die wichtigsten
+-- Stellschrauben oben in `cfg`. Geladen von hyprland.lua.
 --
--- Bewusst EINE Datei mit allen wichtigen Stellschrauben oben in `cfg`.
--- Haengt an nichts aus ~/.config/hypr/hyprland/ (das gehoert zum Caelestia-Profil),
--- laeuft also auch dann noch, wenn dort etwas kaputt ist.
---
--- Die Shell dieses Profils ist die eigene Quickshell-Config "dynamic-island"
--- (~/.config/quickshell/dynamic-island, zeichnet Wallpaper + Bar). Ihr Name steht NICHT
--- hier, sondern in ~/.local/bin/hypr-profile (Tabelle PROFILE_SHELL oben im
--- Script); Autostart und die Shell-Keybinds unten rufen nur dieses Script auf,
--- damit es genau eine Stelle gibt, die weiss welche Shell zu welchem Profil gehoert.
---
--- Was die Shell (noch) nicht abdeckt und dieses Profil deshalb nicht hat:
--- Notifications, OSDs fuer Lautstaerke/Helligkeit, Sidebar, Launcher-Overlay.
--- Launcher = fuzzel, Lockscreen = hyprlock.
---
--- Umschalten: hypr-profile <name>   (oder CTRL + SUPER + SHIFT + P)
+-- Leiste, Wallpaper, Launcher, Benachrichtigungen und Sperrbildschirm kommen von
+-- der Shell dynamic-island (~/.config/quickshell/dynamic-island).
 
 local home = os.getenv("HOME")
 local monitors = require("monitor-setup")
 local pick = require("apps")
-local hyprProfile = home .. "/.local/bin/hypr-profile"
+local riceShell = home .. "/.config/dynamic-island/scripts/rice-shell"
 
 --------------------------------------------------------------------------------
 -- Farben
@@ -333,9 +321,7 @@ hl.on("hyprland.start", function()
 	-- Papierkorb aufraeumen
 	hl.exec_cmd("trash-empty -f 30")
 
-	-- Shell dieses Profils starten (Zuordnung steht in hypr-profile):
-	-- beendet die Shell eines anderen Profils und faehrt dynamic-island hoch.
-	hl.exec_cmd(hyprProfile .. " shell-sync")
+	hl.exec_cmd(riceShell .. " start")
 end)
 
 --------------------------------------------------------------------------------
@@ -366,13 +352,9 @@ end
 -- tauchen dort nicht auf; gleicher Text in derselben
 -- Gruppe wird zu einer Zeile mit mehreren Kuerzeln zusammengefasst.
 -- bind() merkt sich die Aktion beschriebener Binds, damit die Uebersicht sie
--- per Klick ausloesen kann (bind_described/run_keybind in ../hyprland.lua).
+-- per Klick ausloesen kann (bind_described/run_keybind in hyprland.lua).
 -- Neu belegte/abgeschaltete Binds und die Binds der Plugins kommen aus der
--- Shell (keybinds_from_shell, sync_keybinds() in ../hyprland.lua).
-keybinds_from_shell = true
--- Sperren/Displays aus/ScreenSaver-Inhibit macht die Shell (services/idle),
--- hypridle laeuft hier nicht (hyprland.lua, hypr-profile sync_idle)
-idle_from_shell = true
+-- Shell (sync_keybinds() in hyprland.lua).
 local bind = bind_described
 local group = ""
 local function desc(text, opts, label, part)
@@ -555,10 +537,7 @@ bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("dynamic-island wallpaper -r"), desc("
 -- bringen die Plugins `wallhaven`/`desktop` selbst mit (Manifest `keybinds`)
 bind("CTRL + SUPER + SHIFT + T", hl.dsp.exec_cmd("dynamic-island scheme set -r"), desc("Zufälliges Farbschema"))
 
--- Shell dieses Profils neu starten / beenden
+-- Shell neu starten / beenden
 group = "Shell"
-bind("CTRL + SUPER + ALT + R", hl.dsp.exec_cmd(hyprProfile .. " shell-restart"), desc("Shell neu starten", { release = true }))
-bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd(hyprProfile .. " shell-kill"), desc("Shell beenden", { release = true }))
-
--- Hinweis: Der Profil-Umschalter CTRL + SUPER + SHIFT + P wird in ../hyprland.lua
--- gesetzt und gilt damit in beiden Profilen.
+bind("CTRL + SUPER + ALT + R", hl.dsp.exec_cmd(riceShell .. " restart"), desc("Shell neu starten", { release = true }))
+bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd(riceShell .. " kill"), desc("Shell beenden", { release = true }))
