@@ -49,12 +49,13 @@ Surface {
     // Eine Kategorie zeigt ihre Abschnitte untereinander, je mit Ueberschrift.
     readonly property var categories: [
         { key: "account", title: "Konto", desc: "Profilbild, Name, Passwort", icon: "account_circle", sections: ["account"] },
+        { key: "network", title: "Netzwerk", desc: "WLAN, LAN, VPN", icon: "wifi", sections: ["network", "vpn"] },
+        { key: "bluetooth", title: "Bluetooth", desc: "Geräte, Kopplung, Meldungen", icon: "bluetooth", sections: ["bluetooth"] },
         { key: "look", title: "Aussehen", desc: "Wallpaper, Farben, Transparenz", icon: "palette", sections: ["wallpaper", "appearance"] },
         { key: "notch", title: "Notch", desc: "Layout, Anzeigen, Medien", icon: "top_panel_open", sections: ["notch", "media"] },
         { key: "bar", title: "Leiste", desc: "Workspaces, Module, Regler am Rand", icon: "web_asset", sections: ["bar", "osd"] },
         { key: "quick", title: "Schnelleinstellungen", desc: "Kacheln und ihre Anordnung", icon: "dashboard_customize", sections: ["quick"] },
         { key: "alerts", title: "Benachrichtigungen", desc: "Mitteilungen, Klänge", icon: "notifications", sections: ["notifications", "sounds"] },
-        { key: "connect", title: "Bluetooth & VPN", desc: "Geräte, Meldungen, VPN-Anbieter", icon: "bluetooth", sections: ["bluetooth", "vpn"] },
         { key: "battery", title: "Akku", desc: "Anzeige, Warnungen, Verlauf", icon: "battery_charging_full", sections: ["battery"] },
         { key: "lock", title: "Sperren & Standby", desc: "Sperrbildschirm, Ruhezustand", icon: "lock_clock", sections: ["idle", "lock"] },
         { key: "login", title: "Login-Screen", desc: "Stil, Hintergrund, Monitore", icon: "login", sections: ["login"] },
@@ -66,8 +67,9 @@ Surface {
     // Die Leiste in Gruppen (Schluessel aus categories, dazu die Plugin-Verwaltung)
     readonly property var sidebarGroups: [
         ["account"],
+        ["network", "bluetooth"],
         ["look", "notch", "bar", "quick"],
-        ["alerts", "connect", "battery", "lock"].concat(LoginScreen.available ? ["login"] : []),
+        ["alerts", "battery", "lock"].concat(LoginScreen.available ? ["login"] : []),
         ["monitors", "keybinds", "region"],
         ["plugins", "info"].map(k => k === "plugins" ? card.managerKey : k)
     ]
@@ -404,7 +406,7 @@ Surface {
     // Caelestia; nur die Tastatur der Tastenkuerzel nimmt die ganze Breite.
     readonly property var fullEditors: ["keybinds"]
     // Editoren, die sich samt Containern selbst zeichnen (GroupCard.bare)
-    readonly property var bareEditors: ["system", "monitors", "keybinds", "wallpaperhero", "account"]
+    readonly property var bareEditors: ["system", "monitors", "keybinds", "wallpaperhero", "account", "network", "bluetooth"]
     readonly property real columnWidth: Math.min(card.listRoom, 760)
     readonly property var groupCards: {
         const out = [];
