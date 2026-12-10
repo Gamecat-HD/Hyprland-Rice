@@ -325,6 +325,10 @@ Surface {
                 // Schluessel, die woanders bedient werden (meta.hidden)
                 if (meta?.hidden)
                     continue;
+                const live = card.liveOptions(meta);
+                // Auswahl, die es auf diesem Rechner nicht gibt
+                if (live?.options.length === 0)
+                    continue;
                 const entry = {
                     id,
                     section: row.section,
@@ -332,13 +336,13 @@ Surface {
                     page: section,
                     key,
                     group: meta?.group ?? "",
-                    value: row.value,
+                    value: live?.value ?? row.value,
                     title: meta?.title ? I18n.tr(meta.title) : key,
                     // Ohne Eintrag in der Tabelle: ehrlich sagen,
                     // dass der Schluessel neu ist
                     desc: meta?.desc ? I18n.tr(meta.desc) : (meta ? "" : I18n.tr("Schlüssel \"%1\" aus shell.json").arg(key)),
-                    options: card.liveOptions(meta)?.options ?? meta?.options ?? null,
-                    labels: card.liveOptions(meta)?.labels ?? meta?.labels ?? null,
+                    options: live?.options ?? meta?.options ?? null,
+                    labels: live?.labels ?? meta?.labels ?? null,
                     min: meta?.min,
                     max: meta?.max,
                     step: meta?.step,
@@ -378,6 +382,8 @@ Surface {
         switch (meta?.source ?? "") {
         case "batteries":
             return { options: Power.targetChoices, labels: Power.targetLabels };
+        case "bootSplash":
+            return { options: BootSplash.look === "" ? [] : Object.keys(meta.labels), value: BootSplash.look };
         default:
             return null;
         }
