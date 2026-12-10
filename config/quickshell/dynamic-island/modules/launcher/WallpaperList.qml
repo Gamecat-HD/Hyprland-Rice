@@ -81,7 +81,9 @@ Carousel {
             Wallpapers.preview(view.currentPath);
     }
 
-    onCurrentIndexChanged: Qt.callLater(view.pushPreview)
+    // Am Pfad, nicht am Index: beim Suchen bleibt der Index auf 0, waehrend dort
+    // ein anderes Bild landet
+    onCurrentPathChanged: Qt.callLater(view.pushPreview)
 
     delegate: Item {
         id: item
