@@ -265,8 +265,6 @@ Singleton {
             return I18n.tr("Verbinde…");
         if (dev.state === "unavailable")
             return I18n.tr("Kein Kabel");
-        if (dev.state === "unmanaged")
-            return I18n.tr("Nicht verwaltet");
         return I18n.tr("Getrennt");
     }
 
@@ -469,7 +467,7 @@ Singleton {
                         const f = root.splitTerse(line.slice(4));
                         if (f[1] === "wifi" && f[2] === "connected")
                             wifiDevice = f[0];
-                        if (f[1] !== "ethernet")
+                        if (f[1] !== "ethernet" || f[2] === "unmanaged")  // z. B. vboxnet0
                             continue;
                         const state = f[2] ?? "";
                         wired.push({
@@ -478,7 +476,7 @@ Singleton {
                             connection: f[3] ?? "",
                             connected: state === "connected",
                             connecting: state.startsWith("connecting"),
-                            available: state !== "unavailable" && state !== "unmanaged"
+                            available: state !== "unavailable"
                         });
                     } else if (line.startsWith("IP ")) {
                         const f = line.slice(3).split(" ");
