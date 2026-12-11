@@ -103,6 +103,18 @@ files from this repo in `~/.config` (the old ones go to `~/backups/`); what you
 set in the settings window stays. To edit the configs themselves, leave
 `rice.users` out, clone the repo and run `./install.sh` instead.
 
+### Login screen and animations on Arch
+
+Optional, from the clone. They replace your login manager and Plymouth theme; how
+to go back is at the top of each script. The animations need the `plymouth` hook
+in `/etc/mkinitcpio.conf` and `quiet splash` on the kernel command line.
+
+```sh
+sudo pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick jq plymouth python-numpy python-pillow
+sudo arch/login-screen/install.sh   # login screen (greetd)
+sudo arch/boot-splash/install.sh    # boot, shutdown and reboot animations
+```
+
 ### Shell only
 
 Keep your own `hyprland.lua` and take just the notch: `./install.sh --shell-only`
