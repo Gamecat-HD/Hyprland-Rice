@@ -14,6 +14,10 @@ das nicht passt, in configuration.nix:
     login-screen.monitor = "DP-2";
     login-screen.outputs.DP-2 = "mode 2560x1440@120Hz pos 2560 0";
 
+Arch/CachyOS: `arch/login-screen/install.sh` (Pakete und Rueckweg stehen oben im
+Skript), Monitore in `/etc/login-screen/`. Nach Aenderungen an `shell/` erneut
+ausfuehren.
+
 ## Eigener Login-Screen
 
 Ein Ordner mit einer `Login.qml`, Bilder und weitere QML-Dateien daneben.
