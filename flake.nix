@@ -14,7 +14,19 @@
       # alles, was ./install.sh unter Arch per --install-deps holt, samt Diensten
       nixosModules.default = import ./nix/module.nix self;
 
-      # VM: frisches System, Rebuild, fertig
-      checks.x86_64-linux.default = pkgs.callPackage ./nix/test.nix { inherit self; };
+      # einzeln dazu: Login-Screen, Animationen beim Hochfahren und Ausschalten;
+      # amdgpu-initrd laedt AMD-Grafik dafuer frueh genug
+      nixosModules.login-screen = ./nix/login-screen;
+      nixosModules.boot-splash = ./nix/boot-splash;
+      nixosModules.amdgpu-initrd = ./nix/boot-splash/amdgpu.nix;
+
+      # VM-Tests; default: frisches System, Rebuild, fertig
+      checks.x86_64-linux = {
+        default = pkgs.callPackage ./nix/test.nix { inherit self; };
+        login-screen = import ./nix/login-screen/test.nix { inherit pkgs; };
+        konten = import ./nix/login-screen/test-konten.nix { inherit pkgs; rice = self; };
+        start = import ./nix/boot-splash/test-start.nix { inherit pkgs; };
+        ausschalten = import ./nix/boot-splash/test.nix { inherit pkgs; };
+      };
     };
 }

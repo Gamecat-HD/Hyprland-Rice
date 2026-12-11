@@ -9,7 +9,7 @@
 
 classes='^[Ss]potify$'
 
-# NixOS: Animation ueber den Bildschirm legen (/etc/nixos/boot-splash). Sie
+# NixOS: Animation ueber den Bildschirm legen (nix/boot-splash). Sie
 # muss einmal durchlaufen, denn mit der Sitzung endet auch sie.
 anim= shown=
 case "$1" in reboot|poweroff)

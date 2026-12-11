@@ -88,7 +88,13 @@ rice.nixosModules.default
 
 Nach `nixos-rebuild switch` in der Hyprland-Sitzung anmelden — Pakete, Dienste,
 Schriften und Configs sind da. Was im Weg lag, liegt in `~/backups/`. Den
-Login-Screen richtest du selbst ein.
+Login-Screen richtest du selbst ein oder nimmst meinen:
+
+```nix
+rice.nixosModules.login-screen
+rice.nixosModules.boot-splash    # Animationen beim Hochfahren, Ausschalten und Neustart
+rice.nixosModules.amdgpu-initrd  # AMD-Grafik: laedt den Treiber dafuer frueh genug
+```
 
 Updates: `nix flake update rice` und neu bauen. Das ersetzt die Dateien aus
 diesem Repo in `~/.config` (die alten landen in `~/backups/`); was du im
