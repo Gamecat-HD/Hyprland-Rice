@@ -90,7 +90,13 @@ rice.nixosModules.default
 
 After `nixos-rebuild switch`, log in to the Hyprland session — packages,
 services, fonts and configs are in place. Whatever was in the way is in
-`~/backups/`. The login screen is up to you.
+`~/backups/`. The login screen is up to you, or use mine:
+
+```nix
+rice.nixosModules.login-screen
+rice.nixosModules.boot-splash    # boot, shutdown and reboot animations
+rice.nixosModules.amdgpu-initrd  # AMD graphics: loads the driver early enough for them
+```
 
 Update with `nix flake update rice` and another rebuild. That replaces the
 files from this repo in `~/.config` (the old ones go to `~/backups/`); what you
