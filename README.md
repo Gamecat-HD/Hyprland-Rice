@@ -97,12 +97,39 @@ files from this repo in `~/.config` (the old ones go to `~/backups/`); what you
 set in the settings window stays. To edit the configs themselves, leave
 `rice.users` out, clone the repo and run `./install.sh` instead.
 
+### Shell only
+
+Keep your own `hyprland.lua` and take just the notch: `./install.sh --shell-only`
+(on NixOS `{ rice.users = [ "your-user" ]; rice.shellOnly = true; }`). Nothing
+of yours in `~/.config/hypr` is touched, only `scheme/` is added there. Then add
+the start and a few keybinds to your config:
+
+```lua
+-- hyprland.lua
+local home = os.getenv("HOME")
+hl.on("hyprland.start", function()
+    hl.exec_cmd(home .. "/.local/bin/dynamic-island shell -d")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")  -- clipboard history
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+end)
+hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher toggle"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher control"))
+hl.bind("SUPER + X", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher power"))
+hl.bind("SUPER + L", hl.dsp.exec_cmd(home .. "/.config/dynamic-island/scripts/lock.sh"))
+```
+
+Turn off your bar, notification daemon, wallpaper tool, polkit agent and
+hypridle — the shell brings all of them. The colors still go to GTK, Qt, btop
+and Discord (`theme` in `~/.config/dynamic-island/cli.json` turns that off).
+Monitor settings and the keybind editor need the full rice.
+
 ### Options
 
 | Option | Effect |
 | --- | --- |
 | `--install-deps` | also install missing packages with `paru`/`yay` |
 | `--copy` | copy instead of symlink (run again after `git pull`) |
+| `--shell-only` | only the shell, keeps your own Hyprland config (see [Shell only](#shell-only)) |
 | `--extras` | also link my hyprlock layouts, nvim, spicetify and spotify-launcher configs (replaces yours, backed up to `~/backups/`) |
 | `--check` | only check, change nothing |
 | `--monitors` | only (re)write `~/.config/hypr/monitors.lua` from the connected monitors |

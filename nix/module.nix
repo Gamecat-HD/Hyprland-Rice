@@ -10,6 +10,7 @@ let
   python = pkgs.python3.withPackages (ps: with ps; [
     pillow materialyoucolor dbus-python pygobject3 evdev
   ]);
+  flag = lib.optionalString config.rice.shellOnly " --shell-only";
 in
 {
   options.rice.users = lib.mkOption {
@@ -21,6 +22,8 @@ in
       wandert nach ~/backups. Wer sie aus einem Klon verlinkt hat, bleibt unberuehrt.
     '';
   };
+
+  options.rice.shellOnly = lib.mkEnableOption "nur die Shell, die eigene Hyprland-Config bleibt (gilt fuer alle rice.users)";
 
   config = {
     programs.hyprland.enable = true;
@@ -63,7 +66,7 @@ in
         shell=$HOME/.config/quickshell/dynamic-island
         stand=$HOME/.local/state/dynamic-island/flake-stand
         [ ! -L "$shell" ] || exit 0
-        [ "$(cat "$stand" 2>/dev/null)" != ${self} ] || exit 0
+        [ "$(cat "$stand" 2>/dev/null)" != "${self}${flag}" ] || exit 0
         # Einstellungen, die im Repo liegen: die eigenen behalten
         eigene="scenes.json terminal-looks.tsv cli.json"
         cd "$HOME"
@@ -72,12 +75,12 @@ in
         done
         # meldet auch fehlende Extras als Fehler; es zaehlt, ob die Config steht
         # (mit eigenem D-Bus, sonst kommt das GTK-Theme nicht in dconf an)
-        ${pkgs.dbus}/bin/dbus-run-session -- bash ${self}/install.sh --copy -y || true
+        ${pkgs.dbus}/bin/dbus-run-session -- bash ${self}/install.sh --copy -y${flag} || true
         for f in $eigene; do
           [ ! -f ".config/dynamic-island/$f.eigene" ] || mv ".config/dynamic-island/$f.eigene" ".config/dynamic-island/$f"
         done
         [ -f "$shell/shell.qml" ]
-        echo ${self} > "$stand"
+        echo "${self}${flag}" > "$stand"
       '';
     });
 

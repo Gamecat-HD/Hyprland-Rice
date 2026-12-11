@@ -95,12 +95,39 @@ diesem Repo in `~/.config` (die alten landen in `~/backups/`); was du im
 Einstellungsfenster gesetzt hast, bleibt. Wer die Configs selbst bearbeiten
 will, laesst `rice.users` weg, klont das Repo und nimmt `./install.sh`.
 
+### Nur die Shell
+
+Eigene `hyprland.lua` behalten und nur die Notch nehmen: `./install.sh --shell-only`
+(unter NixOS `{ rice.users = [ "dein-benutzer" ]; rice.shellOnly = true; }`). An
+deinen Dateien in `~/.config/hypr` aendert sich nichts, es kommt nur `scheme/`
+dazu. Danach den Start und ein paar Tasten in die eigene Config:
+
+```lua
+-- hyprland.lua
+local home = os.getenv("HOME")
+hl.on("hyprland.start", function()
+    hl.exec_cmd(home .. "/.local/bin/dynamic-island shell -d")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")  -- Verlauf der Zwischenablage
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+end)
+hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher toggle"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher control"))
+hl.bind("SUPER + X", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher power"))
+hl.bind("SUPER + L", hl.dsp.exec_cmd(home .. "/.config/dynamic-island/scripts/lock.sh"))
+```
+
+Eigene Leiste, Benachrichtigungen, Wallpaper-Programm, Polkit-Agent und hypridle
+abschalten, das bringt die Shell alles mit. Die Farben gehen weiter an GTK, Qt,
+btop und Discord (abschaltbar unter `theme` in `~/.config/dynamic-island/cli.json`).
+Monitor-Einstellungen und Kuerzel-Editor brauchen die ganze Rice.
+
 ### Optionen
 
 | Option | Wirkung |
 | --- | --- |
 | `--install-deps` | fehlende Pakete per `paru`/`yay` mitinstallieren |
 | `--copy` | kopieren statt verlinken (nach `git pull` erneut ausfuehren) |
+| `--shell-only` | nur die Shell, die eigene Hyprland-Config bleibt (siehe [Nur die Shell](#nur-die-shell)) |
 | `--extras` | auch meine hyprlock-Layouts, nvim-, spicetify- und spotify-launcher-Configs verlinken (ersetzt deine, Sicherung in `~/backups/`) |
 | `--check` | nur pruefen, nichts aendern |
 | `--monitors` | nur `~/.config/hypr/monitors.lua` aus den angeschlossenen Monitoren (neu) schreiben |
