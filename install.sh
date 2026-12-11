@@ -19,6 +19,7 @@
 #
 #   ./install.sh                 einrichten (fragt vorher nach)
 #   ./install.sh --copy          Dateien kopieren statt verlinken
+#   ./install.sh --shell-only    nur die Shell, die eigene Hyprland-Config bleibt
 #   ./install.sh --extras        auch hyprlock, nvim, spicetify, spotify-launcher
 #   ./install.sh --install-deps  fehlende Pakete gleich mitinstallieren
 #   ./install.sh --check         nur pruefen, nichts aendern
@@ -47,6 +48,7 @@ INSTALL_DEPS=0
 ASSUME_YES=0
 COPY=0
 EXTRAS=0
+SHELL_ONLY=0
 MONITORS_ONLY=0
 FAILED=0
 PATH_HINT=0
@@ -83,6 +85,7 @@ install.sh — richtet den Dynamic-Island-Rice auf diesem Rechner ein.
 
   ./install.sh                 einrichten (fragt vorher nach)
   ./install.sh --copy          Dateien kopieren statt verlinken
+  ./install.sh --shell-only    nur die Shell, die eigene Hyprland-Config bleibt
   ./install.sh --extras        auch hyprlock, nvim, spicetify, spotify-launcher
   ./install.sh --install-deps  fehlende Pakete gleich mitinstallieren
   ./install.sh --check         nur pruefen, nichts aendern
@@ -99,6 +102,7 @@ while [ $# -gt 0 ]; do
         --install-deps) INSTALL_DEPS=1 ;;
         --copy) COPY=1 ;;
         --extras) EXTRAS=1 ;;
+        --shell-only) SHELL_ONLY=1; DEPLOY_PATHS=(quickshell/dynamic-island dynamic-island) ;;
         --monitors) MONITORS_ONLY=1 ;;
         -y|--yes) ASSUME_YES=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -119,9 +123,9 @@ ki_warnung() {
     cat <<EOF
 
   Was es aendert:
-    - verlinkt hypr/, quickshell/dynamic-island/ und dynamic-island/ aus
-      config/ nach ~/.config (mit --copy stattdessen kopieren); was dort im
-      Weg liegt, wandert vorher nach ~/backups/
+    - verlinkt aus config/ nach ~/.config: ${DEPLOY_PATHS[*]}
+      (mit --copy stattdessen kopieren); was dort im Weg liegt, wandert
+      vorher nach ~/backups/
 EOF
     [ "$EXTRAS" = 1 ] && printf '    - dazu (--extras): %s\n' "${EXTRA_PATHS[*]}"
     cat <<EOF
@@ -134,6 +138,8 @@ EOF
       (vorhandene Dateien bleiben)
     - erzeugt ein Farbschema, falls keines da ist — das schreibt auch
       Farben nach Hyprland, GTK, Qt, btop, cava und Discord
+EOF
+    [ "$SHELL_ONLY" = 1 ] || cat <<EOF
     - schreibt die angeschlossenen Monitore nach ~/.config/hypr/monitors.lua,
       falls es die Datei nicht gibt (nur wenn Hyprland laeuft)
 EOF
@@ -340,7 +346,7 @@ declare -A NEEDED=(
     [playerctl]=playerctl
     # Lautstaerketasten (hypr/rice.lua)
     [wpctl]=wireplumber
-    # Lockscreen-Screenshot (Lock.qml) und hypr/scripts/session-exit.sh
+    # Lockscreen-Screenshot (Lock.qml) und dynamic-island/scripts/session-exit.sh
     [jq]=jq
 )
 
@@ -951,6 +957,14 @@ summary() {
         printf '\n  %sDer Befehl dynamic-island geht erst in einem NEUEN Terminal%s\n' "$c_yellow" "$c_reset"
         printf '  %s(oder in diesem nach: source ~/.bashrc  bzw.  exec $SHELL).%s\n' "$c_yellow" "$c_reset"
     fi
+    if [ "$SHELL_ONLY" = 1 ]; then
+        cat <<EOF
+
+  In deine Hyprland-Config gehoeren noch der Start der Shell und Tasten dafuer,
+  Vorlage: README, "Shell only" / "Nur die Shell".
+EOF
+        return 0
+    fi
     cat <<EOF
 
   Weiter geht es mit:
@@ -1001,12 +1015,12 @@ check_notifications
 if [ "$CHECK_ONLY" = 1 ]; then check_deploy; else deploy; fi
 if [ "$CHECK_ONLY" = 1 ]; then check_links; else link_files; fi
 setup_path
-kitty_setup
+[ "$SHELL_ONLY" = 1 ] || kitty_setup
 if [ "$CHECK_ONLY" = 1 ]; then check_helpers; else build_helpers; fi
 make_dirs
 seed_wallpapers
 seed_scheme
-setup_monitors
+[ "$SHELL_ONLY" = 1 ] || setup_monitors
 fish_hook
 summary
 exit $FAILED

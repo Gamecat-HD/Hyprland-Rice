@@ -47,7 +47,7 @@ local cfg = {
 	-- (quickshell/dynamic-island/modules/lock); laeuft die Shell nicht, nimmt
 	-- das Skript hyprlock mit ~/.config/hypr/hyprlock.conf.
 	-- Nur hyprlock:  lockCmd = "hyprlock"
-	lockCmd = home .. "/.config/hypr/scripts/lock.sh",
+	lockCmd = home .. "/.config/dynamic-island/scripts/lock.sh",
 
 	-- Tastatur / Maus
 	kbLayout = "de",
