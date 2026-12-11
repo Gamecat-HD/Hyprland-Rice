@@ -5,5 +5,5 @@ wall=$dir/users/$(jq -r .user $dir/state/last.json)/wallpaper.jpg
 swaybg -m fill -i "$wall" &
 qs --no-color -p $lib/shell
 # Beim Schliessen von sway ist kurz tty1 zu sehen
-printf '\033[2J\033[H' > /dev/tty1
+[ -n "$LOGIN_WARM" ] || printf '\033[2J\033[H' > /dev/tty1
 swaymsg exit
