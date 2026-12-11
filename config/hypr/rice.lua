@@ -452,7 +452,7 @@ bind(
 		if hyprctl -j clients | grep -qi '"class": *"spotify"'; then
 			hyprctl dispatch 'hl.dsp.workspace.toggle_special("music")'
 		else
-			spotify-launcher >/dev/null 2>&1 &
+			$(command -v spotify-launcher || echo spotify) >/dev/null 2>&1 &
 			for i in $(seq 1 30); do
 				hyprctl -j clients | grep -qi '"class": *"spotify"' && break
 				sleep 0.5
