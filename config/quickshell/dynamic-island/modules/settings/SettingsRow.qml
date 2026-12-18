@@ -464,6 +464,7 @@ Item {
                     maxWidth: Math.min(240, row.valueCap + 20)
                     options: row.choices
                     current: row.entry?.value
+                    entryPreview: row.entry?.preview ?? ""
                     labelOf: row.optionLabel
                     fontOf: row.isFont ? (v => String(v)) : null
                     onPicked: v => row.entry.section === "appearance" && row.entry.key in BootSplash.args ? BootSplash.set(row.entry.key, v) : Plugins.set(row.entry.section, row.entry.key, v)

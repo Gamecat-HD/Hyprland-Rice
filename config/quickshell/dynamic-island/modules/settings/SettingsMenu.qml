@@ -23,9 +23,40 @@ Popup {
     margins: 8
     width: Math.min(360, Math.max(menu.minWidth, sizer.implicitWidth + menu.padding * 2))
     height: Math.min(contentList.contentHeight + menu.padding * 2, 380)
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    // Parent ist der Knopf (SettingsDropdown/SettingsMenuButton): ein Druck
+    // auf ihn schliesst nicht schon beim Druecken, sondern erst der TapHandler
+    // beim Loslassen (zweiter Klick schliesst also, statt neu zu oeffnen).
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
     modal: false
     focus: true
+
+    onOpened: {
+        let i = menu.entries.findIndex(e => e?.current === true);
+        if (i < 0)
+            i = menu.entries.findIndex(e => e && e.separator !== true && e.enabled !== false);
+        contentList.currentIndex = i;
+    }
+
+    function moveCurrent(dir: int): void {
+        let i = contentList.currentIndex + dir;
+        while (i >= 0 && i < menu.entries.length) {
+            const e = menu.entries[i];
+            if (e && e.separator !== true && e.enabled !== false) {
+                contentList.currentIndex = i;
+                contentList.positionViewAtIndex(i, ListView.Contain);
+                return;
+            }
+            i += dir;
+        }
+    }
+
+    function activateCurrent(): void {
+        const e = menu.entries[contentList.currentIndex];
+        if (!e || e.separator === true || e.enabled === false)
+            return;
+        menu.close();
+        e.action?.();
+    }
 
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 }
@@ -53,7 +84,8 @@ Popup {
             Text {
                 required property var modelData
 
-                leftPadding: menu.hasIcons ? 40 : 12
+                leftPadding: (menu.hasIcons ? 40 : 12)
+                             + (((modelData.preview ?? "") !== "") ? (menu.hasIcons ? 46 : 74) : 0)
                 rightPadding: 16
                 text: modelData.text ?? ""
                 font.family: modelData.font ?? Config.font
@@ -68,7 +100,22 @@ Popup {
         implicitHeight: contentHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        focus: true
+        keyNavigationEnabled: false
         model: menu.entries
+
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Up) {
+                menu.moveCurrent(-1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Down) {
+                menu.moveCurrent(1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                menu.activateCurrent();
+                event.accepted = true;
+            }
+        }
 
         delegate: Item {
             id: entry
@@ -76,6 +123,8 @@ Popup {
             required property var modelData
             readonly property bool separator: entry.modelData.separator === true
             readonly property bool usable: !entry.separator && entry.modelData.enabled !== false
+            readonly property bool hasPreview: !entry.separator && (entry.modelData.preview ?? "") !== ""
+            readonly property bool current: ListView.isCurrentItem
 
             width: ListView.view.width
             height: entry.separator ? 9 : 32
@@ -92,13 +141,32 @@ Popup {
                 anchors.fill: parent
                 visible: !entry.separator
                 radius: 8
-                color: entryHover.hovered && entry.usable ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
+                color: (entryHover.hovered || entry.current) && entry.usable ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
+            }
+
+            Loader {
+                active: entry.hasPreview
+                visible: entry.hasPreview
+                x: 12
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: previewComponent
+            }
+
+            Component {
+                id: previewComponent
+
+                StylePreview {
+                    kind: entry.modelData.preview ?? ""
+                    style: String(entry.modelData.value ?? "")
+                    color: entry.modelData.danger ? Colors.error : Colors.fgSurface
+                    accent: entry.modelData.current ? Colors.primary : Colors.fgSurfaceVariant
+                }
             }
 
             Text {
                 x: 12
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !entry.separator && menu.hasIcons
+                visible: !entry.separator && menu.hasIcons && !entry.hasPreview
                 text: entry.modelData.current === true ? "check" : (entry.modelData.icon ?? "")
                 color: entry.modelData.danger ? Colors.error : entry.modelData.current ? Colors.primary : Colors.fgSurfaceVariant
                 font.family: "Material Symbols Outlined"
@@ -108,7 +176,8 @@ Popup {
             Text {
                 anchors {
                     left: parent.left
-                    leftMargin: menu.hasIcons ? 40 : 12
+                    leftMargin: (menu.hasIcons ? 40 : 12)
+                                + (entry.hasPreview ? (menu.hasIcons ? 46 : 74) : 0)
                     right: parent.right
                     rightMargin: 12
                     verticalCenter: parent.verticalCenter

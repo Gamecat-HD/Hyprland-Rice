@@ -105,9 +105,18 @@ Surface {
     readonly property var currentSections: card.category ? card.categorySections[card.category.key] : [card.section]
     // Mehrere Abschnitte auf einer Seite: jeder bekommt eine Ueberschrift
     readonly property bool multiSection: !card.searching && card.currentSections.length > 1
-    // Abschnitt, zu dem nach dem Aufbau gescrollt wird (openPage("vpn") u. a.)
+    // Abschnitt, zu dem nach dem Aufbau gescrollt wird (openPage("vpn") u. a.),
+    // optional auf eine bestimmte Gruppe (Suchtreffer-Klick) begrenzt
     property string scrollTarget: ""
+    property string scrollTargetGroup: ""
     readonly property bool searching: card.filter.trim() !== ""
+    // Eine laufende Suche soll nicht bei Hoehenaenderungen zurueckspringen
+    onSearchingChanged: {
+        if (card.searching) {
+            card.scrollTarget = "";
+            card.scrollTargetGroup = "";
+        }
+    }
     // Sichtbar? Steuert das Heranwachsen beim Oeffnen
     property bool shown: true
 
@@ -138,6 +147,12 @@ Surface {
     // Direkt aus der Breite: ueber sidebarWidth gelesen war der Wert beim
     // Entstehen des Fensters kurz veraltet und baute die Karten einmal extra.
     readonly property real listRoom: card.width - (card.width < 820 ? 64 : 300) - 44
+    // Lage des Seitentitels in Kartenkoordinaten (Verschiebeflaeche im
+    // Kompaktmodus, SettingsWindow)
+    readonly property real titleX: content.x + heading.x
+    readonly property real titleY: content.y + heading.y
+    readonly property real titleWidth: heading.width
+    readonly property real titleHeight: heading.height
 
     // Gruppen aus shell.json in Menue-Reihenfolge, unbekannte hinten dran
     readonly property var sections: {
@@ -265,19 +280,37 @@ Surface {
         return out;
     }
 
+    // Bekanntes Ziel fuer select/openPage: Kategorie, Abschnitt, Seite,
+    // Unterseite, Verwaltung/Bibliothek oder geladene Plugin-Seite
+    function validSection(s: string): bool {
+        return s !== "" && (s === card.managerKey || s === card.wallsKey || s === card.colorsKey
+            || card.categories.some(c => c.key === s)
+            || card.allSections.includes(s)
+            || card.pageTitles[s] !== undefined
+            || card.subParents[s] !== undefined
+            || (Plugins.isPageSection(s) && Plugins.pageFor(s) !== null));
+    }
+
     // keepArgs: die Argumente einer Seite stehen schon (applyRequest)
     // Ein shell.json-Abschnitt ("vpn") oeffnet seine Kategorie und scrollt hin
     function select(s: string, keepArgs: bool): void {
         if (!keepArgs)
             card.pageArgs = {};
+        card.resetAsk = false;
+        // Unbekanntes Ziel (z.B. Deep-Link auf entfernte Plugin-Seite):
+        // Plugin-Ziele zur Verwaltung, sonst zur Standardseite
+        if (!card.validSection(s))
+            s = Plugins.isPluginSection(s) || Plugins.isPageSection(s) ? card.managerKey : "look";
         const cat = card.categories.some(c => c.key === s) ? "" : card.categoryOf(s);
         card.scrollTarget = cat !== "" ? s : "";
+        card.scrollTargetGroup = "";
         card.section = cat !== "" ? cat : s;
         if (card.searching) {
             search.text = "";
             card.filter = "";
         }
         list.contentY = 0;
+        search.forceActiveFocus();
         Qt.callLater(card.scrollToTarget);
     }
 
@@ -310,6 +343,9 @@ Surface {
             if (section === "login" && !LoginScreen.available)
                 continue;
 
+            // Zur Suche auch Kategorie-Titel und -Beschreibung (z.B. "Aussehen")
+            const cat = card.categories.find(c => c.key === card.categoryOf(section)) ?? null;
+            const catText = cat ? `${I18n.tr(cat.title)} ${I18n.tr(cat.desc)}`.toLowerCase() : "";
 
             // Zeilen dieser Seite: die eigenen Schluessel ohne die, die per
             // meta.page woanders stehen, plus die von anderswo hierher
@@ -367,7 +403,8 @@ Surface {
                     || entry.title.toLowerCase().includes(needle)
                     || entry.desc.toLowerCase().includes(needle)
                     || id.toLowerCase().includes(needle)
-                    || card.sectionTitle(section).toLowerCase().includes(needle))
+                    || card.sectionTitle(section).toLowerCase().includes(needle)
+                    || catText.includes(needle))
                     out.push(entry);
             }
             // Seiten des Plugins (Manifest `pages`) als Zeilen mit Pfeil in
@@ -376,7 +413,8 @@ Surface {
                 for (const p of Plugins.pages.filter(p => p.pluginId === Plugins.idOf(section))) {
                     const title = I18n.tr(p.title);
                     if (needle === "" || title.toLowerCase().includes(needle)
-                        || card.sectionTitle(section).toLowerCase().includes(needle))
+                        || card.sectionTitle(section).toLowerCase().includes(needle)
+                        || catText.includes(needle))
                         out.push({ id: `${section}.@${p.key}`, section, key: "@" + p.key, group: "", value: null,
                                    title, desc: "", options: null, labels: null, unit: "", requires: null,
                                    editor: "", preview: "", link: Plugins.pageSection(p.key) });
@@ -435,9 +473,15 @@ Surface {
         if (card.scrollTarget === "")
             return;
         for (const g of cardColumn.children) {
-            if (g.group?.page === card.scrollTarget) {
+            if (g.group?.page === card.scrollTarget
+                && (card.scrollTargetGroup === "" || g.group?.group === card.scrollTargetGroup)) {
+                // Erst springen/vergessen, wenn das Layout steht (nicht alle
+                // Gruppen bei y=0) – ausser die Zielgruppe ist ohnehin oben.
+                if (g.y <= 0 && g !== cardColumn.children[0])
+                    return;
                 list.contentY = Math.max(0, Math.min(g.y, list.contentHeight - list.height));
                 card.scrollTarget = "";
+                card.scrollTargetGroup = "";
                 return;
             }
         }
@@ -459,8 +503,14 @@ Surface {
     Morph on scale {}
     Fade on opacity {}
 
-    // Escape schliesst – auch, wenn das Suchfeld den Fokus verloren hat
-    Keys.onEscapePressed: SettingsState.close()
+    // Escape schliesst – auch, wenn das Suchfeld den Fokus verloren hat.
+    // Offene Rueckfrage zuerst abbrechen.
+    Keys.onEscapePressed: {
+        if (card.resetAsk)
+            card.resetAsk = false;
+        else
+            SettingsState.close();
+    }
 
     // Zaehler der Bibliothek in der Leiste (die Liste ist sonst erst da,
     // wenn die Auswahl oder die Bibliothek einmal offen war)
@@ -740,6 +790,98 @@ Surface {
             height: 82
         }
 
+        // Kaputte Dateien: schreibgeschuetzt, sichtbar ueber dem Seiteninhalt
+        Rectangle {
+            id: errorBanner
+
+            readonly property string configError: Config.fileError ?? ""
+            readonly property string pluginsError: Plugins.stateError ?? ""
+
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: header.bottom
+                leftMargin: 24
+                rightMargin: 20
+                topMargin: visible ? 8 : 0
+            }
+            visible: configError !== "" || pluginsError !== ""
+            height: visible ? bannerColumn.implicitHeight + 16 : 0
+            radius: 12
+            color: Colors.alpha(Colors.error, 0.12)
+            border.width: 1
+            border.color: Colors.alpha(Colors.error, 0.4)
+            z: 10
+
+            Column {
+                id: bannerColumn
+
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    topMargin: 8
+                    leftMargin: 14
+                    rightMargin: 14
+                }
+                spacing: 6
+
+                Column {
+                    width: parent.width
+                    spacing: 2
+                    visible: errorBanner.configError !== ""
+
+                    Text {
+                        width: parent.width
+                        text: I18n.tr("shell.json ist fehlerhaft – Änderungen werden nicht gespeichert")
+                        color: Colors.error
+                        font.family: Config.font
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: errorBanner.configError
+                        color: Colors.fgSurfaceVariant
+                        font.family: Config.font
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 2
+                    visible: errorBanner.pluginsError !== ""
+
+                    Text {
+                        width: parent.width
+                        text: I18n.tr("plugins.json ist fehlerhaft – Plugin-Einstellungen werden nicht gespeichert")
+                        color: Colors.error
+                        font.family: Config.font
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: errorBanner.pluginsError
+                        color: Colors.fgSurfaceVariant
+                        font.family: Config.font
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                    }
+                }
+            }
+        }
+
         Item {
             id: backButton
 
@@ -852,7 +994,9 @@ Surface {
                 clip: true
 
                 Keys.onEscapePressed: {
-                    if (search.text !== "")
+                    if (card.resetAsk)
+                        card.resetAsk = false;
+                    else if (search.text !== "")
                         search.text = "";
                     else
                         SettingsState.close();
@@ -969,7 +1113,7 @@ Surface {
 
             anchors {
                 left: parent.left
-                top: header.bottom
+                top: errorBanner.bottom
                 bottom: parent.bottom
                 leftMargin: Math.max(22, (parent.width - card.columnWidth) / 2)
                 topMargin: 12
@@ -989,7 +1133,7 @@ Surface {
             anchors {
                 left: parent.left
                 right: parent.right
-                top: header.bottom
+                top: errorBanner.bottom
                 bottom: parent.bottom
                 leftMargin: 24
                 rightMargin: 16
@@ -1011,7 +1155,7 @@ Surface {
             anchors {
                 left: parent.left
                 right: parent.right
-                top: header.bottom
+                top: errorBanner.bottom
                 bottom: parent.bottom
                 leftMargin: 24
                 rightMargin: 16
@@ -1042,7 +1186,7 @@ Surface {
             anchors {
                 left: parent.left
                 right: parent.right
-                top: header.bottom
+                top: errorBanner.bottom
                 bottom: parent.bottom
                 leftMargin: 24
                 rightMargin: 16
@@ -1095,7 +1239,7 @@ Surface {
             anchors {
                 left: parent.left
                 right: parent.right
-                top: header.bottom
+                top: errorBanner.bottom
                 bottom: parent.bottom
                 leftMargin: 24
                 rightMargin: 20
@@ -1111,8 +1255,13 @@ Surface {
             // Drag-and-Drop-Editoren ihre Geste. Das Mausrad reicht.
             interactive: false
 
-            // Inhalt kuerzer geworden (Filter): nicht ins Leere zeigen
-            onContentHeightChanged: list.contentY = Math.max(0, Math.min(list.contentY, list.contentHeight - list.height))
+            // Inhalt kuerzer geworden (Filter): nicht ins Leere zeigen.
+            // Hoehe gewachsen (Editor nachgeladen): Ziel erneut anspringen.
+            onContentHeightChanged: {
+                list.contentY = Math.max(0, Math.min(list.contentY, list.contentHeight - list.height));
+                if (card.scrollTarget !== "")
+                    Qt.callLater(card.scrollToTarget);
+            }
 
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -1149,6 +1298,13 @@ Surface {
                         titleOf: s => card.partTitle(s)
                         sectionLabel: card.searching ? card.partTitle(group?.page ?? group?.section ?? "") : ""
                         pageTitle: card.searching ? "" : card.sectionTitle(card.section)
+                        onHeadingClicked: {
+                            const page = group?.page ?? group?.section ?? "";
+                            card.select(page, false);
+                            card.scrollTarget = page;
+                            card.scrollTargetGroup = group?.group ?? "";
+                            Qt.callLater(card.scrollToTarget);
+                        }
                     }
                 }
             }
@@ -1200,7 +1356,7 @@ Surface {
                 bottomMargin: 18
             }
             width: resetRow.implicitWidth + 28
-            height: 48
+            height: Math.max(48, resetRow.implicitHeight + 16)
             radius: 14
             visible: card.resetAsk
             color: Colors.surfaceContainer
@@ -1216,7 +1372,9 @@ Surface {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     rightPadding: 8
-                    text: I18n.tr("Alle Einstellungen auf die Vorgaben zurücksetzen?")
+                    width: Math.min(implicitWidth, Math.max(120, content.width - 240))
+                    wrapMode: Text.Wrap
+                    text: I18n.tr("Alle Einstellungen zurücksetzen? VPN-Anbieter, Bluetooth-Geräte und Sperrbildschirm-Widgets bleiben.")
                     color: Colors.fgSurface
                     font.family: Config.font
                     font.pixelSize: 12

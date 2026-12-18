@@ -25,6 +25,8 @@ Item {
     property string pageTitle: ""
     // Titel eines Abschnitts (SettingsCard.sectionTitle)
     property var titleOf: s => s
+    // Suchmodus: Klick auf die Ueberschrift springt zur Gruppe
+    signal headingClicked()
 
     readonly property var rows: gcard.group?.rows ?? []
     readonly property bool bare: gcard.group?.bare ?? false
@@ -49,10 +51,22 @@ Item {
         visible: gcard.heading !== ""
         leftPadding: 4
         text: gcard.heading
-        color: Colors.fgSurfaceVariant
+        color: headingHover.hovered && gcard.sectionLabel !== "" ? Colors.fgSurface : Colors.fgSurfaceVariant
         font.family: Config.font
         font.pixelSize: 13
         font.weight: Font.DemiBold
+
+        HoverHandler {
+            id: headingHover
+
+            enabled: gcard.sectionLabel !== ""
+            cursorShape: gcard.sectionLabel !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+        }
+
+        TapHandler {
+            enabled: gcard.sectionLabel !== ""
+            onTapped: gcard.headingClicked()
+        }
     }
 
     Rectangle {
