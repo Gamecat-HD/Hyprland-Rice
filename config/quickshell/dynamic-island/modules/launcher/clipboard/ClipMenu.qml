@@ -104,7 +104,10 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                 }
 
+                // WithinBounds nimmt den Druck exklusiv – sonst loest der
+                // passive TapHandler der Zeile darunter mit aus (wie 9aed4bc)
                 TapHandler {
+                    gesturePolicy: TapHandler.WithinBounds
                     onTapped: row.modelData.action()
                 }
             }

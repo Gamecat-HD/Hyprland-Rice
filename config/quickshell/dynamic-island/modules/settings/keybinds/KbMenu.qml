@@ -32,7 +32,10 @@ Rectangle {
 
     opacity: menu.open ? 1 : 0
     scale: menu.open ? 1 : 0.96
-    transformOrigin: Item.TopLeft
+    transformOrigin: menu.upward ? Item.BottomLeft : Item.TopLeft
+
+    // Nach oben geklappt (siehe fitIntoView)
+    property bool upward: false
 
     Behavior on opacity {
         NumberAnimation { duration: Appearance.fadeDuration; easing.type: Easing.OutCubic }
@@ -44,8 +47,42 @@ Rectangle {
     onOpenChanged: {
         menu.current = -1;
         menu.armed = -1;
-        if (menu.open)
+        if (menu.open) {
+            menu.fitIntoView();
             menu.forceActiveFocus();
+        }
+    }
+
+    // Der Editor klemmt nur an sein Overlay, das so hoch ist wie die ganze
+    // Seite – die Seite scrollt aber in einer clippenden Liste. Ragt das Menue
+    // unten aus dem sichtbaren Teil, klappt es ueber dem Klickpunkt (y) auf.
+    function fitIntoView(): void {
+        menu.upward = false;
+        // Die neuen Zeilen sind noch nicht angeordnet – sonst ist height alt
+        column.forceLayout();
+        // Sichtbarer Bereich = Schnitt aller clippenden Vorfahren (in
+        // Fensterkoordinaten); der aeusserste ist meist die scrollende Liste
+        let viewTop = -Infinity;
+        let viewBottom = Infinity;
+        for (let p = menu.parent; p; p = p.parent) {
+            if (!p.clip)
+                continue;
+            viewTop = Math.max(viewTop, p.mapToItem(null, 0, 0).y);
+            viewBottom = Math.min(viewBottom, p.mapToItem(null, 0, p.height).y);
+        }
+        if (viewBottom === Infinity)
+            return;
+        // Oben links ist Drehpunkt der Skalierung -> unverzerrt
+        const top = menu.mapToItem(null, 0, 0).y;
+        if (top + menu.height <= viewBottom)
+            return;
+        // y ist der Klickpunkt – ausser der Editor hat schon an den unteren
+        // Overlay-Rand geklemmt: dann nur um den Ueberhang hoch, sonst klappt
+        // das Menue ueber dem Klickpunkt auf. Nie ueber den oberen Rand.
+        const clamped = menu.parent && menu.y + menu.height >= menu.parent.height - 1;
+        const newTop = clamped ? viewBottom - menu.height : top - menu.height;
+        menu.y = Math.round(menu.y + Math.max(viewTop, newTop) - top);
+        menu.upward = !clamped;
     }
 
     function close(): void {
@@ -88,6 +125,12 @@ Rectangle {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         onWheel: wheel => wheel.accepted = true
+    }
+
+    // Faengt auch den Rand (pad) ab, siehe TapHandler der Zeilen
+    TapHandler {
+        acceptedButtons: Qt.AllButtons
+        gesturePolicy: TapHandler.WithinBounds
     }
 
     Column {
@@ -160,7 +203,13 @@ Rectangle {
                     onHoveredChanged: if (hovered) menu.current = row.index
                 }
 
+                // WithinBounds: greift den Druck exklusiv (wie SettingsMenu,
+                // 9aed4bc). Mit der Vorgabe (DragThreshold) nur passiv – Qt
+                // liefert den Druck dann auch an die Handler unter dem Menue
+                // (Listenzeile, Taste), und deren TapHandler loeste beim
+                // Loslassen mit aus: die Auswahl sprang auf die Zeile darunter.
                 TapHandler {
+                    gesturePolicy: TapHandler.WithinBounds
                     onTapped: menu.activate(row.index)
                 }
             }
