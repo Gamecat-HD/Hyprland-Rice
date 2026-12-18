@@ -218,8 +218,9 @@ Singleton {
     // blockiert Klicks auf dem anderen Monitor. Wechselt der Monitor-Fokus
     // dorthin (Zeiger rueber, Tastenkuerzel), gehen sie deshalb zu. Tippen
     // allein wechselt den Monitor nicht. Die Untermenues (media, control …)
-    // haben nur OnDemand und bleiben offen.
-    readonly property var exclusiveModes: ["apps", "wallpaper", "theme", "power", "keys", "clipboard", "plugin"]
+    // sind seit dem Escape-Fix ebenfalls exklusiv und gehen deshalb mit zu.
+    readonly property var exclusiveModes: ["apps", "wallpaper", "theme", "power", "keys", "clipboard", "plugin",
+                                           "media", "control", "notifications", "system"]
 
     Connections {
         target: Hyprland

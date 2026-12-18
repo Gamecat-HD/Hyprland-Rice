@@ -57,9 +57,9 @@ Rectangle {
         }
     }
 
-    color: selected ? Colors.alpha(Colors.primary, 0.14)
-         : mouse.containsMouse ? Colors.alpha(Colors.fgSurface, 0.06)
-         : "transparent"
+    // Kein eigener Hover-Ton: Zeigerbewegung setzt die Auswahl (HoverHandler
+    // der Liste), so leuchtet nie mehr als eine Zeile
+    color: selected ? Colors.alpha(Colors.primary, 0.14) : "transparent"
 
     Behavior on color {
         ColorAnimation { duration: 90 }
@@ -126,7 +126,7 @@ Rectangle {
         color: Colors.primary
     }
 
-    // Favoriten-Stern: nur bei Apps, sichtbar bei Hover/Auswahl oder wenn gesetzt
+    // Favoriten-Stern: nur bei Apps, sichtbar bei Auswahl oder wenn gesetzt
     Rectangle {
         id: star
 
@@ -138,7 +138,7 @@ Rectangle {
         width: 28
         height: 28
         radius: height / 2
-        visible: item.favoritable && (item.selected || mouse.containsMouse || item.modelData.favorite)
+        visible: item.favoritable && (item.selected || item.modelData.favorite)
         color: starArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.1) : "transparent"
 
         MouseArea {
