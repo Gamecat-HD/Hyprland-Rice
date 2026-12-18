@@ -39,6 +39,8 @@ Singleton {
     readonly property alias battery: adapter.battery
     readonly property alias system: adapter.system
     readonly property alias login: adapter.login
+    readonly property alias launcher: adapter.launcher
+    readonly property alias screenshot: adapter.screenshot
     // Nur Anker-Gruppen der Editoren – ohne Alias fiele set()/get() durch
     readonly property alias network: adapter.network
     readonly property alias keybinds: adapter.keybinds
@@ -73,27 +75,23 @@ Singleton {
     //                             "loginStyles" (services/system/LoginScreen.qml), "screens"
     //          labels: {...}      Anzeigenamen der Optionen (sonst I18n.tr(Wert))
     //          min, max, step     Zahl mit Schieberegler; `unit` haengt hinten dran
+    //          zero               Wort, das der Regler bei 0 statt "0 <unit>"
+    //                             zeigt ("Nie", "Aus"); 0 braucht dann keine
+    //                             Erklaerung im Untertitel
     //          requires           Zeile nur aktiv, wenn erfuellt: "bar.battery"
-    //                             (Wahrheitswert) oder { "appearance.layout": "notch" }
+    //                             (Wahrheitswert) oder { "wallpaper.random": "timer" }
     //          hidden             nicht im Menue (wird anderswo bedient)
     //          page               auf einer anderen Seite zeigen ("battery"),
     //                             gespeichert wird weiter unter dem eigenen Schluessel
     //          group              Karte innerhalb der Gruppe ("Workspaces", "Akku" …);
     //                             ohne Angabe teilen sich die Zeilen eine Karte ohne Titel
     readonly property var meta: ({
-        "bar.workspaces": { title: "Workspace-Punkte", group: "Workspaces" },
+        // Anzahl der Workspaces in der Notch (NotchWorkspaces.qml)
         "bar.workspaceCount": {
             group: "Workspaces",
             title: "Workspaces je Monitor",
-            min: 1, max: 10, step: 1, requires: "bar.workspaces"
+            min: 1, max: 10, step: 1
         },
-        // Die Pillen gibt es nur im Insel-Layout (Bar.qml baut sie im
-        // Notch-Layout gar nicht) – dort waeren die Schalter wirkungslos
-        "bar.stats": { title: "System-Pille", group: "Module", requires: { "appearance.layout": "insel" } },
-        "bar.tray": { title: "Systemtray", group: "Module", requires: { "appearance.layout": "insel" } },
-        "bar.settings": { title: "Settings-Karte", group: "Module", requires: { "appearance.layout": "insel" } },
-        "bar.media": { title: "Medien-Karte", group: "Module", requires: { "appearance.layout": "insel" } },
-        "bar.notifications": { title: "Benachrichtigungen", group: "Module", requires: { "appearance.layout": "insel" } },
         // Akku-Zeilen stehen auf der Seite "Akku" (meta.page), gespeichert
         // bleiben sie unter bar/notch
         "bar.battery": { title: "Akkuanzeige", group: "Anzeige", page: "battery" },
@@ -102,57 +100,46 @@ Singleton {
             title: "Akku von", group: "Anzeige", page: "battery", source: "batteries", requires: "bar.battery",
             desc: "Automatisch = Systemakku, sonst der schwächste Geräte-Akku"
         },
-        // Welche Elemente die Leiste zeigt. "insel": alle Pillen. "notch": nur
-        // die Notch, angedockt an der Oberkante (Bar.qml und Notch.qml lesen das).
-        // Steht auf der Seite der Notch (page), gespeichert unter appearance.
-        "appearance.layout": {
-            page: "notch",
-            title: "Layout",
-            desc: "Insel: alle Pillen. Notch: nur die angedockte Notch oben in der Mitte",
-            options: ["insel", "notch"]
-        },
-        // Was die Notch zeigt (nur Notch-Layout). Titel ohne "in der Notch":
+        // Was die Notch zeigt. Titel ohne "in der Notch":
         // die Seite heisst schon so
-        "notch.clock": { title: "Uhr", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.workspaces": { title: "Workspaces", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.date": { title: "Datum", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.media": { title: "Cover", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.visualizer": { title: "Visualiser", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.messages": { title: "Nachrichten-Zähler", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.record": { title: "Aufnahme-Punkt", group: "Eingeklappt", requires: { "appearance.layout": "notch" } },
+        "notch.clock": { title: "Uhr", group: "Eingeklappt" },
+        "notch.workspaces": { title: "Workspaces", group: "Eingeklappt" },
+        "notch.date": { title: "Datum", group: "Eingeklappt" },
+        "notch.media": { title: "Cover", group: "Eingeklappt" },
+        "notch.visualizer": { title: "Visualiser", group: "Eingeklappt" },
+        "notch.messages": { title: "Nachrichten-Zähler", group: "Eingeklappt" },
+        "notch.record": { title: "Aufnahme-Punkt", group: "Eingeklappt" },
         // Aufgeklappte Uebersicht (Hover-Karte)
-        "notch.hoverOpen": { title: "Beim Hovern aufklappen", group: "Aufgeklappt", requires: { "appearance.layout": "notch" }, desc: "Sonst per Klick" },
-        "notch.calendar": { title: "Kalender", group: "Aufgeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.nowPlaying": { title: "Jetzt läuft", group: "Aufgeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.stats": { title: "Systemwerte", group: "Aufgeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.batteries": { title: "Geräte-Akkus", group: "Aufgeklappt", requires: { "appearance.layout": "notch" } },
-        "notch.bell": { title: "Glocke", group: "Aufgeklappt", requires: { "appearance.layout": "notch" } },
+        "notch.hoverOpen": { title: "Beim Hovern aufklappen", group: "Aufgeklappt", desc: "Sonst per Klick" },
+        "notch.calendar": { title: "Kalender", group: "Aufgeklappt" },
+        "notch.nowPlaying": { title: "Jetzt läuft", group: "Aufgeklappt" },
+        "notch.stats": { title: "Systemwerte", group: "Aufgeklappt" },
+        "notch.batteries": { title: "Geräte-Akkus", group: "Aufgeklappt" },
+        "notch.bell": { title: "Glocke", group: "Aufgeklappt" },
         // Seiten zum Blaettern (LauncherState.views): Schalter fuer die ganze
         // Karte, › oeffnet ihre Unterseite (meta.sub, Titel in
-        // SettingsCard.pageTitles) mit den einzelnen Teilen. Die Medien- und
-        // System-Karte teilen sich die Insel-Pillen; dort gelten die
-        // Teil-Schalter nicht (MediaViewPanel/SystemPanel reichen sie durch).
+        // SettingsCard.pageTitles) mit den einzelnen Teilen.
         // Eine Seite ohne sichtbaren Teil faellt aus dem Blaettern
-        "notch.pageMedia": { title: "Medien", group: "Seiten", sub: "notch-media", requires: { "appearance.layout": "notch" } },
-        "notch.pageControl": { title: "Steuerung", group: "Seiten", sub: "notch-control", requires: { "appearance.layout": "notch" } },
-        "notch.pageNotifications": { title: "Benachrichtigungen", group: "Seiten", sub: "notch-notifications", requires: { "appearance.layout": "notch" } },
-        "notch.pageSystem": { title: "System", group: "Seiten", sub: "notch-system", requires: { "appearance.layout": "notch" } },
-        "notch.mediaSources": { title: "Quellenwahl", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true } },
-        "notch.mediaCover": { title: "Cover", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true } },
-        "notch.mediaRing": { title: "Visualiser-Ring", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true, "notch.mediaCover": true } },
-        "notch.mediaTitle": { title: "Titel", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true } },
-        "notch.mediaProgress": { title: "Fortschritt", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true } },
-        "notch.mediaControls": { title: "Bedienknöpfe", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true } },
-        "notch.mediaQueue": { title: "Warteschlange", group: "Anzeigen", page: "notch-media", requires: { "appearance.layout": "notch", "notch.pageMedia": true } },
-        "notch.controlTray": { title: "Tray-Symbole", group: "Anzeigen", page: "notch-control", requires: { "appearance.layout": "notch", "notch.pageControl": true } },
-        "notch.notifTools": { title: "Werkzeugleiste", desc: "Nicht stören, Alle löschen", group: "Anzeigen", page: "notch-notifications", requires: { "appearance.layout": "notch", "notch.pageNotifications": true } },
-        "notch.sysCpu": { title: "CPU", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
-        "notch.sysGpu": { title: "GPU", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
-        "notch.sysVram": { title: "VRAM", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
-        "notch.sysRam": { title: "RAM", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
-        "notch.sysDisk": { title: "Platte", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
-        "notch.sysTemps": { title: "Weitere Temperaturen", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
-        "notch.sysThrottle": { title: "Drosselungs-Hinweis", group: "Anzeigen", page: "notch-system", requires: { "appearance.layout": "notch", "notch.pageSystem": true } },
+        "notch.pageMedia": { title: "Medien", group: "Seiten", sub: "notch-media" },
+        "notch.pageControl": { title: "Steuerung", group: "Seiten", sub: "notch-control" },
+        "notch.pageNotifications": { title: "Benachrichtigungen", group: "Seiten", sub: "notch-notifications" },
+        "notch.pageSystem": { title: "System", group: "Seiten", sub: "notch-system" },
+        "notch.mediaSources": { title: "Quellenwahl", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
+        "notch.mediaCover": { title: "Cover", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
+        "notch.mediaRing": { title: "Visualiser-Ring", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true, "notch.mediaCover": true } },
+        "notch.mediaTitle": { title: "Titel", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
+        "notch.mediaProgress": { title: "Fortschritt", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
+        "notch.mediaControls": { title: "Bedienknöpfe", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
+        "notch.mediaQueue": { title: "Warteschlange", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
+        "notch.controlTray": { title: "Tray-Symbole", group: "Anzeigen", page: "notch-control", requires: { "notch.pageControl": true } },
+        "notch.notifTools": { title: "Werkzeugleiste", desc: "Nicht stören, Alle löschen", group: "Anzeigen", page: "notch-notifications", requires: { "notch.pageNotifications": true } },
+        "notch.sysCpu": { title: "CPU", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
+        "notch.sysGpu": { title: "GPU", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
+        "notch.sysVram": { title: "VRAM", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
+        "notch.sysRam": { title: "RAM", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
+        "notch.sysDisk": { title: "Platte", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
+        "notch.sysTemps": { title: "Weitere Temperaturen", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
+        "notch.sysThrottle": { title: "Drosselungs-Hinweis", group: "Anzeigen", page: "notch-system", requires: { "notch.pageSystem": true } },
         // Akku in der eingeklappten Notch: Batterie neben der Uhr oder Ring
         // innen am Rand mit Batterie unten in der Mitte (NotchBatteryRing)
         "notch.batteryStyle": {
@@ -160,8 +147,7 @@ Singleton {
             page: "battery",
             title: "Akkuanzeige in der Notch",
             options: ["symbol", "ring"],
-            labels: { "symbol": "Symbol neben der Uhr", "ring": "Ring mit Symbol unten" },
-            requires: { "appearance.layout": "notch" }
+            labels: { "symbol": "Symbol neben der Uhr", "ring": "Ring mit Symbol unten" }
         },
         // Wer in der eingeklappten Notch weicht, wenn Musik laeuft und ein
         // Akku angezeigt wird (Notch.batteryWins) – nur beim Symbol, der
@@ -171,8 +157,7 @@ Singleton {
             page: "battery",
             title: "Akku oder Visualiser",
             options: ["system", "akku", "visualiser"],
-            labels: { "system": "Nur Systemakku vor Visualiser", "akku": "Akku vor Visualiser", "visualiser": "Visualiser vor Akku" },
-            requires: { "appearance.layout": "notch" }
+            labels: { "system": "Nur Systemakku vor Visualiser", "akku": "Akku vor Visualiser", "visualiser": "Visualiser vor Akku" }
         },
         // Stil-Varianten der Notch-Anzeigen. `preview` zeigt im Menue statt
         // Text-Chips eine kleine Vorschau der Variante (SettingsRow -> StylePreview)
@@ -219,6 +204,9 @@ Singleton {
         // hidden); der alte Schalter gilt nur noch als Vorgabe dafuer
         "lock.media": { title: "Medien-Karte", hidden: true },
         "lock.notifications": { title: "Nachrichten-Zähler" },
+        // "Passwort eingeben" unter der Notch (LockScreen.qml). Ohne Gruppe:
+        // die Ueberschrift "Sperrbildschirm" steht schon ueber dem Abschnitt
+        "lock.hint": { title: "Passwort-Hinweis" },
         "lock.layout": { title: "Anordnung", editor: "lock" },
         // Login-Screen (NixOS, services/system/LoginScreen.qml)
         "login.style": { title: "Stil", group: "Stil", source: "loginStyles", labels: { "streifen": "Streifen" } },
@@ -245,11 +233,11 @@ Singleton {
         },
         "idle.screenOffMinutes": {
             group: "Energie",
-            title: "Bildschirme aus nach", desc: "0 = nie", min: 0, max: 60, step: 1, unit: "min", requires: "idle.enabled"
+            title: "Bildschirme aus nach", zero: "Nie", min: 0, max: 60, step: 1, unit: "min", requires: "idle.enabled"
         },
         "idle.suspendMinutes": {
             group: "Energie",
-            title: "Ruhezustand nach", desc: "0 = nie", min: 0, max: 120, step: 5, unit: "min", requires: "idle.enabled"
+            title: "Ruhezustand nach", zero: "Nie", min: 0, max: 120, step: 5, unit: "min", requires: "idle.enabled"
         },
         "idle.media": { title: "Nicht bei laufender Musik", group: "Ausnahmen", requires: "idle.enabled" },
         "idle.fullscreen": { title: "Nicht bei Vollbild-Apps", group: "Ausnahmen", requires: "idle.enabled" },
@@ -261,7 +249,7 @@ Singleton {
         "bluetooth.adapter": { hidden: true },
         "bluetooth.autoConnect": { hidden: true },
         "bluetooth.notify": { title: "Verbinden und Trennen melden", group: "Meldungen", desc: "Nur was von allein passiert, nicht Klicks im Panel" },
-        "bluetooth.lowBattery": { title: "Warnung bei schwachem Akku", group: "Meldungen", min: 0, max: 50, step: 5, unit: "%", desc: "0 = aus" },
+        "bluetooth.lowBattery": { title: "Warnung bei schwachem Akku", group: "Meldungen", min: 0, max: 50, step: 5, unit: "%", zero: "Aus" },
         "bluetooth.scanSeconds": { title: "Suche endet nach", group: "Suche", min: 15, max: 300, step: 15, unit: "s" },
         // Kurze Systemklaenge (services/sounds)
         "sounds.enabled": { title: "Systemklänge" },
@@ -282,8 +270,8 @@ Singleton {
         "users.add": { title: "Nutzer hinzufügen", editor: "useradd", page: "users-add" },
         "users.edit": { title: "Nutzer bearbeiten", editor: "useredit", page: "users-edit" },
         "system.updateCheckHours": {
-            title: "Im Hintergrund nach Shell-Updates suchen alle", group: "Update-Suche", desc: "git fetch im Repo der Shell; 0 = nur bei offener Ansicht",
-            min: 0, max: 24, step: 1, unit: "h"
+            title: "Im Hintergrund nach Shell-Updates suchen alle", group: "Update-Suche",
+            min: 0, max: 24, step: 1, unit: "h", zero: "Nie"
         },
         "battery.history": { title: "Akkuverlauf", editor: "battery" },
         // Tastenkuerzel (KeybindsEditor): Daten in keybinds.json, siehe
@@ -292,17 +280,20 @@ Singleton {
         // Monitore (MonitorsEditor): Regeln in monitors.json/.lua, siehe
         // services/hypr/Monitors.qml – hier nur der Anker der Seite
         "monitors.editor": { title: "Monitore", editor: "monitors" },
-        "battery.warnLow": { title: "Warnung bei schwachem Akku", group: "Meldungen", min: 0, max: 50, step: 5, unit: "%", desc: "0 = aus" },
-        "battery.warnCritical": { title: "Warnung bei fast leerem Akku", group: "Meldungen", min: 0, max: 20, step: 1, unit: "%", desc: "0 = aus" },
+        "battery.warnLow": { title: "Warnung bei schwachem Akku", group: "Meldungen", min: 0, max: 50, step: 5, unit: "%", zero: "Aus" },
+        "battery.warnCritical": { title: "Warnung bei fast leerem Akku", group: "Meldungen", min: 0, max: 20, step: 1, unit: "%", zero: "Aus" },
         "battery.notifyFull": { title: "Meldung bei vollem Akku", group: "Meldungen" },
         "battery.kdeconnect": { title: "Handy über KDE Connect", group: "Quellen" },
         "battery.novabase": { title: "Headset über novabase", group: "Quellen" },
+        // Schaltet das Medien-Menue selbst (MediaPanel)
         "media.queueOpen": {
             group: "Darstellung", page: "notch-media",
-            title: "Warteschlange offen", desc: "Die ganze Spotify-Warteschlange zeigen statt nur vorigem und nächstem Titel"
+            title: "Warteschlange offen", desc: "Die ganze Spotify-Warteschlange zeigen statt nur vorigem und nächstem Titel",
+            hidden: true
         },
         "bar.batteryPulse": { title: "Akku-Ladeimpuls", group: "Anzeige", page: "battery", requires: "bar.battery" },
-        "notifications.dnd": { title: "Nicht stören" },
+        // Schaltet die Benachrichtigungs-Seite der Notch (Notifications.qml)
+        "notifications.dnd": { title: "Nicht stören", hidden: true },
         // Anbieter-Register (VpnEditor): eingebaute plus eigene aus vpn.custom
         "vpn.provider": {
             title: "VPN-Anbieter",
@@ -310,11 +301,6 @@ Singleton {
             editor: "vpn"
         },
         "vpn.custom": { hidden: true },
-        "notifications.peekSeconds": {
-            title: "Anzeigedauer",
-            // NotificationPill gibt es nur im Insel-Layout
-            min: 2, max: 15, step: 1, unit: "s", requires: { "appearance.layout": "insel", "bar.notifications": true }
-        },
         // Sprache der Oberflaeche (I18n.qml). `labels` zeigt statt des Werts
         // einen Namen – Sprachnamen stehen immer in ihrer eigenen Sprache
         "appearance.language": {
@@ -429,12 +415,21 @@ Singleton {
         "quick.rows": {
             title: "Aufbau der Karte",
             editor: "quick"
-        }
+        },
+        // Ton-Ansicht der Steuerung: Abschnitt "Apps" (AudioPanel.qml)
+        "quick.appVolumes": { title: "App-Lautstärken", desc: "In der Ton-Ansicht", group: "Anzeigen" },
+        // Launcher (modules/launcher): Abschnitt auf der Seite Notch
+        "launcher.favoritesFilter": { title: "Favoritenfilter", desc: "Stern in der Suchzeile" },
+        "launcher.descriptions": { title: "App-Beschreibungen" },
+        // Knoepfe "Text erkennen" und "QR-Code" der Screenshot-Leiste (ShotToolbar.qml)
+        "screenshot.extraTools": { title: "Text erkennen und QR-Code", desc: "Knöpfe in der Screenshot-Leiste" },
+        // Stand der Datei fuer die Migration (siehe migrate())
+        "system.configVersion": { hidden: true }
     })
 
     // Reihenfolge und Symbole der Gruppen im Menue (Material-Symbols-Namen).
     // Gruppen, die hier fehlen, haengt das Menue hinten an.
-    readonly property var sectionOrder: ["bar", "battery", "quick", "network", "bluetooth", "osd", "notch", "media", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "users", "appearance", "wallpaper", "notifications", "vpn"]
+    readonly property var sectionOrder: ["bar", "battery", "quick", "network", "bluetooth", "osd", "notch", "media", "launcher", "screenshot", "lock", "login", "idle", "sounds", "keybinds", "monitors", "system", "account", "users", "appearance", "wallpaper", "notifications", "vpn"]
     readonly property var sectionIcons: ({
         "bar": "space_dashboard",
         "battery": "battery_horiz_075",
@@ -444,6 +439,8 @@ Singleton {
         "osd": "volume_up",
         "notch": "web_asset",
         "media": "music_note",
+        "launcher": "search",
+        "screenshot": "screenshot_region",
         "lock": "lock",
         "login": "login",
         "idle": "bedtime",
@@ -470,8 +467,10 @@ Singleton {
         "vpn": "VPN",
         "appearance": "Darstellung",
         "wallpaper": "Wallpaper",
-        "notch": "Notch-Layout",
+        "notch": "Notch",
         "media": "Medien",
+        "launcher": "Launcher",
+        "screenshot": "Screenshot",
         "lock": "Sperrbildschirm",
         "idle": "Inaktivität",
         "sounds": "Klänge",
@@ -664,6 +663,53 @@ Singleton {
     // Schleife Schreiben -> Dateiwaechter -> Schreiben.
     property bool normalised: false
 
+    // ---- Migration ----
+    // Stand der Datei (system.configVersion). Aendert sich eine Vorgabe so,
+    // dass bestehende Dateien mit umgestellt werden sollen: Version hier und
+    // im Adapter hochzaehlen und in migrate() einen `if (from < n)`-Block
+    // anhaengen. Dateien ohne den Schluessel stammen von vor Version 2.
+    readonly property int configVersion: 2
+    // Je Start hoechstens ein Versuch – wie `normalised` gegen die Schleife
+    // Schreiben -> Dateiwaechter -> Lesen
+    property bool migrationChecked: false
+
+    // Vorgabe von quick.rows vor Version 2 (mit Mikrofon-Regler)
+    readonly property var quickRowsV1: ["wifi:2,bluetooth:2", "vpn:2,nosleep:2", "gamemode:2,settings:2", "record:4", "volume:4", "mic:4", "brightness:4"]
+
+    // Stellt eine aeltere Datei einmalig um. `parsed` ist ihr Inhalt; er wird
+    // mit angepasst, damit `raw` (und damit das Einstellungs-Fenster) sofort
+    // stimmt und nicht erst nach dem Echo des Schreibens.
+    function migrate(parsed: var, from: int): void {
+        const put = (section, key, value) => {
+            adapter[section][key] = value;
+            parsed[section] = Object.assign({}, parsed[section] ?? {});
+            parsed[section][key] = value;
+        };
+        if (from < 2) {
+            // Systemwerte der Uebersicht und Regler beim Hovern: neue
+            // Vorgabe aus, fuer alle einmal umgestellt
+            put("notch", "stats", false);
+            put("osd", "hover", false);
+            // Mikrofon-Regler aus dem Raster – nur, wer es nie angepasst hat
+            const rows = parsed.quick?.rows;
+            if (Array.isArray(rows) && JSON.stringify(rows) === JSON.stringify(root.quickRowsV1))
+                put("quick", "rows", root.quickRowsV1.filter(r => r !== "mic:4"));
+            // Insel-Layout und Pillen gibt es nicht mehr. Der Adapter kennt die
+            // Schluessel nicht, beim Schreiben fallen sie von selbst weg; hier
+            // nur, damit `raw` sie bis dahin nicht als Zeilen anbietet
+            const gone = { appearance: ["layout"], bar: ["workspaces", "stats", "tray", "settings", "media", "notifications"], notifications: ["peekSeconds"] };
+            for (const section in gone) {
+                if (typeof parsed[section] !== "object" || parsed[section] === null)
+                    continue;
+                parsed[section] = Object.assign({}, parsed[section]);
+                for (const key of gone[section])
+                    delete parsed[section][key];
+            }
+        }
+        put("system", "configVersion", root.configVersion);
+        console.info(`Config: ${root.path} von Version ${from} auf ${root.configVersion} umgestellt`);
+    }
+
     function missingKeys(): bool {
         const full = root.snapshot(adapter);
         for (const section in full) {
@@ -716,12 +762,29 @@ Singleton {
         }
         root.fileError = "";
         root.fileLoaded = true;
+
+        // Aeltere Datei: einmal umstellen und schreiben (vor dem Normalisieren,
+        // das Schreiben deckt fehlende Schluessel gleich mit ab)
+        let migrated = false;
+        if (!root.migrationChecked) {
+            root.migrationChecked = true;
+            const stored = Number(parsed.system?.configVersion ?? 1);
+            const from = Number.isFinite(stored) ? Math.floor(stored) : 1;
+            if (from < root.configVersion) {
+                root.migrate(parsed, from);
+                migrated = true;
+            }
+        }
+
         // Meist ist das nur das Echo des eigenen Schreibens: dann `raw` nicht
         // neu setzen, sonst baut z.B. das Einstellungs-Fenster jede Zeile neu
         if (root.canonical(parsed) !== root.canonical(root.raw))
             root.raw = parsed;
 
-        if (!root.normalised) {
+        if (migrated) {
+            root.normalised = true;
+            root.save();
+        } else if (!root.normalised) {
             root.normalised = true;
             if (root.missingKeys())
                 root.save();
@@ -734,7 +797,7 @@ Singleton {
         path: root.path
         watchChanges: true
         // Synchron lesen (die Datei ist ~1 KB): sonst baut sich die ganze
-        // Oberflaeche erst mit den Vorgaben auf (Layout "insel", andere
+        // Oberflaeche erst mit den Vorgaben auf (andere
         // Schrift, andere Kachel-Raster) und gleich danach noch einmal
         blockLoading: true
         onLoaded: root.reread()
@@ -770,8 +833,6 @@ Singleton {
             // Alles, was hier steht, erscheint automatisch im Menue
             property JsonObject notifications: JsonObject {
                 property bool dnd: false
-                // Sekunden, die eine neue Nachricht aufklappt (ohne eigene Dauer)
-                property int peekSeconds: 5
             }
 
             property JsonObject appearance: JsonObject {
@@ -779,7 +840,6 @@ Singleton {
                 property string language: "en"
                 property string font: "Rubik"
                 property string bounce: "mittel"
-                property string layout: "insel"
                 // Faktor auf Appearance.morphDuration (2 = doppelt so schnell)
                 property real speed: 1.0
                 property int radius: 20
@@ -813,21 +873,14 @@ Singleton {
             }
 
             property JsonObject bar: JsonObject {
-                property bool workspaces: true
                 property int workspaceCount: 5
-                property bool tray: true
-                property bool settings: true
-                property bool media: true
-                property bool notifications: true
-                // Die System-Pille ist neu und standardmaessig aus
-                property bool stats: false
                 property bool battery: true
                 property bool batteryPulse: true
                 // "auto", "system" oder das Modell eines Geraets (Power.target)
                 property string batteryDevice: "auto"
             }
 
-            // Was die eingeklappte Notch im Notch-Layout zeigt
+            // Was die Notch eingeklappt und aufgeklappt zeigt
             property JsonObject notch: JsonObject {
                 property bool clock: true
                 property bool workspaces: true
@@ -838,7 +891,8 @@ Singleton {
                 property bool hoverOpen: true
                 property bool calendar: true
                 property bool nowPlaying: true
-                property bool stats: true
+                // Systemwerte der Uebersicht; seit configVersion 2 aus
+                property bool stats: false
                 property bool batteries: true
                 property bool bell: true
                 property bool pageMedia: true
@@ -884,6 +938,8 @@ Singleton {
                 property bool blur: true
                 property bool media: true
                 property bool notifications: true
+                // "Passwort eingeben" unter der Notch
+                property bool hint: false
                 // Positionen von Uhr und Medien-Karte, leer = Standard
                 // (modules/lock/LockLayout.qml)
                 property var layout: ({})
@@ -993,6 +1049,8 @@ Singleton {
 
             property JsonObject system: JsonObject {
                 property string info: ""
+                // Stand der Datei; aelter als root.configVersion -> migrate()
+                property int configVersion: 2
                 // Stunden zwischen Hintergrund-Pruefungen (git fetch), 0 = aus
                 property int updateCheckHours: 12
             }
@@ -1000,7 +1058,9 @@ Singleton {
             // Regler am rechten Bildschirmrand (modules/osd/Osd.qml)
             property JsonObject osd: JsonObject {
                 property bool enabled: true
-                property bool hover: true
+                // Seit configVersion 2 aus: Lautstaerke und Helligkeit stehen
+                // als Kacheln in der Steuerung, der Regler kommt nur bei Aenderung
+                property bool hover: false
                 property bool brightness: true
                 // Sekunden nach einer Aenderung
                 property int hideDelay: 2
@@ -1017,9 +1077,24 @@ Singleton {
                     "gamemode:2,settings:2",
                     "record:4",
                     "volume:4",
-                    "mic:4",
                     "brightness:4"
                 ]
+                // Abschnitt "Apps" in der Ton-Ansicht
+                property bool appVolumes: false
+            }
+
+            // Launcher (modules/launcher/LauncherPanel.qml, ResultItem.qml)
+            property JsonObject launcher: JsonObject {
+                // Stern in der Suchzeile (nur Favoriten zeigen)
+                property bool favoritesFilter: false
+                // Untertitel der Apps (Beschreibung aus der .desktop-Datei)
+                property bool descriptions: false
+            }
+
+            // Screenshot-Leiste (modules/screenshot/ShotToolbar.qml)
+            property JsonObject screenshot: JsonObject {
+                // "Text erkennen" und "QR-Code" als Knoepfe
+                property bool extraTools: false
             }
         }
     }

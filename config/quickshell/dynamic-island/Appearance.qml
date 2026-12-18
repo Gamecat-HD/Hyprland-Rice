@@ -39,7 +39,8 @@ Singleton {
     // ---- Notch-Layout ----
     // Die angedockte Notch ist schwarz wie ein Displayrahmen und geht ueber
     // gewoelbte Schultern in die Oberkante ueber (saneAspect-Vorbild).
-    readonly property bool notchLayout: Config.appearance.layout === "notch"
+    // Insel-Layout entfaellt (Paket 1 raeumt die Weiche ab): fest Notch
+    readonly property bool notchLayout: true
     // Normal schwarz. Hat das Farbschema aber dunkle Schrift (helles Schema,
     // helles Wallpaper), waere die auf Schwarz kaum lesbar – dann nimmt die
     // Notch den hellen Theme-Hintergrund.

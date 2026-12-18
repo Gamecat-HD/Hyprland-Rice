@@ -38,7 +38,8 @@ Item {
     // liegt knapp ausserhalb des Bildschirms) und ist das einzige Element
     // der Leiste – Bar.qml blendet die anderen Pillen aus. Etwas hoeher und
     // breiter als die Insel, damit sie als Notch liest und nicht als Pille.
-    readonly property bool docked: Config.appearance.layout === "notch"
+    // Insel-Layout entfaellt (Paket 1 raeumt die Weiche ab): fest Notch
+    readonly property bool docked: true
 
     // ---- Angedockte Notch (saneAspect-Vorbild) ----
     // Schwarz wie der Displayrahmen, ohne Rand, mit gewoelbten Schultern an

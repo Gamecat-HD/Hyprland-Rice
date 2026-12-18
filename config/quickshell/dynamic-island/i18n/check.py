@@ -6,7 +6,7 @@
 
 Erfasst String-Literale in I18n.tr(...)-Ausdruecken in QML- und JS-Dateien
 (auch Ternaries und Objekt-Maps direkt im Aufruf), ausserdem label/labels/
-desc/title-Texte aus der Config.qml-Meta und aus plugin.json-Dateien.
+desc/title/zero-Texte aus der Config.qml-Meta und aus plugin.json-Dateien.
 Texte, die komplett ueber Variablen kommen, meldet die Shell selbst im Log
 ("i18n: keine Uebersetzung fuer …"), sobald sie angezeigt werden.
 """
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DESIGN_KEYS = {"label", "labels", "desc", "title", "group"}
+DESIGN_KEYS = {"label", "labels", "desc", "title", "group", "zero"}
 
 # JS-Objekt -> JSON: Kommentare und haengende Kommas raus
 def unquote(lit: str) -> str:

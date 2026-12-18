@@ -27,7 +27,7 @@ import qs
 Item {
     id: row
 
-    // { id, section, key, value, title, desc, options, min, max, step, unit, requires }
+    // { id, section, key, value, title, desc, options, min, max, step, unit, zero, requires }
     required property var entry
     // Editor, der sich selbst zeichnet (GroupCard.bare): ohne Titelzeile und Rand
     property bool bare: false
@@ -117,7 +117,10 @@ Item {
         ? Math.max(0, Math.min(1, (Number(row.entry?.value ?? row.min) - row.min) / (row.max - row.min)))
         : 0
 
+    // Hat 0 eine Bedeutung (meta.zero), steht dort das Wort ("Nie", "Aus")
     function formatNumber(v: real): string {
+        if (v === 0 && (row.entry?.zero ?? "") !== "")
+            return I18n.tr(row.entry.zero);
         return v.toFixed(row.decimals) + (row.entry?.unit ? ` ${row.entry.unit}` : "");
     }
 
@@ -224,7 +227,8 @@ Item {
                         text: row.entry?.title ?? ""
                         color: Colors.fgBackground
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        // Zeilentitel Normal, DemiBold tragen nur Ueberschriften
+                        font.weight: Font.Normal
                         elide: Text.ElideRight
                     }
 
