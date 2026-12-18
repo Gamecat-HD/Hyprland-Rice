@@ -32,6 +32,8 @@ Item {
     property bool shown: true
     // Etwas liegt darueber (Kachel-Menue): kein Klick, keine Dimmung
     property bool blocked: false
+    // Suche laeuft: das Symbol dreht sich
+    property bool spinning: false
 
     // Farben; auf farbigen Flaechen (Kachel an) vom Verwender ueberschreibbar
     property color iconColor: button.armed || button.danger && hover.hovered ? Colors.error
@@ -65,12 +67,25 @@ Item {
     }
 
     Text {
+        id: glyph
+
         anchors.centerIn: parent
         text: button.icon
         color: button.iconColor
         font.family: "Material Symbols Outlined"
         font.pixelSize: button.iconSize
         font.variableAxes: ({ FILL: button.filled ? 1 : 0 })
+        transformOrigin: Item.Center
+
+        RotationAnimator {
+            target: glyph
+            running: button.spinning && glyph.visible
+            from: 0
+            to: 360
+            duration: 900
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) glyph.rotation = 0
+        }
     }
 
     HoverHandler {
