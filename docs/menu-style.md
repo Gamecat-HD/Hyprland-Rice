@@ -64,7 +64,7 @@ Farben über `Colors.*`, Dauer und Radien über `Appearance.*`, Schrift nur übe
 |---|---|---|
 | Menü mit Suche | Die Suchzeile ist der Kopf, kein Titel darüber. | `modules/widgets/SearchRow.qml` (neu) |
 | Blätter-Seite der Notch (Medien, Steuerung, Benachrichtigungen, System) | Höhe 34, Titel 13 px `fgSurface` mittig, **kein Symbol**; rechts Seitenpunkte und Glocke. | `modules/launcher/ViewPanel.qml` |
-| Unteransicht (WLAN, Bluetooth, Ton) | Höhe 36, Zurück links, Titel 14 px DemiBold, rechts höchstens **ein** Symbolknopf (Zahnrad = Sprung ins Fenster) und **ein** Schalter. | `modules/bar/components/settings/PanelHeader.qml` |
+| Unteransicht (WLAN, Bluetooth, Ton) | Höhe 36, Zurück links, Titel 14 px DemiBold, rechts optional Neu suchen (`refresh`, dreht während der Suche; nur WLAN/Bluetooth), höchstens **ein** weiterer Symbolknopf (Zahnrad = Sprung ins Fenster) und **ein** Schalter. | `modules/bar/components/settings/PanelHeader.qml` |
 | Menü mit eindeutigem Inhalt (Power, pkexec, Kachel-Menü, Widget-Auswahl) | kein Kopf | – |
 | Fenster | Titel 24 px Medium, Zurück nur auf Unterseiten, rechts ⋮ und Schließen. Keine zweite Navigationszeile (Krümel) darunter. | `modules/settings/SettingsCard.qml` |
 
