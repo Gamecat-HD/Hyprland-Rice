@@ -6,7 +6,7 @@
     "api": 1,
     "icon": "widgets",
     "author": "gamecat",
-    "description": "Widgets auf dem Hintergrund, je Wallpaper angeordnet (SUPER+ALT+D).",
+    "description": "Widgets auf dem Hintergrund, je Wallpaper angeordnet.",
     "builtin": true,
     "defaultEnabled": true,
     "main": "Main.qml",
@@ -31,8 +31,7 @@
         "hidden": {
             "default": false,
             "title": "Nur im Editor",
-            "desc": "Alle Widgets nur beim Anordnen (Kachel Desktop-Widgets); einzeln im Optionsfeld des Editors",
-            "hidden": true
+            "desc": "Widgets nur beim Anordnen zeigen"
         },
         "pause": {
             "default": "fenster",
