@@ -53,7 +53,10 @@ Item {
         title: I18n.tr("WLAN")
         page: "network"
         checked: Network.radioOn
+        refreshable: true
+        busy: Network.scanning
         onBack: panel.closed()
+        onRefreshClicked: Network.refresh(true)
         onToggled: Network.setRadio(!Network.radioOn)
     }
 
