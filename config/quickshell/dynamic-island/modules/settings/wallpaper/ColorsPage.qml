@@ -32,7 +32,11 @@ Item {
     readonly property string currentLabel: {
         if (page.dynamicCurrent)
             return I18n.tr("Dynamisch");
-        return Themes.entries.find(e => e.key === Themes.currentKey)?.label ?? Themes.currentName;
+        const entry = Themes.entries.find(e => e.key === Themes.currentKey);
+        if (!entry)
+            return Themes.currentName;
+        // Der Modus ist im Titel weiter sichtbar (die Kacheln zeigen ihn als Symbol)
+        return `${entry.label} · ${entry.mode === "light" ? I18n.tr("Hell") : I18n.tr("Dunkel")}`;
     }
 
     // Der Inhalt steht mittig, hoechstens 820 px breit

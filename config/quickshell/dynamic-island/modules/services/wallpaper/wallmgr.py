@@ -283,12 +283,21 @@ def trash(path: str):
                     candidates.append(p)
         candidates.sort(key=lambda p: (p.parent != src.parent, str(p).lower()))
         target = str(candidates[0].resolve()) if candidates else ""
-        write_atomic(PATH_FILE, target + "\n" if target else "")
-        if CURRENT_LINK.is_symlink() or CURRENT_LINK.exists():
-            CURRENT_LINK.unlink(missing_ok=True)
         if target:
-            CURRENT_LINK.parent.mkdir(parents=True, exist_ok=True)
-            CURRENT_LINK.symlink_to(target)
+            # Ueber die CLI wie ein normaler Wechsel: berechnet auch
+            # scheme.json, Farbschema und thumbnail.jpg neu
+            cli = HOME / ".local/bin/dynamic-island"
+            res = subprocess.run([str(cli), "wallpaper", "-f", target], capture_output=True, text=True)
+            if res.returncode != 0:
+                write_atomic(PATH_FILE, target + "\n")
+                if CURRENT_LINK.is_symlink() or CURRENT_LINK.exists():
+                    CURRENT_LINK.unlink(missing_ok=True)
+                CURRENT_LINK.parent.mkdir(parents=True, exist_ok=True)
+                CURRENT_LINK.symlink_to(target)
+        else:
+            write_atomic(PATH_FILE, "")
+            if CURRENT_LINK.is_symlink() or CURRENT_LINK.exists():
+                CURRENT_LINK.unlink(missing_ok=True)
     return {"path": str(src)}
 
 

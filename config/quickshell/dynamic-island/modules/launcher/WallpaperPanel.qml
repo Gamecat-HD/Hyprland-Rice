@@ -485,9 +485,10 @@ Item {
     // Wie aus dem markierten Bild die Palette wird. Ein Klick legt den Stil
     // fuer dieses Bild fest (beim aktuellen faerbt es gleich um, sonst zeigt
     // die Vorschau ihn); "auto" rechnet ihn aus der Farbigkeit aus, der
-    // ausgerechnete Stil ist dann duenn umrandet. Strg+Pfeile im Suchfeld
-    // schalten durch. Wirkt nur beim dynamischen Schema – sonst bleibt die
-    // Reihe sichtbar, aber zurueckgenommen (wie in der Theme-Auswahl).
+    // ausgerechnete Stil ist dann nur mit einem Punkt markiert. Strg+Pfeile im
+    // Suchfeld schalten durch. Wirkt nur beim dynamischen Schema – sonst bleibt
+    // die Reihe mit Hinweis sichtbar, aber zurueckgenommen (wie in der
+    // Theme-Auswahl).
     Item {
         id: styleRow
 
@@ -496,13 +497,24 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 46
-
         readonly property bool relevant: Themes.currentName === "dynamic"
-        opacity: styleRow.relevant ? 1 : 0.45
+        height: styleRow.relevant ? 46 : 58
 
-        Behavior on opacity {
-            NumberAnimation { duration: 160 }
+        Text {
+            id: lockedHint
+
+            visible: !styleRow.relevant
+            anchors {
+                top: parent.top
+                topMargin: 6
+                left: parent.left
+                right: parent.right
+            }
+            text: I18n.tr("Stile nur mit Schema „Dynamisch“")
+            color: Colors.fgSurfaceVariant
+            font.family: Config.font
+            font.pixelSize: 11
+            horizontalAlignment: Text.AlignHCenter
         }
 
         Text {
@@ -511,7 +523,7 @@ Item {
             anchors {
                 left: parent.left
                 leftMargin: 16
-                verticalCenter: parent.verticalCenter
+                verticalCenter: chips.verticalCenter
             }
             text: "palette"
             font.family: "Material Symbols Outlined"
@@ -529,7 +541,8 @@ Item {
                 leftMargin: 14
                 right: parent.right
                 rightMargin: 14
-                verticalCenter: parent.verticalCenter
+                bottom: parent.bottom
+                bottomMargin: styleRow.relevant ? 9 : 8
             }
 
             property var widths: ({})
@@ -569,11 +582,10 @@ Item {
                     Component.onCompleted: chips.report(chip.index, chip.implicitWidth)
 
                     radius: height / 2
-                    color: chip.selected ? Colors.primary
+                    color: !styleRow.relevant ? "transparent"
+                        : chip.selected ? Colors.primary
                         : chipArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08)
                         : Colors.alpha(Colors.fgSurface, 0.04)
-                    border.width: chip.resolved ? 1 : 0
-                    border.color: Colors.alpha(Colors.primary, 0.6)
 
                     Behavior on color {
                         ColorAnimation { duration: 120 }
@@ -590,8 +602,8 @@ Item {
                             text: chip.modelData.icon
                             font.family: "Material Symbols Outlined"
                             font.pixelSize: 14
-                            color: chip.selected ? Colors.fgPrimary
-                                : chip.resolved ? Colors.primary
+                            color: !styleRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
+                                : chip.selected ? Colors.fgPrimary
                                 : Colors.fgSurfaceVariant
                         }
 
@@ -600,9 +612,20 @@ Item {
                             text: chip.modelData.name
                             font.family: Config.font
                             font.pixelSize: 11
-                            color: chip.selected ? Colors.fgPrimary
-                                : chip.resolved ? Colors.primary
-                                : Colors.fgSurface
+                            color: !styleRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
+                                : chip.selected ? Colors.fgPrimary
+                                : Colors.fgSurfaceVariant
+                        }
+
+                        // Der von "auto" gewaehlte Stil – nur ein Punkt, kein
+                        // zweiter aktiver Chip
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: styleRow.relevant && chip.resolved && !chip.selected
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: Colors.primary
                         }
                     }
 
@@ -610,10 +633,9 @@ Item {
                         id: chipArea
 
                         anchors.fill: parent
-                        enabled: styleRow.relevant
                         hoverEnabled: true
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: panel.pickStyle(chip.modelData.name)
+                        cursorShape: styleRow.relevant ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: if (styleRow.relevant) panel.pickStyle(chip.modelData.name)
                     }
                 }
             }
