@@ -12,6 +12,11 @@ JSON-Zeile auf stdout: {"ok": true, ...} oder {"ok": false, "error": "..."}.
   trash PATH                    Bild in den Papierkorb
   mkdir ORDNER                  neuen Unterordner anlegen
   rename-folder ALT NEU         Unterordner umbenennen
+  pick TITEL FILTERNAME         Dateiauswahl fuer Bilder (zenity, sonst kdialog);
+                                {"paths": [...]} oder {"cancelled": true}
+  import ORDNER DATEI...        Bilder in einen Unterordner kopieren ("" = oberste
+                                Ebene); Namenskonflikte werden zu name-2.jpg usw.
+                                {"paths": [neue Pfade], "errors": [je Datei]}
 
 Schluessel sind wie in scenes.json relativ zum Wallpaper-Ordner:
 "Ordner/bild.jpg" fuer ein Bild, "Ordner/" fuer einen Ordner.
@@ -25,6 +30,7 @@ Wallpaper-State (path.txt, current).
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -334,6 +340,128 @@ def rename_folder(old: str, new: str):
     return {"folder": rel(dst)}
 
 
+# ---- Import ----
+
+def start_dir() -> Path:
+    """Wo die Dateiauswahl anfaengt: Downloads, sonst Bilder/Pictures."""
+    candidates = []
+    for kind in ("DOWNLOAD", "PICTURES"):
+        try:
+            res = subprocess.run(["xdg-user-dir", kind], capture_output=True, text=True, timeout=5)
+            if res.returncode == 0 and res.stdout.strip():
+                candidates.append(Path(res.stdout.strip()))
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if kind == "DOWNLOAD":
+            candidates.append(HOME / "Downloads")
+    candidates += [HOME / "Bilder", HOME / "Pictures"]
+    for c in candidates:
+        # xdg-user-dir meldet $HOME, wenn der Ordner nicht eingetragen ist
+        if c != HOME and c.is_dir():
+            return c
+    return HOME
+
+
+def pick(title: str, label: str):
+    """Dateiauswahl (Mehrfachauswahl, nur Bilder). zenity floatet per
+    Fenster-Regel in rice.lua und liegt so vor dem Einstellungs-Fenster."""
+    start = start_dir()
+    exts = sorted(IMAGE_EXT)
+    # GTK-Muster unterscheiden Gross/Klein: beide Schreibweisen
+    patterns = [f"*{e}" for e in exts] + [f"*{e.upper()}" for e in exts]
+    label = label.replace("|", " ").strip() or "Bilder"
+    if shutil.which("zenity"):
+        cmd = ["zenity", "--file-selection", "--multiple", "--separator=\n",
+               f"--title={title}", f"--filename={start}/",
+               f"--file-filter={label} | {' '.join(patterns)}"]
+    elif shutil.which("kdialog"):
+        cmd = ["kdialog", "--title", title, "--getopenfilename", str(start),
+               f"{' '.join(patterns)}|{label}", "--multiple", "--separate-output"]
+    else:
+        raise Fail("Keine Dateiauswahl gefunden (zenity oder kdialog fehlt)")
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    # 1 = abgebrochen bzw. Fenster geschlossen (zenity und kdialog)
+    if res.returncode == 1:
+        return {"paths": [], "cancelled": True}
+    if res.returncode != 0:
+        lines = [l for l in res.stderr.splitlines() if l.strip()]
+        raise Fail(lines[-1].strip() if lines else f"Dateiauswahl fehlgeschlagen (Code {res.returncode})")
+    paths = [l for l in res.stdout.split("\n") if l.strip()]
+    return {"paths": paths, "cancelled": not paths}
+
+
+# Dateianfang je Format: nur echte Bilder, nicht nur die Endung
+MAGIC = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"II*\x00", b"MM\x00*")
+
+
+def looks_like_image(head: bytes) -> bool:
+    if head.startswith(MAGIC):
+        return True
+    return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+
+
+def import_one(src: Path, dest: Path) -> Path:
+    name = src.name
+    if not src.is_absolute():
+        raise Fail(f"{name}: Pfad ist nicht absolut")
+    suffix = src.suffix
+    if suffix.lower() not in IMAGE_EXT:
+        raise Fail(f"{name} ist kein Bild")
+    # Verknuepfungen werden nicht durchgereicht: kopiert wird der Inhalt,
+    # im Wallpaper-Ordner landet immer eine echte Datei
+    with open(src, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise Fail(f"{name} ist keine Datei")
+        if not looks_like_image(f.read(16)):
+            raise Fail(f"{name} ist kein Bild")
+        f.seek(0)
+        # Versteckte Namen sieht die Bibliothek nicht (find ohne .*)
+        stem = name[: -len(suffix)].lstrip(".").strip() or "bild"
+        n = 1
+        while True:
+            target = dest / (f"{stem}{suffix}" if n == 1 else f"{stem}-{n}{suffix}")
+            try:
+                # Name exklusiv belegen: nie ueberschreiben, keinem Symlink folgen
+                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+                break
+            except FileExistsError:
+                n += 1
+        try:
+            with os.fdopen(fd, "wb") as g:
+                shutil.copyfileobj(f, g, 1024 * 1024)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+    # Frische mtime (kein copystat): ein altes Vorschaubild gleichen Namens
+    # gilt so als veraltet und thumbs.sh rechnet neu
+    return target
+
+
+def import_files(folder: str, paths: list[str]):
+    if not paths:
+        raise Fail("Keine Dateien gewählt")
+    dest = folder_path(folder)
+    if not dest.is_dir():
+        raise Fail(f"Ordner fehlt: {folder or 'Wallpaper-Ordner'}")
+    # Verknuepfter Unterordner: ins Ziel dahinter wird nicht kopiert
+    if dest != WALLS and dest.is_symlink():
+        raise Fail(f"liegt nicht im Wallpaper-Ordner: {folder}")
+    rel(dest)   # wirft, wenn das Ziel (aufgeloest) ausserhalb liegt
+    done, errors = [], []
+    for raw in paths:
+        try:
+            done.append(str(import_one(Path(raw), dest)))
+        except Fail as e:
+            errors.append(str(e))
+        except IsADirectoryError:
+            errors.append(f"{Path(raw).name} ist keine Datei")
+        except FileNotFoundError:
+            errors.append(f"{Path(raw).name} fehlt")
+        except OSError as e:
+            errors.append(f"{Path(raw).name}: {e.strerror or e}")
+    return {"folder": "" if dest == WALLS else rel(dest), "paths": done, "errors": errors}
+
+
 def folders():
     found = []
     for root, dirs, _ in os.walk(WALLS):
@@ -347,12 +475,18 @@ def main(argv: list[str]):
     if not argv:
         raise Fail("Operation fehlt")
     op, args = argv[0], argv[1:]
-    need = {"looks": 0, "folders": 0, "look": 2, "move": 2, "trash": 1, "mkdir": 1, "rename-folder": 2}
+    need = {"looks": 0, "folders": 0, "look": 2, "move": 2, "trash": 1, "mkdir": 1, "rename-folder": 2,
+            "pick": 2, "import": 1}
     if op not in need:
         raise Fail(f"unbekannte Operation: {op}")
-    if len(args) != need[op]:
+    # import: Ordner und beliebig viele Dateien
+    if len(args) != need[op] and not (op == "import" and len(args) > need[op]):
         raise Fail(f"{op} braucht {need[op]} Argumente")
 
+    if op == "pick":
+        return pick(*args)
+    if op == "import":
+        return import_files(args[0], args[1:])
     if op == "looks":
         return {"looks": available_looks()}
     if op == "folders":
