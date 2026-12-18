@@ -2,11 +2,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 import qs
+import qs.modules.services.config
 import qs.modules.widgets
 
 // Werkzeugleiste am Ausschnitt: eine Reihe Symbolknoepfe, die Vorgabe-Aktion
-// (Enter) gefuellt. Die Aufnahme steht abgesetzt am Ende, weil sie kein
-// Bild erzeugt, sondern das Overlay gegen eine laufende Aufnahme tauscht.
+// (Enter) gefuellt. "Text erkennen" und "QR-Code" erscheinen nur mit
+// Config.screenshot.extraTools (Vorgabe aus; die Tasten T/Q wirken weiter).
 // Klicks und Hover bleiben auf der Leiste – darunter liegt die Zeigerflaeche
 // des Overlays, die sonst ein Fenster waehlen wuerde.
 Surface {
@@ -20,14 +21,19 @@ Surface {
 
     readonly property bool hovered: hover.hovered
 
-    readonly property var actions: [
-        { id: "copy", icon: "content_copy", label: I18n.tr("Kopieren"), key: "C" },
-        { id: "save", icon: "save", label: I18n.tr("Speichern"), key: "S" },
-        { id: "edit", icon: "edit", label: I18n.tr("Bearbeiten"), key: "E" },
-        { id: "ocr", icon: "document_scanner", label: I18n.tr("Text erkennen"), key: "T" },
-        { id: "qr", icon: "qr_code_scanner", label: I18n.tr("QR-Code"), key: "Q" },
-        { id: "record", icon: "screen_record", label: I18n.tr("Aufnehmen"), key: "R" }
-    ]
+    readonly property var actions: {
+        const base = [
+            { id: "copy", icon: "content_copy", label: I18n.tr("Kopieren") },
+            { id: "save", icon: "save", label: I18n.tr("Speichern") },
+            { id: "edit", icon: "edit", label: I18n.tr("Bearbeiten") }
+        ];
+        if (!Config.screenshot.extraTools)
+            return base;
+        return base.concat([
+            { id: "ocr", icon: "document_scanner", label: I18n.tr("Text erkennen") },
+            { id: "qr", icon: "qr_code_scanner", label: I18n.tr("QR-Code") }
+        ]);
+    }
 
     implicitWidth: row.implicitWidth + 10
     implicitHeight: row.implicitHeight + 10
@@ -58,28 +64,16 @@ Surface {
                 id: slot
 
                 required property var modelData
-                readonly property bool last: slot.modelData.id === "record"
 
-                implicitWidth: button.implicitWidth + (slot.last ? 9 : 0)
+                implicitWidth: button.implicitWidth
                 implicitHeight: button.implicitHeight
-
-                // Trennstrich vor der Aufnahme
-                Rectangle {
-                    visible: slot.last
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 3
-                    width: 1
-                    height: 18
-                    color: Colors.alpha(Colors.outline, 0.5)
-                }
 
                 ShotButton {
                     id: button
 
-                    anchors.right: parent.right
+                    anchors.fill: parent
                     icon: slot.modelData.icon
                     label: slot.modelData.label
-                    key: slot.modelData.key
                     primary: slot.modelData.id === bar.preset
                     tipAbove: bar.tipAbove
                     onClicked: bar.picked(slot.modelData.id)
