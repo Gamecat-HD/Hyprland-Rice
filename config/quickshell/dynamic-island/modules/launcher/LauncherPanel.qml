@@ -86,8 +86,7 @@ Item {
             // Zeigerposition von vor dem Schliessen zaehlt nicht
             pointer.last = Qt.point(-1, -1);
             settle.restart();
-            // Nach dem Sichtbarwerden fokussieren (wichtig bei warmgehaltenem LazyPanel)
-            Qt.callLater(() => { if (panel.active) searchRow.forceActiveFocus(); });
+            searchRow.forceActiveFocus();
         }
     }
 

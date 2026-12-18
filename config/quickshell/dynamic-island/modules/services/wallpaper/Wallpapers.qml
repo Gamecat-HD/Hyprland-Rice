@@ -192,27 +192,12 @@ Singleton {
     }
 
     // ---- Liste ----
-    property double lastLoaded: 0
-    property bool scanOnly: false
-
     function ensureLoaded(): void {
-        if (root.loading)
-            return;
-        if (!root.loaded) {
+        if (!root.loading)
             root.reload();
-            return;
-        }
-        // Kurz nach dem letzten Scan nicht bei jedem Oeffnen (Einstellungen /
-        // Wallpaper-Auswahl) erneut find + thumbs.sh starten
-        if (Date.now() - root.lastLoaded < 15000)
-            return;
-        root.scanOnly = true;
-        root.loading = true;
-        scan.running = true;
     }
 
     function reload(): void {
-        root.scanOnly = false;
         root.loading = true;
         scan.running = true;
         thumbGen.running = true;
@@ -556,25 +541,10 @@ Singleton {
                 // Nur bei echter Aenderung neu zuweisen: das Karussell
                 // springt bei jedem Modellwechsel zurueck auf das aktuelle Bild
                 // – auch wenn man gleich nach dem Oeffnen schon blaettert.
-                const changed = entries.map(e => e.name).join("\n") !== root.list.map(e => e.name).join("\n");
-                if (changed)
+                if (entries.map(e => e.name).join("\n") !== root.list.map(e => e.name).join("\n"))
                     root.list = entries;
                 root.loaded = true;
                 root.loading = false;
-                root.lastLoaded = Date.now();
-
-                // Bei Hintergrund-Nachpruefung (ensureLoaded) thumbs.sh nur
-                // starten, wenn sich die Dateiliste geaendert hat oder Thumbs/
-                // Screen-Caches fehlen
-                if (root.scanOnly) {
-                    root.scanOnly = false;
-                    const missingThumbs = entries.some(e => !root.thumbs[e.name]);
-                    const missingScreens = root.screenKey !== "" && entries.some(e => !root.screens[e.name]);
-                    if ((changed || missingThumbs) && !thumbGen.running)
-                        thumbGen.running = true;
-                    else if (missingScreens && !thumbGen.running && !screenGen.running)
-                        screenGen.running = true;
-                }
             }
         }
     }

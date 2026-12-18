@@ -66,12 +66,13 @@ Item {
     readonly property alias card: card
 
     // ---- Schatten ----
-    // Nur geladen, wenn die Flaeche tatsaechlich einen Schatten wirft
-    // (spart dauerhafte MultiEffect-Offscreen-Puffer auf Karten ohne Schatten
-    // und bei eingeklappter Notch).
+    // Nur gebaut, wenn die Flaeche ueberhaupt Schatten wirft (shadow: false
+    // ist je Flaeche fest). Haengt bewusst nicht an shadowStrength: die
+    // Notch blendet den Schatten bei jedem Aufklappen ein, ein Neubau des
+    // MultiEffect fiele dann genau in die Animation.
     Loader {
         anchors.fill: card
-        active: surface.shadow && surface.shadowStrength > 0
+        active: surface.shadow
 
         sourceComponent: Item {
             Item {
@@ -93,6 +94,7 @@ Item {
             MultiEffect {
                 anchors.fill: parent
                 source: shadowShape
+                visible: surface.shadowStrength > 0
                 opacity: surface.shadowStrength
 
                 shadowEnabled: true

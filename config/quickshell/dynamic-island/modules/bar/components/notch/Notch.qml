@@ -987,7 +987,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: !(artLoader.item?.ready ?? false)
+                    visible: !artEffect.visible
 
                     text: "music_note"
                     color: Colors.fgSurfaceVariant
@@ -996,51 +996,39 @@ Item {
                 }
             }
 
-            // Cover + Masken-Layer nur halten, solange Live-Activity sichtbar ist
-            Loader {
-                id: artLoader
+            Image {
+                id: artImage
 
                 anchors.fill: parent
-                active: mediaArt.visible
+                source: Media.art
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                sourceSize.width: notch.mediaArtSize * 2
+                sourceSize.height: notch.mediaArtSize * 2
+                visible: false
+            }
 
-                sourceComponent: Item {
-                    readonly property bool ready: artImage.status === Image.Ready
+            // Rundes Cover: `clip` schneidet nur rechteckig, deshalb die
+            // Rundung als Maske (dasselbe Muster wie der Kartengrund der
+            // Medien-Karte).
+            Rectangle {
+                id: artMask
 
-                    Image {
-                        id: artImage
+                anchors.fill: parent
+                radius: 6
+                color: "black"
+                layer.enabled: true
+                visible: false
+            }
 
-                        anchors.fill: parent
-                        source: Media.art
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: notch.mediaArtSize * 2
-                        sourceSize.height: notch.mediaArtSize * 2
-                        visible: false
-                    }
+            MultiEffect {
+                id: artEffect
 
-                    // Rundes Cover: `clip` schneidet nur rechteckig, deshalb die
-                    // Rundung als Maske (dasselbe Muster wie der Kartengrund der
-                    // Medien-Karte).
-                    Rectangle {
-                        id: artMask
-
-                        anchors.fill: parent
-                        radius: 6
-                        color: "black"
-                        layer.enabled: true
-                        visible: false
-                    }
-
-                    MultiEffect {
-                        id: artEffect
-
-                        anchors.fill: parent
-                        source: artImage
-                        maskEnabled: true
-                        maskSource: artMask
-                        visible: artImage.status === Image.Ready
-                    }
-                }
+                anchors.fill: parent
+                source: artImage
+                maskEnabled: true
+                maskSource: artMask
+                visible: artImage.status === Image.Ready
             }
         }
 
@@ -1075,12 +1063,11 @@ Item {
             id: launcher
 
             open: notch.appsOpen
-            keepAlive: 30000
 
             sourceComponent: LauncherPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: launcher.open
+                active: true
             }
         }
 
@@ -1112,12 +1099,11 @@ Item {
             id: powerMenu
 
             open: notch.powerOpen
-            keepAlive: 30000
 
             sourceComponent: PowerPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: powerMenu.open
+                active: true
             }
         }
 
@@ -1230,12 +1216,11 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.mediaOpen
-            keepAlive: 30000
 
             sourceComponent: MediaViewPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: mediaView.open
+                active: true
             }
         }
 
@@ -1244,12 +1229,11 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.controlOpen
-            keepAlive: 30000
 
             sourceComponent: ControlPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: controlLoader.open
+                active: true
             }
         }
 
@@ -1258,12 +1242,11 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.notificationsOpen
-            keepAlive: 30000
 
             sourceComponent: NotificationsPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: notificationsView.open
+                active: true
             }
         }
 
@@ -1272,12 +1255,11 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.systemOpen
-            keepAlive: 30000
 
             sourceComponent: SystemPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: systemView.open
+                active: true
             }
         }
 
@@ -1327,21 +1309,17 @@ Item {
     // Akku-Ring (notch.batteryStyle "ring"): entlang der Kante bis in die
     // Schultern, Batterie unten in der Mitte. Steht hier neben den Schultern
     // und nicht in der Karte – die schneidet alles ausserhalb ab. Nur
-    // eingeklappt und nur gebaut, solange der Ring ueberhaupt aktiv/sichtbar ist.
-    Loader {
+    // eingeklappt.
+    NotchBatteryRing {
         anchors.fill: pill
         opacity: notch.batteryRingShown && !notch.open ? 1 : 0
         visible: opacity > 0
-        active: notch.batteryRingShown && (!notch.open || opacity > 0)
+        percent: Power.percent
+        charging: Power.charging
+        bottomRadius: pill.radius
+        shoulder: notch.shoulder
 
         Fade on opacity {}
-
-        sourceComponent: NotchBatteryRing {
-            percent: Power.percent
-            charging: Power.charging
-            bottomRadius: pill.radius
-            shoulder: notch.shoulder
-        }
     }
 
     // Reiner Hover-Sensor fuer das Auf-/Zuklappen.

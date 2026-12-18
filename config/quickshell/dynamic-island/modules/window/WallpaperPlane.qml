@@ -107,46 +107,42 @@ Item {
                 : 1
         }
 
-        // Kreismaske + MultiEffect nur waehrend eines "kreis"-Uebergangs bauen:
-        // beide entstehen zusammen (layer.enabled von Anfang an true), danach
-        // werden die Offscreen-Puffer wieder freigegeben.
-        Loader {
+        Item {
+            id: circle
+
             anchors.fill: img
-            active: plane.masked
+            visible: false
+            // Dauerhaft an: schaltet man den Layer erst zum Uebergang ein,
+            // behaelt MultiEffect die leere Textur von vorher und das neue
+            // Bild bleibt unsichtbar. Dafuer in Viertelaufloesung – das spart
+            // Grafikspeicher und macht die Kreiskante beim Hochskalieren weich.
+            layer.enabled: true
+            layer.smooth: true
+            layer.textureSize: Qt.size(Math.max(1, width / 4), Math.max(1, height / 4))
 
-            sourceComponent: Item {
-                Item {
-                    id: circle
+            Rectangle {
+                // Bis in die unteren Ecken: von oben-mitte aus gemessen
+                readonly property real reach: Math.hypot(plane.width / 2, plane.height)
 
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
-                    layer.smooth: true
-                    layer.textureSize: Qt.size(Math.max(1, width / 4), Math.max(1, height / 4))
-
-                    Rectangle {
-                        // Bis in die unteren Ecken: von oben-mitte aus gemessen
-                        readonly property real reach: Math.hypot(plane.width / 2, plane.height)
-
-                        width: 2 * reach * plane.p
-                        height: width
-                        radius: width / 2
-                        x: (plane.width - width) / 2
-                        y: -height / 2
-                        color: "black"
-                        antialiasing: true
-                    }
-                }
-
-                MultiEffect {
-                    anchors.fill: parent
-                    source: img
-                    maskEnabled: true
-                    maskSource: circle
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
+                width: 2 * reach * plane.p
+                height: width
+                radius: width / 2
+                x: (plane.width - width) / 2
+                y: -height / 2
+                color: "black"
+                antialiasing: true
             }
+        }
+
+        MultiEffect {
+            anchors.fill: img
+            visible: plane.masked
+
+            source: img
+            maskEnabled: true
+            maskSource: circle
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
         }
     }
 

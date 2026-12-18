@@ -57,10 +57,9 @@ Item {
     y: panel.topOffset
 
     // Tastaturfokus beim Oeffnen, sonst kommt Escape nie an. Per LazyPanel
-    // entsteht die Ansicht schon aktiv, daher auch nach dem Erzeugen; bei
-    // warmgehaltenem LazyPanel per callLater, damit visible zuerst true ist.
-    Component.onCompleted: if (panel.active) Qt.callLater(() => { if (panel.active) panel.forceActiveFocus(); })
-    onActiveChanged: if (active) Qt.callLater(() => { if (panel.active) panel.forceActiveFocus(); })
+    // entsteht die Ansicht schon aktiv, daher auch nach dem Erzeugen.
+    Component.onCompleted: if (panel.active) Qt.callLater(panel.forceActiveFocus)
+    onActiveChanged: if (active) panel.forceActiveFocus()
 
     Keys.onEscapePressed: LauncherState.close()
 
