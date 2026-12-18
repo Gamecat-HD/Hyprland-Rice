@@ -74,7 +74,7 @@ ColumnLayout {
     // Stelle gewaehlt, gezogen und in der Breite geaendert, im Modus "Layout"
     // die Reihen als Bloecke verschoben. Zustand und Trefferrechnung:
     // QuickEdit (edit/). Nur QuickTilesEditor setzt `editable` – dann ist der
-    // Modus immer an; Steuerung und Settings-Pille bleiben unveraendert.
+    // Modus immer an; die Steuerung bleibt unveraendert.
     property bool editable: false
     readonly property QuickEdit edit: QuickEdit {
         editable: root.editable

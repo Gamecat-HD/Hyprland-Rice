@@ -25,13 +25,14 @@ quickshell/dynamic-island/
     │       │   ├── DatePanel.qml  # Datums-Karussell (Hover-Inhalt)
     │       │   ├── DayColumn.qml  # einzelne Tagesspalte im Karussell
     │       │   └── EdgeFade.qml   # Farbverlauf an den Karussell-Rändern
-    │       ├── mediaPlayer/       # MediaPlayer (separates Element rechts, NICHT in der Notch)
-    │       ├── settings/          # Settings, Audioslider (wird als Akkuring recycelt!), WifiPanel …
-    │       ├── statusBar/         # Tray, links neben der Notch
-    │       └── workspaceSelector/
+    │       ├── mediaPlayer/       # MediaPanel (Inhalt des Untermenues Medien)
+    │       ├── notifications/     # Zeilen/Gruppen des Untermenues Benachrichtigungen
+    │       ├── settings/          # Settings (Karte der Steuerung), SettingsTiles, WifiPanel …
+    │       ├── stats/             # StatsCard (Untermenue System)
+    │       └── statusBar/         # TrayGrid/TrayMenu (Tray in der Steuerung)
     ├── launcher/                  # LauncherPanel, WallpaperPanel, ThemePanel, LauncherState
     ├── services/                  # Singletons: audio, config, media, theme, …
-    ├── widgets/                   # Surface (Pillen-Flaeche), Morph/Fade (Behaviors)
+    ├── widgets/                   # Surface (Karten-Flaeche), Morph/Fade (Behaviors)
     └── settings/                  # SettingsWindow
 ```
 
@@ -47,9 +48,6 @@ Es gibt **keine qmldir-Dateien** – Singletons (`Colors`, `Config`, `LauncherSt
 Alle Werte kommen von `Bar.qml`:
 
 ```qml
-required property real verticalMargin
-required property real borderWidth
-required property color borderColor
 required property real cardRadius
 readonly property bool containsMouse: hoverSensor.hovered
 readonly property alias clock: clock
@@ -120,16 +118,14 @@ Verlauf, Rand und Schatten bringt Surface mit; die Kinder liegen in dessen Karte
 | `DragHandler launcherDrag` | 129–148 | Zug nach unten (Schwelle 55 px) → `LauncherState.show(screen)` |
 | `Clock` | 150–166 | Uhr im oberen Band, `y` hängt an `clockDrop`; aufgeklappt in `Colors.primary` |
 | `mediaArt` / `mediaBars` | | Live-Activity: Cover links, 3 Cava-Pegel rechts, solange `Media.playing` (Schalter `bar.notchMedia`); nur eingeklappt |
-| `Audioslider` als **batteryRing** | 177–200 | Akku-Ring um die Pille (nur eingeklappt), importiert aus `settings/`, Farbe `Colors.mix(Colors.primary, Colors.error, drain)` |
-| `powerButton` | 212–258 | Material-Symbol `power_settings_new`, **noch ohne Funktion** (nur `console.log`) |
-| `wallpaperButton` | 263–306 | Material-Symbol `wallpaper_slideshow` → `LauncherState.showWallpapers(screen)` |
+| `NotchBatteryRing` | | Akku-Ring entlang der Kante (`notch.batteryStyle` "ring", nur eingeklappt) |
+| `bell` | | Glocke oben rechts → Untermenue Benachrichtigungen |
 | `DatePanel` (`id: panel`) | 308–321 | Datums-Karussell |
 | `LauncherPanel` (`id: launcher`) | 323–335 | `active: notch.appsOpen` |
 | `WallpaperPanel` (`id: wallpapers`) | 337–349 | `active: notch.wallpaperOpen` |
 | `ThemePanel` (`id: themes`) | 351–363 | `active: notch.themeOpen` |
 
-> Hinweis: Die Medien-Karte (`MediaPlayer`) hängt **nicht** in der Notch, sondern ist ein
-> separates Element rechts in der Bar (Bar.qml Z. 195–202) – teilt nur das Pill/Karten-Muster.
+> Hinweis: Die Medien-Karte ist das Untermenue „Medien“ der Notch (`MediaViewPanel` → `MediaPanel`).
 
 ### 2.6 Die Panel-Dateien
 
@@ -172,9 +168,6 @@ Wird **ausschließlich** von DatePanel genutzt.
 ```qml
 Notch {
     id: notch
-    verticalMargin: bar.verticalMargin
-    borderWidth: bar.borderWidth
-    borderColor: bar.borderColor
     cardRadius: bar.cardRadius
 }
 ```
@@ -185,7 +178,6 @@ Notch {
 |---|---|
 | `notch.launcherOpen` | `catching`: Bar-Fenster füllt den Screen, fängt Klicks daneben (`MouseArea` → `LauncherState.close()`); Keyboard-Focus → `WlrKeyboardFocus.Exclusive` |
 | `notch.maxDrop` | bestimmt die Fensterhöhe: `implicitHeight: bar.catching ? height : barHeight + Math.max(notch.maxDrop, media.maxDrop, settings.maxDrop, …)` – Layer-Surfaces können nicht überzeichnen, deshalb ist das Fenster höher als die sichtbare Leiste |
-| `notch.width` | verdrängt Nachbarn: `StatusBar` anchort mit `rightMargin: notch.width / 2 + 15`, `Settings` mit `leftMargin` |
 | — | Input-Maske: `Region { item: notch }` hält die ausgeklappte Karte klickbar, obwohl sie unter der Leistenhöhe liegt |
 
 **Querverbindungen:** Notch ↔ Launcher läuft über den **Singleton `LauncherState`**
@@ -199,10 +191,9 @@ Bietet `show(screen)`, `showWallpapers()`, `showThemes()`, `close()` und einen
 
 ### `modules/services/config/Config.qml`
 Persistiert als `~/.config/dynamic-island/shell.json` (`FileView` + `JsonAdapter`, `watchChanges`).
-Schalter: `bar.workspaces`, `bar.tray`, `bar.settings`, `bar.media`, `bar.notifications`,
-`bar.stats`, `bar.battery`.
-Die Notch selbst ist **nicht abschaltbar** („ohne sie gäbe es weder Uhr noch Launcher").
-Die Notch liest `Config.bar.battery` für den Akkuring.
+Die Notch ist das einzige Element der Leiste und **nicht abschaltbar** („ohne sie gäbe es weder
+Uhr noch Launcher"). Was sie zeigt, schalten die Schluessel unter `notch.*`; den Akku liest sie
+aus `Config.bar.battery`.
 Das `meta`-Objekt liefert Klartext-Beschriftungen – **neue Keys erscheinen automatisch im Settings-Menü**.
 
 ### `Colors.qml`
@@ -212,7 +203,7 @@ Rollen: `Colors.background`, `Colors.primary`, `Colors.error`, `Colors.outlineVa
 + Helfer `alpha()`, `mix()`, `shade()`.
 
 ### Hartkodierte Größen (dezentral)
-- `cardRadius` = `Appearance.radius` (20), `verticalMargin: 10`, `barHeight: 40` → Bar.qml
+- `cardRadius` = `Appearance.radius` (20), `barHeight: 40` → Bar.qml
 - Spaltenbreite 26, inset 2 → DatePanel.qml
 - `clockDropMax: 7`, `launcherTop: 10` → Notch.qml
 
@@ -278,12 +269,12 @@ Erreichbar über `>name …` im Suchfeld. **Das kleinste Erweiterungs-Interface 
 
 ### D) Neuer Button in der Notch
 
-Muster: `powerButton` (Z. 212–258) / `wallpaperButton` (Z. 263–306):
+Muster: die Glocke (`bell` in Notch.qml):
 
-- 28×28-`Item` mit Material-Symbols-Ligatur
+- `Item` mit Material-Symbols-Ligatur, Trefferflaeche groesser als das Symbol
 - `HoverHandler` (Cursor) + `TapHandler` (kein MouseArea – wegen des DragHandlers!)
-- Fade-Bindung an `notch.expanded && !notch.launcherOpen`
-- Anker links/rechts an der Uhr-Zeile
+- Fade-Bindung an die Sichtbarkeit der Kopfzeile (`notch.overviewShown || notch.viewOpen`)
+- Anker an der Uhr-Zeile (`verticalCenter: clock.verticalCenter`)
 
 ### ⚠ Wichtig: Sichtbarkeits-Matrix
 
@@ -305,7 +296,7 @@ Ein neues Panel braucht also eine klare eigene Bedingung in dieser Matrix – so
 
 ## 6. Optik-System (seit Oktober 2026)
 
-Alle Pillen und Karten der Leiste teilen sich drei Bausteine:
+Die Notch und die Karten darin teilen sich drei Bausteine:
 
 | Baustein | Datei | Aufgabe |
 |---|---|---|
@@ -316,51 +307,38 @@ Alle Pillen und Karten der Leiste teilen sich drei Bausteine:
 Vorbild ist saneAspects "Dynamite" (eine Insel, die mit echtem Nachschwingen morpht).
 Das Nachschwingen stellt man im Einstellungs-Menue ein: `appearance.bounce` = aus / leicht / mittel / stark.
 
-Wer eine neue Pille baut: `Surface { anchors.fill: parent; maxRadius: cardRadius }` statt eines
-Rectangles, Groessen mit `Morph on …`, Inhalte mit `Fade on opacity`. Die `borderWidth`/`borderColor`-
-Properties von Bar.qml koennen durchgereicht werden, muessen aber nicht (Surface hat die Appearance-Defaults).
+Wer eine neue Karte baut: `Surface { anchors.fill: parent; maxRadius: cardRadius }` statt eines
+Rectangles, Groessen mit `Morph on …`, Inhalte mit `Fade on opacity`. Karten in der Notch werfen keinen
+eigenen Schatten (`Surface.shadow` ist nur fuer `docked` an).
 
-Der Visualiser (Cava) wird in Bar.qml eingeschaltet, sobald etwas spielt und entweder die Medien-Karte
-oder die Live-Activity der Notch an ist – ein einziges Binding, damit sich nicht zwei widersprechen.
+Der Visualiser (Cava) wird in Bar.qml eingeschaltet, sobald etwas spielt und die Live-Activity, die
+Uebersicht oder das Medien-Untermenue ihn zeigt – ein einziges `DemandRequest`.
 
-### Layouts (Config `appearance.layout`)
+### Gestalt der Notch
 
-| Wert | Was die Leiste zeigt |
+Das Insel-Layout (`appearance.layout`, frei stehende Pillen) ist seit 2026-12-18 entfernt; die Notch ist
+das einzige Layout.
+
+| | |
 |---|---|
-| `insel` | Alle Pillen (Standard). Cover/Pegel in der Notch nur mit `bar.notchMedia`. |
-| `notch` | Nur die Notch, angedockt an der Oberkante, im Stil von saneAspect: **schwarz** (`Appearance.notchColor`), ohne Rand und Verlauf, mit gewoelbten **Schultern** (`NotchShoulder.qml`, links/rechts *ausserhalb* der Notch-Breite, Radius 10 zu / 16 auf). Schatten erst aufgeklappt (`Surface.shadowStrength`). Eingeklappt 32 px hoch, eine breite Leiste: links Workspace-Staebchen (`NotchWorkspaces.qml`, `notch.workspaces`), mittig die Uhr, rechts Aufnahme-Punkt, Nachrichten-Zaehler (`notch.messages`) und Datum (`notch.date`). Laeuft Musik (`notch.media`), ersetzt das Cover die Workspaces und die Cava-Pegel das Datum. Beide Seiten sind gleich breit (`compactSide`), die Uhr bleibt mittig. Hover: waechst um `Appearance.notchHoverLift` nach unten und doppelt zur Seite (`growth`) statt zu skalieren. Aufgeklappt wird die Uhr 1.3x zur Ueberschrift; die Pillen im Hub sind flache Chips ohne Schatten (`Surface.nested`). Aufgeklappt: Kopfzeile mit runden Knoepfen (`NotchButton`, inline in Notch.qml: Wallpaper + Musik-Schalter links, Nachrichten-Schalter + Power rechts; aktiv = Akzent-Fuellung, Power-Hover rot), Trennlinie zwischen Datum und Hub (`panelBottom`, `hubGap`). An Fables erweiterte Einstellungen angebunden: Animationsdauern ueber `Appearance.morphDuration`/`fadeDuration` (appearance.speed), Schulter-Radius aufgeklappt = 0.8 x appearance.radius, Workspace-Staebchen = bar.workspaceCount, Uhr 12h/24h, Schatten-Schalter; notch.workspaces/notch.date nur aktiv im Notch-Layout (`requires`). |
-
-**Der Hub.** Im Notch-Layout verschwinden die anderen Pillen nicht, sie ziehen um: Bar.qml haelt sie in einem
-Wrapper-Item `pills`, dessen `parent` im Notch-Layout `notch.hub` ist (ein 40 px hohes Item unter dem
-Datumsstreifen, Breite `hubWidth` >= 600). Dieselben Instanzen, deshalb gelten Maske, Tastaturfokus und
-`settings.typingPassword` in Bar.qml weiter. Klappt eine Pille im Hub auf (Settings 520 px, Medien,
-Benachrichtigungen), ragt sie aus dem Hub heraus und die Notch waechst mit (`hubBottom` aus `childrenRect`,
-`hubContentWidth` setzt Bar.qml aus der Settings-Karte). Der Wrapper ist wichtig: einzeln umgeparkte Pillen
-hatten kurzzeitig Anker auf Geschwister in anderen Eltern ("Cannot anchor to an item that isn't a parent or
-sibling") und die Settings-Pille blieb verschwunden.
-
-Die Anker der Pillen schalten per `bar.notchMode` um: in der Leiste haengen Tray und Settings an der
-Bildschirmmitte +/- `notch.width / 2`, im Hub bilden sie links eine Kette (Workspaces -> System -> Tray ->
-Settings), Medien und Glocke haengen rechts.
-
+| Notch | Nur die Notch, angedockt an der Oberkante, im Stil von saneAspect: **schwarz** (`Appearance.notchColor`), ohne Rand und Verlauf, mit gewoelbten **Schultern** (`NotchShoulder.qml`, links/rechts *ausserhalb* der Notch-Breite, Radius 10 zu / 16 auf). Schatten erst aufgeklappt (`Surface.shadowStrength`). Eingeklappt 32 px hoch, eine breite Leiste: links Workspace-Staebchen (`NotchWorkspaces.qml`, `notch.workspaces`), mittig die Uhr, rechts Aufnahme-Punkt, Nachrichten-Zaehler (`notch.messages`) und Datum (`notch.date`). Laeuft Musik (`notch.media`), ersetzt das Cover die Workspaces und die Cava-Pegel das Datum. Beide Seiten sind gleich breit (`compactSide`), die Uhr bleibt mittig. Hover: waechst um `Appearance.notchHoverLift` nach unten und doppelt zur Seite (`growth`) statt zu skalieren. Aufgeklappt wird die Uhr 1.3x zur Ueberschrift; Karten darin sind flach ohne Schatten. An Fables erweiterte Einstellungen angebunden: Animationsdauern ueber `Appearance.morphDuration`/`fadeDuration` (appearance.speed), Schulter-Radius aufgeklappt = 0.8 x appearance.radius, Workspace-Staebchen = bar.workspaceCount, Uhr 12h/24h, Schatten-Schalter. |
 
 ### Uebersicht + Untermenues (Notch-Layout, Stand 2026-10-12 abends)
 
-Der Hub ist weg. Im Notch-Layout sind die Pillen der Leiste ganz aus (`pills.visible: !notchMode` in Bar.qml);
-ihre Inhalte stehen als **Untermenues** in der Notch. Das sind Launcher-Modi wie Apps/Power (`LauncherState.views`):
+Die frueheren Pillen der Leiste stehen als **Untermenues** in der Notch. Das sind Launcher-Modi wie Apps/Power (`LauncherState.views`):
 
 | Ansicht | Datei | Kuerzel | Launcher |
 |---|---|---|---|
 | Uebersicht (Hover) | Notch.qml: Uhr + Glocke (Indikator), DatePanel, `NowPlayingRow`, `SystemGlance` | – | – |
 | Medien | `launcher/MediaViewPanel.qml` (MediaPanel: Player-Auswahl, Ring-Visualiser, Fortschritt) | – (SUPER+M = Music-Workspace) | `>medien` |
-| Steuerung | `launcher/ControlPanel.qml` (Tray + `Settings { embedded: true }`) | SUPER+A | `>steuerung` |
+| Steuerung | `launcher/ControlPanel.qml` (Tray + `Settings`) | SUPER+A | `>steuerung` |
 | Benachrichtigungen | `launcher/NotificationsPanel.qml` (Liste, Nicht stoeren, Alle loeschen) | SUPER+N | `>benachrichtigungen` |
-| System | `launcher/SystemPanel.qml` (`stats/StatsCard.qml`, auch von der StatsPill genutzt) | SUPER+I | `>system` |
+| System | `launcher/SystemPanel.qml` (`stats/StatsCard.qml`) | SUPER+I | `>system` |
 | Power | `launcher/PowerPanel.qml` | SUPER+X | `>power` |
 
 - Gemeinsame Basis `launcher/ViewPanel.qml` (Titelzeile + Inhalt, Schnittstelle wie PowerPanel).
 - **Blaettern:** `flipWheel` auf der Karte (Mausrad bzw. Kippen/Wischen, Hi-Res-Akkumulation, 280 ms Sperre).
-  Datums-Karussell und Listen nehmen ihr Rad selbst (`DatePanel.gestureArea` angedockt = Panel).
+  Datums-Karussell und Listen nehmen ihr Rad selbst (`DatePanel.gestureArea` = Panel).
   `LauncherState.step()` blaettert; zurueck auf die Uebersicht schliesst den Launcher und setzt `expanded`.
 - Seiten-Indikator `pager` (Punkte) unten in Uebersicht und Untermenues.
 - Kuerzel rufen `LauncherState.toggleMode()` (nochmal = zu). Untermenues nehmen keinen Exclusive-Fokus,
@@ -413,7 +391,7 @@ Sperre, Zaehler verfaellt nach 500 ms. **Steuerung:** `Settings.dropdownReserve`
 unter der Karte herausragt (`mapToItem`) – vorher wuchs die Ansicht beim Oeffnen jedes Dropdowns um dessen volle Hoehe.
 **Benachrichtigungen:** Liste waechst mit `list.contentHeight` (alle Zeilen per `cacheBuffer` erzeugt) bis 440 px.
 
-**Steuerung fest hoch:** eingebettet ist `Settings.height` = `embeddedHeight` (groesste von Kacheln/WLAN/BT/Audio + Rand);
+**Steuerung fest hoch:** `Settings.height` (groesste von Kacheln/WLAN/BT/Audio + Rand);
 Unterseiten und Dropdowns aendern die Notch-Hoehe nicht mehr (gemessen: 438 px in allen Zustaenden).
 **Rad ueber den Workspace-Staebchen:** springt je Rastung zum naechsten/vorigen Workspace mit Fenstern (leere werden
 uebersprungen, am Ende von vorn). `flipZone` liegt dafuer mit `z: -1` unter den Staebchen.
@@ -432,12 +410,11 @@ es per Klick zurueck zur Uebersicht.
 **Tray in der Steuerung:** `statusBar/TrayGrid.qml` statt der eingebetteten Tray-Pille: eine Kachel je App mit Symbol und
 Namen (Titel/Tooltip, sonst aus der ID abgeleitet – Discord liefert keinen Titel), gleich breit ueber die Zeile (max. 4,
 dann Umbruch). Passive Apps gedimmt und hinten, "braucht Aufmerksamkeit" mit Akzentpunkt. Links = oeffnen, rechts = Menue
-(TrayMenu-Popup wie in der Leiste), Mitte = secondaryActivate; Hover oeffnet hier nichts. Die Leisten-Pille (Insel)
-bleibt unveraendert.
+(TrayMenu-Popup), Mitte = secondaryActivate; Hover oeffnet hier nichts.
 
 **Tray einzeilig:** TrayGrid zeigt alle Apps in einer Zeile; unter 96 px je Kachel nur das Symbol, unter 44 px scrollt die
 Zeile seitlich (Flickable, Mausrad). **Energie-Kachel** nur mit Systemakku waehlbar, sonst gedimmt mit "Nur mit Akku".
-**Akku im Notch-Layout** (Test mit simuliertem Akku ergab: dort gab es keine Anzeige, der Ring ist nur fuer die Insel):
+**Akku in der Notch** (Test mit simuliertem Akku ergab: dort gab es keine Anzeige):
 eingeklappt Symbol + Prozent in `compactRight`, in der Uebersicht ein Chip in `SystemGlance`; <= 20 % ohne Laden rot.
 Beides haengt an `Power.hasSystemBattery && Config.bar.battery`.
 
@@ -463,9 +440,8 @@ zuerst die Schwelle reisst, gewinnt. `closeTimer` wartet auch auf `swipe.active`
 Gemessen mit laufender Musik, zwei Monitore, Notch-Layout: qs-CPU 12,7 % → 6 %, Kindprozesse 7,5 % → 0,6 %
 (102 → 8 neue Prozesse/min), CPU-Zeit beim Start 2,4 s → 1,1 s, RssAnon 435 → 246 MB.
 
-- **Nichts Unsichtbares bauen.** Insel-Pillen hängen in `Bar.qml` an einem Loader (`active: !bar.notchMode`,
-  Zugriff über `pills.item?.settings` bzw. `bar.pillSettings`). Notch-Ansichten sind `LazyPanel`
-  (`modules/widgets/LazyPanel.qml`), die Settings-Unterseiten Loader (eingebettet immer da, weil die
+- **Nichts Unsichtbares bauen.** Notch-Ansichten sind `LazyPanel`
+  (`modules/widgets/LazyPanel.qml`), die Settings-Unterseiten Loader (immer da, weil die
   Notch die größte Höhe reserviert), das Einstellungsfenster ein `LazyLoader` nur auf dem Ziel-Monitor.
 - **Geteilte Dienste per `Demand`.** `modules/services/core/Demand.qml` + `DemandRequest.qml`: jeder
   Verbraucher meldet `DemandRequest { demand: Cava.demand; active: … }` an, der Dienst läuft, solange
@@ -474,8 +450,8 @@ Gemessen mit laufender Musik, zwei Monitore, Notch-Layout: qs-CPU 12,7 % → 6 %
   WifiStatus, Brightness, Vpn.
 - **Wer etwas aktuell hält, darf nicht an einer Ansicht hängen.** `lastIpcObject` (offener Special,
   Fensterzahl) hält `services/hypr/HyprIpc.qml` frisch; gelesen wird über `HyprIpc.specialOn()` /
-  `windowsOn()`. Bis 2026-10-13 hing das in `WorkspaceSelector.qml` – der lief seit dem Loader im
-  Notch-Layout nicht mehr, und die Specials in der Notch blieben unsichtbar.
+  `windowsOn()`. Bis 2026-10-13 hing das im Workspace-Selektor der Leiste – der lief nicht immer
+  mit, und die Specials in der Notch blieben unsichtbar.
 - **Nicht pollen, was ein Ereignis hat.** WLAN-Kurzstatus kommt aus `services/network/WifiStatus.qml`
   (`nmcli monitor`, Signal alle 15 s nur bei Bedarf). No-Sleep/Game-Mode leben in
   `services/system/SessionModes.qml` (ein Zustand für alle Kachel-Instanzen).

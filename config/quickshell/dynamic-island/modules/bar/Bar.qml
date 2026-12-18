@@ -5,12 +5,6 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 import "components/notch"
-import "components/notifications"
-import "components/stats"
-import "components/settings"
-import "components/statusBar"
-import "components/workspaceSelector"
-import "components/mediaPlayer"
 import qs.modules.launcher
 import qs.modules.services.config
 import qs.modules.services.hypr
@@ -39,31 +33,22 @@ Variants {
             function onPairingActiveChanged(): void {
                 if (!BluetoothService.pairingActive || BluetoothService.pageDemand.active || Hyprland.focusedMonitor?.name !== bar.modelData?.name)
                     return;
-                // Notch-Layout: die Settings-Karte lebt im Steuerungs-Untermenue.
-                // Erst oeffnen – das Untermenue wird erst dabei gebaut.
-                if (bar.notchMode)
-                    LauncherState.showMode(bar.modelData, "control");
-                const target = bar.notchMode ? notch.controlView?.settings : bar.pillSettings;
+                // Die Settings-Karte lebt im Steuerungs-Untermenue. Erst
+                // oeffnen – das Untermenue wird erst dabei gebaut.
+                LauncherState.showMode(bar.modelData, "control");
+                const target = notch.controlView?.settings;
                 if (!target)
                     return;
-                if (!bar.notchMode)
-                    target.expanded = true;
                 target.wifiOpen = false;
                 target.audioOpen = false;
                 target.bluetoothOpen = true;
             }
         }
 
-        // Optik der Karten kommt zentral aus Appearance.qml
-        readonly property real borderWidth: Appearance.borderWidth
-        readonly property color borderColor: Appearance.borderColor
-        // Eckenrundung aller Karten (Notch, Workspace-Selektor). Hier einmal
-        // setzen – die Komponenten verlangen den Wert und rechnen selbst, wie
-        // weit sie ihn ausreizen (die Notch wird flach zur Pille, der Selektor
-        // deckelt auf die halbe Breite).
+        // Eckenrundung der Notch-Karte (Appearance.qml). Die Notch verlangt
+        // den Wert und rechnet selbst, wie weit sie ihn ausreizt.
         readonly property real cardRadius: Appearance.radius
 
-        readonly property real verticalMargin: 10
         readonly property real barHeight: 40
 
         // Solange der Launcher offen ist, zieht sich das Fenster ueber den
@@ -76,15 +61,9 @@ Variants {
         // Fenster, das beides nachweislich bekommt.
         readonly property bool catching: notch.launcherOpen
 
-        // Notch-Layout (Config.appearance.layout, umschaltbar im Menue): nur
-        // die Notch ist zu sehen. Die Pillen der Leiste sind dann ganz aus –
-        // ihre Inhalte stehen als Untermenues in der Notch (Medien, Steuerung,
-        // Benachrichtigungen, System), aufrufbar per Kuerzel, Launcher-Befehl
-        // oder Blaettern.
-        // Insel-Layout entfaellt (Paket 1 raeumt die Weiche ab): fest Notch
-        readonly property bool notchMode: true
-        // Settings-Pille (nur im Insel-Layout gebaut, sonst null)
-        readonly property Item pillSettings: pills.item?.settings ?? null
+        // Die Leiste besteht nur aus der Notch. Medien, Steuerung,
+        // Benachrichtigungen und System stehen als Untermenues darin,
+        // aufrufbar per Kuerzel, Launcher-Befehl oder Blaettern.
 
         // Geteilte Dienste: jede Leiste (je Monitor eine) meldet ihren Wunsch
         // per DemandRequest an, der Dienst laeuft, solange irgendeine will.
@@ -92,26 +71,23 @@ Variants {
         // ueberschrieb die des anderen.
         //
         // Visualiser (eigener Prozess): nur, solange etwas spielt UND jemand
-        // die Pegel zeigt – Medien-Pille, eingeklappte Notch (notch.showVisualizer,
-        // weicht ggf. dem Akku),
-        // Uebersicht oder Medien-Untermenue.
+        // die Pegel zeigt – eingeklappte Notch (notch.showVisualizer, weicht
+        // ggf. dem Akku), Uebersicht oder Medien-Untermenue.
         DemandRequest {
             demand: Cava.demand
-            active: Media.playing && (bar.notchMode
-                ? notch.showVisualizer || notch.wantsVisualizer
-                : Config.bar.media || notch.mediaOpen)
+            active: Media.playing && (notch.showVisualizer || notch.wantsVisualizer)
         }
 
-        // Systemwerte: System-Pille offen, Uebersicht oder System-Untermenue
+        // Systemwerte: Uebersicht oder System-Untermenue
         DemandRequest {
             demand: SystemStats.demand
-            active: (pills.item?.stats.open ?? false) || notch.wantsStats
+            active: notch.wantsStats
         }
 
-        // Abgelaufene Zeit pollen: Medien-Pille sichtbar oder Medien-Untermenue
+        // Abgelaufene Zeit pollen: Medien-Untermenue
         DemandRequest {
             demand: Media.positionDemand
-            active: (pills.item?.media.visible ?? false) || notch.wantsMediaPosition
+            active: notch.wantsMediaPosition
         }
 
         screen: bar.modelData
@@ -130,13 +106,10 @@ Variants {
         // Die Untermenues (Medien, Steuerung, Benachrichtigungen, System)
         // ebenfalls: Sie gehen meist per Kuerzel/IPC auf, und OnDemand gab
         // Hyprland erst nach einem Klick ab – Escape wirkte vorher nicht.
-        // WLAN-Passwort/PIN in der Insel-Settings-Karte ebenso.
         WlrLayershell.keyboardFocus: notch.authOpen
                                      || notch.appsOpen || notch.wallpaperOpen || notch.themeOpen || notch.powerOpen
                                      || notch.keysOpen || notch.clipboardOpen || notch.pluginViewOpen
                                      || notch.mediaOpen || notch.controlOpen || notch.notificationsOpen || notch.systemOpen
-                                     || (bar.pillSettings?.typingPassword ?? false)
-                                     || (bar.pillSettings?.typingPin ?? false)
                                      ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         anchors {
             top: true
@@ -162,32 +135,6 @@ Variants {
             Region {
                 item: notch
             }
-            // Ohne die eigene Region kaemen Klicks in der ausgeklappten
-            // Medien-Karte nicht an – die Maske ist die Eingabeflaeche.
-            // Region { item } achtet nicht auf `visible`, nur auf die
-            // Geometrie: Ausgeblendete Pillen und geschlossene Dropdowns
-            // deshalb gar nicht erst eintragen, sonst schlucken sie Klicks.
-            Region {
-                item: pills.item?.media.visible ? pills.item.media : null
-            }
-            Region {
-                item: bar.pillSettings?.visible ? bar.pillSettings : null   // aufgeklappte Settings-Karte klickbar halten
-            }
-            Region {
-                item: bar.pillSettings?.sleepMenu?.visible ? bar.pillSettings.sleepMenu : null   // No-Sleep-Dropdown, solange offen
-            }
-            Region {
-                item: bar.pillSettings?.vpnMenu?.visible ? bar.pillSettings.vpnMenu : null       // VPN-Anbieter-Dropdown
-            }
-            Region {
-                item: bar.pillSettings?.powerMenu?.visible ? bar.pillSettings.powerMenu : null   // Energieprofil-Dropdown
-            }
-            Region {
-                item: pills.item?.notifications.visible ? pills.item.notifications : null   // aufgeklappte Benachrichtigungs-Karte
-            }
-            Region {
-                item: pills.item?.stats.visible ? pills.item.stats : null           // aufgeklappte System-Karte
-            }
         }
 
         // Die Fangflaeche. Zuerst deklariert, damit sie unter allem liegt:
@@ -211,150 +158,19 @@ Variants {
 
             // Qt Quick merkt sich je Item, ob alle Kinder in seinen Grenzen
             // liegen, und laesst Hover/Klicks ausserhalb dann am ganzen
-            // Teilbaum vorbei. Waechst ein Enkel (aufgeklappte Settings-,
-            // Medien-, System-Karte) aus den 40 px heraus, korrigiert Qt das
-            // nur beim direkten Elternteil – row und pills blieben bei "alles
-            // drin", die Karte verlor unterhalb der Leiste den Hover und
-            // klappte zu. Ein (inaktiver) Handler mit Rand vergroessert die
-            // Grenzen, mit denen Qt dabei rechnet; daher hier, in pills und
-            // in dessen Item.
+            // Teilbaum vorbei. Die aufgeklappte Notch waechst weit aus den
+            // 40 px heraus; ein (inaktiver) Handler mit Rand vergroessert die
+            // Grenzen, mit denen Qt dabei rechnet, damit sie dort den Hover
+            // nicht verliert.
             HoverHandler {
                 enabled: false
                 margin: 10000
             }
 
-
-            // Alle Pillen ausser der Notch leben in diesem Wrapper – so bleiben
-            // sie Geschwister und ihre Anker untereinander (stats -> workspaces,
-            // notifications -> media) haengen an einer Stelle.
-            Loader {
-                id: pills
-
-                anchors.fill: parent
-                // Im Notch-Layout gibt es nur die Notch; die Inhalte der
-                // Pillen stehen dort als Untermenues. Dann werden die Pillen
-                // gar nicht erst gebaut – frueher lebten sie unsichtbar mit
-                // (je Monitor eine komplette Settings-Karte samt Pollern,
-                // Medien-Karte mit Visualiser-Ring, Tray-Menue, ...).
-                active: !bar.notchMode
-
-                // siehe row: Karten wachsen ueber die Leiste hinaus
-                HoverHandler {
-                    enabled: false
-                    margin: 10000
-                }
-
-                sourceComponent: Item {
-                    // Fuer Maske, Tastaturfokus und Dienst-Anforderungen der Leiste
-                    readonly property alias settings: settings
-                    readonly property alias media: media
-                    readonly property alias stats: stats
-                    readonly property alias notifications: notifications
-
-                    HoverHandler {
-                        enabled: false
-                        margin: 10000
-                    }
-
-                    /* Workspace Selektor */
-                    WorkspaceSelector {
-                        id: workspaces
-                        visible: Config.bar.workspaces
-                        anchors.leftMargin: HyprGaps.left
-                        verticalMargin: bar.verticalMargin
-                        borderWidth: bar.borderWidth
-                        borderColor: bar.borderColor
-                        cardRadius: bar.cardRadius
-                    }
-
-
-                    /* System-Pille – haengt rechts am Selektor und wandert mit, wenn
-                       der breiter wird (Special-Workspaces). Anker deshalb hier und
-                       nicht in der Komponente. */
-                    StatsPill {
-                        id: stats
-                        visible: Config.bar.stats
-                        // Ohne Workspace-Punkte rueckt sie an den linken Rand
-                        anchors {
-                            left: Config.bar.workspaces ? workspaces.right : parent.left
-                            leftMargin: Config.bar.workspaces ? 10 : HyprGaps.left
-                        }
-                        verticalMargin: bar.verticalMargin
-                        borderWidth: bar.borderWidth
-                        borderColor: bar.borderColor
-                        cardRadius: bar.cardRadius
-                    }
-
-
-                    /* Mittlere Notch */
-                    StatusBar {
-                        id: statusBar
-                        visible: Config.bar.tray
-                        // Links der Notch
-                        anchors {
-                            right: parent.horizontalCenter
-                            rightMargin: notch.width / 2 + 15
-                        }
-                        verticalMargin: bar.verticalMargin
-                        borderWidth: bar.borderWidth
-                    }
-
-                    Settings {
-                        id: settings
-                        visible: Config.bar.settings
-                        // Rechts der Notch
-                        anchors {
-                            left: parent.horizontalCenter
-                            leftMargin: notch.width / 2 + 15
-                        }
-                        verticalMargin: bar.verticalMargin
-                        borderWidth: bar.borderWidth
-                        cardRadius: bar.cardRadius
-                    }
-
-                    MediaPlayer {
-                        id: media
-                        visible: Config.bar.media
-                        anchors.rightMargin: HyprGaps.right
-                        verticalMargin: bar.verticalMargin    // Gesamt-Rand oben+unten; durchs Zentrieren je 10
-                        borderWidth: bar.borderWidth   // `this` gibt es in QML-Bindings nicht
-                        borderColor: bar.borderColor   // Quelle: eine Ebene weiter oben definiert
-                        cardRadius: bar.cardRadius     // dito - teilt sich den Wert mit Notch und Selektor
-                    }
-
-
-                    /* Benachrichtigungen – haengen links an der Medien-Karte und
-                       wachsen in die freie Luecke daneben hinein. Die Anker stehen
-                       hier und nicht in der Komponente, damit sie der Medien-Karte
-                       folgen, wenn die ihre Breite aendert. */
-                    NotificationPill {
-                        id: notifications
-                        visible: Config.bar.notifications
-                        // Ohne Medien-Karte rueckt sie an den rechten Rand
-                        anchors {
-                            right: Config.bar.media ? media.left : parent.right
-                            rightMargin: Config.bar.media ? 10 : HyprGaps.right
-                        }
-                        verticalMargin: bar.verticalMargin
-                        borderWidth: bar.borderWidth
-                        borderColor: bar.borderColor
-                        cardRadius: bar.cardRadius
-                    }
-                }
-            }
-
-
             Notch {
                 id: notch
-                verticalMargin: bar.verticalMargin    // Gesamt-Rand oben+unten; durchs Zentrieren je 10
-                borderWidth: bar.borderWidth   // `this` gibt es in QML-Bindings nicht
-                borderColor: bar.borderColor   // Quelle: eine Ebene weiter oben definiert
-                cardRadius: bar.cardRadius     // dito – teilt sich den Wert mit dem Selektor
+                cardRadius: bar.cardRadius
             }
-
-            // Beide Nachbarn hängen an der Bildschirmmitte plus der halben
-            // *aktuellen* Notch-Breite: klappt die Notch auf, weichen sie
-            // animiert zur Seite, statt unter der Karte zu verschwinden.
         }
     }
 }

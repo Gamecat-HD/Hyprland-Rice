@@ -6,8 +6,8 @@ import qs
 import qs.modules.services.audio
 import qs.modules.services.config
 
-// Kleiner Audio-Visualiser aus Cava-Pegeln – fuer die Medien-Pille, die
-// Live-Activity der Notch und gross als Desktop-Widget.
+// Kleiner Audio-Visualiser aus Cava-Pegeln – fuer die Live-Activity der
+// Notch und gross als Desktop-Widget.
 //
 //     Visualizer { count: 5; barWidth: 3; height: 16; active: Media.playing }
 //

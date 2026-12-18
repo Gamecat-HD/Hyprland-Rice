@@ -26,9 +26,8 @@ import "../wheel.js" as Wheel
 // Farbe (specialColor), der offene hoch wie der aktive Workspace. Klick
 // toggelt. Ohne offenen Special sind Specials nicht zu sehen.
 //
-// Dieselbe Gruppenlogik wie WorkspaceSelector.qml: jede Leiste zeigt die
-// Workspaces ihres eigenen Monitors (je `perMonitor` am Stueck). Frisch
-// gehalten werden die Hyprland-Listen von HyprIpc.
+// Jede Leiste zeigt die Workspaces ihres eigenen Monitors (je `perMonitor`
+// am Stueck). Frisch gehalten werden die Hyprland-Listen von HyprIpc.
 Item {
     id: root
 

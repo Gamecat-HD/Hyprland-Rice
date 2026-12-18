@@ -16,7 +16,7 @@ Item {
 
     signal closeRequested()
 
-    // Von aussen (StatusBar) gesetzt, sobald das Popup sichtbar wird -> triggert
+    // Von aussen (TrayGrid) gesetzt, sobald das Popup sichtbar wird -> triggert
     // die Einblend-Animation. Ohne das liefe sie, waehrend das Popup noch
     // unsichtbar auf die D-Bus-Eintraege wartet.
     property bool shown: false

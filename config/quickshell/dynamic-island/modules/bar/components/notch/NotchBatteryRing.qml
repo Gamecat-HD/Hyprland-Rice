@@ -6,9 +6,8 @@ import qs
 import qs.modules.services.system
 import qs.modules.widgets
 
-// Akku-Ring fuer die angedockte Notch (notch.batteryStyle "ring") – das
-// Gegenstueck zum Ring der Insel (Audioslider als batteryRing), aber fuer
-// ihre Form: oben gerade am Bildschirmrand, unten abgerundet.
+// Akku-Ring fuer die angedockte Notch (notch.batteryStyle "ring"), passend
+// zu ihrer Form: oben gerade am Bildschirmrand, unten abgerundet.
 //
 // Der Ring folgt dem Umriss der Notch knapp innerhalb der Kante: aus der
 // linken Schulter (NotchShoulder) an der Bildschirmkante herein, die linke
@@ -38,7 +37,7 @@ Item {
     property real shoulder: 10
 
     // Voll = Akzent, leer = Fehlerfarbe; der Exponent haelt die Mitte
-    // ausgewogen (gleiche Rechnung wie batteryRing der Insel)
+    // ausgewogen
     readonly property real drain: Math.pow(Math.max(0, Math.min(1, (1 - ring.percent / 100) / 0.8)), 1.5)
     readonly property color activeColor: ring.charging ? Colors.primary
                                                        : Colors.mix(Colors.primary, Colors.error, ring.drain)

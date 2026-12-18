@@ -10,8 +10,6 @@ import qs.modules.services.network
 
 // Untermenue "Steuerung" der Notch: Tray-Icons und die Schnell-Kacheln der
 // Settings-Karte (WLAN, Bluetooth, VPN, Audio-Geraete, Helligkeit ...).
-// Beides sind eigene, eingebettete Instanzen (`embedded: true`) – die Pillen
-// der Leiste bleiben fuer das Insel-Layout unangetastet.
 // Aufruf: SUPER+A, IPC `launcher control`, Blaettern.
 ViewPanel {
     id: root
@@ -61,9 +59,6 @@ ViewPanel {
         Settings {
             id: embeddedSettings
 
-            embedded: true
-            expanded: true
-            verticalMargin: 0
             cardRadius: root.cardRadius
             borderWidth: 0
         }

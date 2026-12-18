@@ -20,7 +20,7 @@ ViewPanel {
     // Die Liste waechst mit ihrem echten Inhalt (auch aufgeklappte Gruppen)
     // bis maxListHeight, danach scrollt sie. Hier geht das mit
     // list.contentHeight, weil die Hoehe der Liste ihre Inhaltshoehe nicht
-    // beeinflusst (die Pille rechnet anders, siehe NotificationPill.qml).
+    // beeinflusst.
     // Leer keine Liste – die Werkzeugleiste sagt schon "Keine Nachrichten".
     readonly property real listHeight: Notifications.count === 0 ? 0
         : Math.min(root.maxListHeight, Math.max(54, list.contentHeight))

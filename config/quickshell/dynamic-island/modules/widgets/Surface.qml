@@ -5,8 +5,8 @@ import QtQuick.Shapes
 
 import qs
 
-// Die Flaeche, aus der alle Pillen und Karten der Leiste bestehen: Notch,
-// Workspace-Selektor, Tray, Settings, Medien, Benachrichtigungen, System.
+// Die Flaeche, aus der die Karten der Shell bestehen: Notch, OSD, die
+// Steuerungs-Karte und weitere Karten in der Notch.
 //
 // Ein Item mit zwei Schichten:
 //   1. ein weicher Schatten darunter (MultiEffect auf einer schwarzen Kopie
@@ -38,15 +38,14 @@ Item {
     // Verlauf von oben nach unten (0 = flach). Die angedockte Notch nimmt 0,
     // damit ihre Schultern nahtlos dieselbe Farbe haben.
     property real lift: Appearance.lift
-    // Im Notch-Layout liegen die Pillen IN der schwarzen Notch (Hub). Dort
-    // wirkt ein eigener Schatten wie eine zweite Ebene – sie werden zu
-    // flachen Chips. `docked` ist die Notch selbst und davon ausgenommen.
-    readonly property bool nested: Appearance.notchLayout && !surface.docked
-    property bool shadow: Appearance.shadow && !surface.nested
+    // Karten liegen IN der schwarzen Notch (Hub). Dort wirkt ein eigener
+    // Schatten wie eine zweite Ebene – sie bleiben flach. Nur die Notch
+    // selbst (`docked`) wirft einen Schatten.
+    property bool shadow: Appearance.shadow && surface.docked
     // Deckkraft des Schattens (0..1), damit er weich kommen und gehen kann
     property real shadowStrength: 1
     // Angedockt an der Bildschirmkante: oben eckig, nur unten gerundet
-    // (Notch-Layout). Der Schatten folgt der Form.
+    // (die Notch). Der Schatten folgt der Form.
     property bool docked: false
     // Angedockt an der rechten Kante (OSD): rechts eckig, links gerundet, und
     // oben wie unten ein nach innen gewoelbtes "Ohr", mit dem die Karte aus
