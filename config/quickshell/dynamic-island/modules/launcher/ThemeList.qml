@@ -18,8 +18,8 @@ Carousel {
     // Gesetzt, wenn ein Schema uebernommen wurde (die Karte schliesst dann)
     signal applied
 
-    property real cardWidth: 125
-    readonly property real cardHeight: 80
+    property real cardWidth: 170
+    property real cardHeight: 110
     readonly property real itemPadding: 8
     itemWidth: view.cardWidth + view.itemPadding * 2
 
@@ -141,14 +141,14 @@ Carousel {
             Row {
                 anchors {
                     left: parent.left
-                    leftMargin: 14
+                    leftMargin: 19
                     verticalCenter: parent.verticalCenter
                 }
-                spacing: 8
+                spacing: 11
 
                 Rectangle {
-                    width: 28
-                    height: 28
+                    width: 38
+                    height: 38
                     radius: height / 2
                     color: item.primary
                 }
@@ -156,8 +156,8 @@ Carousel {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
 
-                    width: 16
-                    height: 16
+                    width: 22
+                    height: 22
                     radius: height / 2
                     color: item.secondary
                 }
@@ -165,8 +165,8 @@ Carousel {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
 
-                    width: 16
-                    height: 16
+                    width: 22
+                    height: 22
                     radius: height / 2
                     color: item.tertiary
                 }

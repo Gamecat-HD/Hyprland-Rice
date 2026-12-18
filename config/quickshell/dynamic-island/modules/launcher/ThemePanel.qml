@@ -8,8 +8,7 @@ import qs.modules.bar.components.notch
 import qs.modules.services.config
 import qs.modules.widgets
 
-// Theme-Auswahl der Notch: eigenes Suchfeld, darunter das Farb-Karussell und
-// ganz unten die Material-Varianten.
+// Theme-Auswahl der Notch: eigenes Suchfeld und darunter das Farb-Karussell.
 //
 // Aufbau wie WallpaperPanel.qml – dritte Ansicht derselben Karte, gesteuert
 // ueber LauncherState.mode. Anders als die Wallpaper-Auswahl hat sie keinen
@@ -30,11 +29,12 @@ Item {
 
     // Feste Hoehe des Kachelbereichs – das Karussell steckt in einem Loader
     // und ist im geschlossenen Zustand gar nicht da.
-    readonly property real listHeight: 127
-    readonly property real cardWidth: 125
+    readonly property real listHeight: 173
+    readonly property real cardWidth: 170
+    readonly property real cardHeight: 110
 
     implicitWidth: 1000
-    implicitHeight: searchRow.height + 1 + listWrapper.height + variantRow.height
+    implicitHeight: searchRow.height + listWrapper.height
 
     anchors {
         left: parent.left
@@ -50,13 +50,13 @@ Item {
 
     onActiveChanged: {
         if (active) {
-            search.text = "";
-            search.forceActiveFocus();
+            searchRow.text = "";
+            searchRow.forceActiveFocus();
         }
     }
 
     // ---- Suchzeile ----
-    Item {
+    SearchRow {
         id: searchRow
 
         anchors {
@@ -64,109 +64,18 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 50
+        icon: "palette"
+        placeholder: I18n.tr("Theme suchen…")
+        arrowsNavigate: true
 
-        Text {
-            id: searchIcon
-
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                verticalCenter: parent.verticalCenter
-            }
-            text: "palette"
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 19
-            color: Colors.primary
-        }
-
-        TextInput {
-            id: search
-            font.family: Config.font
-
-            anchors {
-                left: searchIcon.right
-                leftMargin: 12
-                right: shuffleButton.left
-                rightMargin: 12
-                verticalCenter: parent.verticalCenter
-            }
-            color: Colors.fgSurface
-            font.pixelSize: 14
-            selectionColor: Colors.alpha(Colors.primary, 0.35)
-            selectedTextColor: Colors.fgSurface
-            clip: true
-
-            Keys.onEscapePressed: LauncherState.close()
-            Keys.onReturnPressed: themes.item?.apply()
-            Keys.onEnterPressed: themes.item?.apply()
-            // Die Pfeile blaettern im Karussell statt den Textcursor zu bewegen
-            Keys.onLeftPressed: themes.item?.moveBy(-1)
-            Keys.onRightPressed: themes.item?.moveBy(1)
-            Keys.onUpPressed: themes.item?.moveBy(-1)
-            Keys.onDownPressed: themes.item?.moveBy(1)
-            Keys.onTabPressed: themes.item?.moveBy(1)
-
-            Text {
-                anchors.fill: parent
-                visible: search.text === ""
-                text: I18n.tr("Theme suchen…")
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-                font: search.font
-                verticalAlignment: Text.AlignVCenter
-            }
-        }
-
-        // Zufallsschema – wie der Shuffle-Knopf in der Wallpaper-Auswahl
-        Rectangle {
-            id: shuffleButton
-
-            anchors {
-                right: parent.right
-                rightMargin: 10
-                verticalCenter: parent.verticalCenter
-            }
-            width: 32
-            height: 32
-            radius: height / 2
-            color: shuffleArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
-
-            Behavior on color {
-                ColorAnimation { duration: 90 }
-            }
-
-            MouseArea {
-                id: shuffleArea
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    Themes.random();
-                    LauncherState.close();
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: "shuffle"
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 17
-                color: shuffleArea.containsMouse ? Colors.primary : Colors.fgSurfaceVariant
-            }
-        }
-    }
-
-    Rectangle {
-        id: separator
-
-        anchors {
-            top: searchRow.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: 1
-        color: Colors.alpha(Colors.outline, 0.35)
+        onEscapePressed: LauncherState.close()
+        onSubmitted: themes.item?.apply()
+        // Die Pfeile blaettern im Karussell statt den Textcursor zu bewegen
+        onLeftPressed: themes.item?.moveBy(-1)
+        onRightPressed: themes.item?.moveBy(1)
+        onUpPressed: themes.item?.moveBy(-1)
+        onDownPressed: themes.item?.moveBy(1)
+        onTabPressed: themes.item?.moveBy(1)
     }
 
     // ---- Karussell ----
@@ -174,7 +83,7 @@ Item {
         id: listWrapper
 
         anchors {
-            top: separator.bottom
+            top: searchRow.bottom
             left: parent.left
             right: parent.right
         }
@@ -197,7 +106,8 @@ Item {
 
             sourceComponent: ThemeList {
                 cardWidth: panel.cardWidth
-                query: search.text
+                cardHeight: panel.cardHeight
+                query: searchRow.text
                 onApplied: LauncherState.close()
             }
         }
@@ -217,149 +127,13 @@ Item {
             anchors.centerIn: parent
             width: parent.width - 32
             visible: themes.item !== null && !Themes.loading && themes.item.entries.length === 0
-            text: search.text.trim() !== "" ? I18n.tr("Keine Treffer")
+            text: searchRow.text.trim() !== "" ? I18n.tr("Keine Treffer")
                 : I18n.tr("Keine Themes gefunden")
             color: Colors.fgSurfaceVariant
             font.family: Config.font
             font.pixelSize: 12
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-        }
-    }
-
-    // ---- Material-Varianten ----
-    // Sie bestimmen, wie aus dem Wallpaper eine Palette wird – wirken also nur
-    // auf das dynamische Schema. Bei allen anderen bleibt die Reihe sichtbar,
-    // mit Hinweis und zurueckgenommenen Chips (gleicher Stil wie WallpaperPanel).
-    Item {
-        id: variantRow
-
-        anchors {
-            top: listWrapper.bottom
-            left: parent.left
-            right: parent.right
-        }
-        readonly property bool relevant: Themes.currentName === "dynamic"
-        height: variantRow.relevant ? 46 : 58
-
-        Text {
-            id: lockedHint
-
-            visible: !variantRow.relevant
-            anchors {
-                top: parent.top
-                topMargin: 6
-                left: parent.left
-                right: parent.right
-            }
-            text: I18n.tr("Stile nur mit Schema „Dynamisch“")
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 11
-            horizontalAlignment: Text.AlignHCenter
-        }
-
-        // Die Chips behalten ihre natuerliche Breite, der Abstand dazwischen
-        // verteilt den Rest – so fuellt die Reihe die Karte genau aus.
-        //
-        // Die Breiten melden die Chips selbst her: die Summe ueber `children`
-        // waere keine Bindung, die nachzieht, wenn eine Beschriftung erst nach
-        // dem Laden der Schrift ihre endgueltige Breite bekommt.
-        Row {
-            id: chips
-
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                right: parent.right
-                rightMargin: 16
-                bottom: parent.bottom
-                bottomMargin: variantRow.relevant ? 9 : 8
-            }
-
-            property var widths: ({})
-            readonly property real naturalWidth: {
-                let sum = 0;
-                for (const key in chips.widths)
-                    sum += chips.widths[key];
-                return sum;
-            }
-
-            function report(index: int, width: real): void {
-                const next = Object.assign({}, chips.widths);
-                next[index] = width;
-                chips.widths = next;
-            }
-
-            spacing: Themes.variants.length > 1
-                ? Math.max(4, (chips.width - chips.naturalWidth) / (Themes.variants.length - 1))
-                : 0
-
-            Repeater {
-                model: Themes.variants
-
-                Rectangle {
-                    id: chip
-
-                    required property int index
-                    required property var modelData
-
-                    readonly property bool isCurrent: chip.modelData.name === Themes.currentVariant
-
-                    implicitWidth: chipRow.implicitWidth + 20
-                    implicitHeight: 28
-
-                    onImplicitWidthChanged: chips.report(chip.index, chip.implicitWidth)
-                    Component.onCompleted: chips.report(chip.index, chip.implicitWidth)
-                    radius: height / 2
-                    color: !variantRow.relevant ? "transparent"
-                         : chip.isCurrent ? Colors.primary
-                         : chipArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08)
-                         : Colors.alpha(Colors.fgSurface, 0.04)
-
-                    Behavior on color {
-                        ColorAnimation { duration: 90 }
-                    }
-
-                    Row {
-                        id: chipRow
-
-                        anchors.centerIn: parent
-                        spacing: 5
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            text: chip.modelData.icon
-                            color: !variantRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
-                                 : chip.isCurrent ? Colors.fgPrimary
-                                 : Colors.fgSurfaceVariant
-                            font.family: "Material Symbols Outlined"
-                            font.pixelSize: 14
-                        }
-
-                        Text {
-                            font.family: Config.font
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            text: chip.modelData.name
-                            color: !variantRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
-                                 : chip.isCurrent ? Colors.fgPrimary
-                                 : Colors.fgSurfaceVariant
-                            font.pixelSize: 11
-                        }
-                    }
-
-                    MouseArea {
-                        id: chipArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: variantRow.relevant ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: if (variantRow.relevant) Themes.setVariant(chip.modelData.name)
-                    }
-                }
-            }
         }
     }
 }

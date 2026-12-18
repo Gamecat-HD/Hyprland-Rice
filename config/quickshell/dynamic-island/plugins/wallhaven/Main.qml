@@ -67,7 +67,6 @@ Scope {
     readonly property var actions: [
         {
             name: I18n.tr("Wallhaven durchsuchen"),
-            desc: "SUPER+ALT+W",
             keepOpen: true,
             run: () => LauncherState.showWallpaperSection(LauncherState.screen, root.plugin.id)
         }
