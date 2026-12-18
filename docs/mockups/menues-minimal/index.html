@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menüs minimal – vorher und nachher</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 40px 80px; background: #fff; color: #1a1a1a;
+  font: 15px/1.5 Rubik, "Inter", system-ui, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; }
+h1 { font-size: 26px; font-weight: 600; margin: 0 0 8px; }
+h2 { font-size: 20px; font-weight: 600; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 1px solid #1a1a1a; }
+h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 10px; max-width: 900px; }
+a { color: inherit; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 0; }
+article { padding: 28px 0 8px; border-bottom: 1px solid #ddd; }
+section > article:last-child { border-bottom: 0; }
+.kind { margin: 14px 0 6px; font-size: 13px; font-weight: 500; }
+.note { font-weight: 400; color: #666; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 12px; color: #666; margin-bottom: 4px; }
+figure a { display: block; overflow: hidden; background: #3a4250; }
+figure img { display: block; width: 100%; height: auto; }
+ul { margin: 14px 0 12px; padding-left: 20px; max-width: 900px; }
+li { margin: 3px 0; }
+code { font: 13px/1.4 ui-monospace, "JetBrains Mono", monospace; background: #f0f0f0; padding: 1px 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 28px; }
+.cols h3 { margin-bottom: 4px; }
+.cols ul { margin-top: 6px; }
+table { border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+td { padding: 3px 14px 3px 0; vertical-align: top; }
+@media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } body { padding: 20px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Menüs minimal – vorher und nachher</h1>
+<p>Branch <code>menues-minimal</code> gegen <code>main</code>. Links steht immer der alte Stand, rechts der neue, beide im selben Maßstab. Ein Klick öffnet das Bild in voller Größe.</p>
+<p>Die Sandbox-Renders kommen aus der Shell selbst, gezeichnet ohne Grafikkarte und ohne D-Bus: Bildvorschauen, Masken und Schatten fehlen dort, ebenso Musik, Geräte und Mitteilungen. Wo das den Blick auf die Änderung verstellt, steht zuerst ein Mockup. Die Mockups sind nach den Maßen im QML-Code gebaut (Quellen in <code>mockup/src/</code>), ihr Inhalt ist eine Attrappe.</p>
+<nav><a href="#notch">Notch und Launcher</a><a href="#steuerung">Schnellsteuerung</a><a href="#fenster">Einstellungsfenster</a><a href="#editor">Lock- und Desktop-Editor</a></nav>
+
+<div class="cols">
+<div>
+<h3>Neue Schalter im Einstellungsfenster</h3>
+<p>Alle sind in der Vorgabe aus.</p>
+<table>
+<tr><td><code>launcher.favoritesFilter</code></td><td>Notch → Launcher → Favoritenfilter</td></tr>
+<tr><td><code>launcher.descriptions</code></td><td>Notch → Launcher → App-Beschreibungen</td></tr>
+<tr><td><code>quick.appVolumes</code></td><td>Schnelleinstellungen → Anzeigen → App-Lautstärken</td></tr>
+<tr><td><code>lock.hint</code></td><td>Sperren &amp; Standby → Sperrbildschirm → Passwort-Hinweis</td></tr>
+<tr><td><code>screenshot.extraTools</code></td><td>Leiste → Screenshot → Text erkennen und QR-Code</td></tr>
+</table>
+</div>
+<div>
+<h3>Geänderte Vorgaben</h3>
+<ul>
+<li><code>notch.stats</code> aus: keine Systemwerte in der aufgeklappten Notch.</li>
+<li><code>osd.hover</code> aus: die Regler am Rand erscheinen nur bei einer Änderung, nicht beim Überfahren.</li>
+<li><code>quick.rows</code> ohne die Zeile <code>mic:4</code>: der Mikrofon-Regler ist nicht mehr in der Vorgabe, er steht in der Ton-Ansicht.</li>
+</ul>
+</div>
+<div>
+<h3>Migration und Insel-Layout</h3>
+<ul>
+<li>Beim ersten Start mit dem neuen Stand läuft einmal eine Migration der <code>shell.json</code>. Sie erkennt alte Dateien daran, dass <code>system.configVersion</code> fehlt oder kleiner als 2 ist.</li>
+<li>Sie stellt <code>notch.stats</code> und <code>osd.hover</code> aus und ersetzt <code>quick.rows</code> nur, wenn dort noch genau die alte Vorgabe steht. Ein eigener Aufbau bleibt.</li>
+<li>Das Insel-Layout ist entfernt, die Notch ist das einzige Layout. <code>appearance.layout</code>, <code>bar.stats</code>, <code>bar.tray</code>, <code>bar.settings</code>, <code>bar.media</code>, <code>bar.notifications</code>, <code>bar.workspaces</code> und <code>notifications.peekSeconds</code> gibt es nicht mehr; sie verschwinden beim ersten Schreiben aus der Datei.</li>
+</ul>
+</div>
+</div>
+
+<section id="notch">
+<h2>Notch und Launcher</h2>
+<article>
+<h3>Wallpaper-Auswahl</h3>
+<p class="kind">Mockup mit echten Bildern</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/notch-wallpaper-vorher.png" style="aspect-ratio: 1100 / 290"><img src="mockup/notch-wallpaper-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/notch-wallpaper-nachher.png" style="aspect-ratio: 1100 / 290"><img src="mockup/notch-wallpaper-nachher.png" alt="Nachher"></a></figure></div>
+<p class="kind">Sandbox-Render <span class="note">Der Software-Renderer zeichnet die Vorschaubilder nicht.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-wallpaper.png" style="aspect-ratio: 1100 / 270"><img src="vorher/notch-wallpaper.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-wallpaper.png" style="aspect-ratio: 1100 / 270"><img src="nachher/notch-wallpaper.png" alt="Nachher"></a></figure></div>
+<ul><li>Drei Kacheln mit 258×145 statt fünf mit 175×98. Die Karte bleibt 1000 px breit, die Nachbarn sind angeschnitten.</li><li>Farbstil-Leiste entfernt – den Stil gibt es auf der Farben-Seite und je Bild in der Bibliothek (⋮ → Stil). Strg+←/→ entfällt mit ihr.</li><li>Zufall-Knopf entfernt – gibt es im Fenster unter Aussehen.</li><li>Dateiname nur noch unter der markierten Kachel, ohne Ordner davor.</li><li>Terminal-Sektion samt Knopf in der Suchzeile entfernt (siehe unten).</li></ul>
+</article>
+<article>
+<h3>Theme-Auswahl</h3>
+<p class="kind">Mockup mit den Farben der installierten Schemata</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/notch-theme-vorher.png" style="aspect-ratio: 1100 / 270"><img src="mockup/notch-theme-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/notch-theme-nachher.png" style="aspect-ratio: 1100 / 270"><img src="mockup/notch-theme-nachher.png" alt="Nachher"></a></figure></div>
+<p class="kind">Sandbox-Render <span class="note">Die Kacheln liegen hinter einer Maske, die der Software-Renderer nicht zeichnet.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-theme.png" style="aspect-ratio: 1100 / 250"><img src="vorher/notch-theme.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-theme.png" style="aspect-ratio: 1100 / 250"><img src="nachher/notch-theme.png" alt="Nachher"></a></figure></div>
+<ul><li>Kacheln 170×110 statt 125×80, fünf statt sieben in der Reihe. Die Farbkreise wachsen mit.</li><li>Varianten-Leiste entfernt – die Varianten stehen auf der Farben-Seite.</li><li>Zufall-Knopf entfernt – gibt es auf der Farben-Seite.</li><li>Suchzeile aus dem gemeinsamen Baustein: Symbol nicht mehr in Akzentfarbe.</li></ul>
+</article>
+<article>
+<h3>Launcher</h3>
+<p class="kind">Sandbox-Render <span class="note">Der Launcher-Render hat einen schwarzen statt durchsichtigen Grund.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-apps.png" style="aspect-ratio: 1100 / 540"><img src="vorher/notch-apps.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-apps.png" style="aspect-ratio: 1100 / 540"><img src="nachher/notch-apps.png" alt="Nachher"></a></figure></div>
+<ul><li>Knopf für die Einstellungen in der Suchzeile entfernt – ins Fenster führt die Kachel der Steuerung.</li><li>Favoritenfilter-Stern in der Suchzeile aus, einschaltbar mit launcher.favoritesFilter. Der Stern an der Zeile bleibt.</li><li>App-Beschreibungen aus (launcher.descriptions). Die Zeile ist 36 statt 44 hoch, es passen mehr Treffer in die Liste.</li><li>Kein Balken mehr links an der markierten Zeile – die Fläche reicht als Markierung.</li><li>Aktionen „Monitore“ und „Updates“ entfernt – beide sind Seiten im Fenster.</li></ul>
+</article>
+<article>
+<h3>Zwischenablage</h3>
+<p class="kind">Sandbox-Render <span class="note">Die Einträge unterscheiden sich, weil der Verlauf zwischen den beiden Läufen ein anderer war. Der Grund des Vorher-Renders ist schwarz statt durchsichtig.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-clipboard.png" style="aspect-ratio: 1100 / 540"><img src="vorher/notch-clipboard.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-clipboard.png" style="aspect-ratio: 1100 / 540"><img src="nachher/notch-clipboard.png" alt="Nachher"></a></figure></div>
+<ul><li>Balken links an der markierten Zeile entfernt.</li><li>Maße und Dateigröße neben Bildern entfernt – reine Anzeige.</li><li>Rechtsklick-Menü entfernt – Anheften und Löschen bleiben als Knöpfe an der Zeile.</li></ul>
+</article>
+<article>
+<h3>Tastenkürzel-Übersicht</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-keys.png" style="aspect-ratio: 1100 / 130"><img src="vorher/notch-keys.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-keys.png" style="aspect-ratio: 1100 / 130"><img src="nachher/notch-keys.png" alt="Nachher"></a></figure></div>
+<ul><li>Suchzeile aus dem gemeinsamen Baustein: Symbol 19 px in gedämpfter Farbe, Platzhalter „Tastenkürzel suchen…“.</li><li>Der Stift zum Bearbeiten bleibt.</li></ul>
+</article>
+<article>
+<h3>Medien</h3>
+<p class="kind">Mockup mit Attrappen-Titel und Warteschlange</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/notch-medien-vorher.png" style="aspect-ratio: 900 / 640"><img src="mockup/notch-medien-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/notch-medien-nachher.png" style="aspect-ratio: 900 / 640"><img src="mockup/notch-medien-nachher.png" alt="Nachher"></a></figure></div>
+<p class="kind">Sandbox-Render <span class="note">Ohne D-Bus spielt in der Sandbox nichts.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-media.png" style="aspect-ratio: 1100 / 130"><img src="vorher/notch-media.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-media.png" style="aspect-ratio: 1100 / 130"><img src="nachher/notch-media.png" alt="Nachher"></a></figure></div>
+<ul><li>Etiketten „Zuvor“ und „Als Nächstes“ und die Marke „Warteschlange“ an den Titeln entfernt – die Reihenfolge sagt es schon.</li><li>„Warteschlange · 3 weitere“ heißt nur noch „Warteschlange“.</li><li>Quellenwahl nur bei mehr als einer Quelle.</li><li>Songtext: kein eigener Kopf mehr, nur eine Statuszeile bei „Lade Songtext…“ und „Kein Songtext“.</li><li>Symbol vor dem Seitentitel entfernt (gilt für alle Blätter-Seiten).</li></ul>
+</article>
+<article>
+<h3>Benachrichtigungen</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-notifications.png" style="aspect-ratio: 1100 / 160"><img src="vorher/notch-notifications.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-notifications.png" style="aspect-ratio: 1100 / 160"><img src="nachher/notch-notifications.png" alt="Nachher"></a></figure></div>
+<ul><li>„Nicht stören“ ist eine Zeile mit Schalter statt einer Pille.</li><li>„Alle löschen“ ist ein Textknopf und steht nur da, wenn es Nachrichten gibt.</li><li>Leertext mittig, ein Wortlaut: „Keine Benachrichtigungen“.</li><li>Nicht im Render (ohne D-Bus keine Mitteilungen): ✕ je Zeile nur beim Überfahren, Zähler nur an eingeklappten Gruppen.</li></ul>
+</article>
+<article>
+<h3>System</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-system.png" style="aspect-ratio: 1100 / 150"><img src="vorher/notch-system.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-system.png" style="aspect-ratio: 1100 / 150"><img src="nachher/notch-system.png" alt="Nachher"></a></figure></div>
+<ul><li>CPU-Name über den Balken entfernt – steht auf der Info-Seite.</li></ul>
+</article>
+<article>
+<h3>Übersicht (aufgeklappte Notch)</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-overview.png" style="aspect-ratio: 1100 / 180"><img src="vorher/notch-overview.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-overview.png" style="aspect-ratio: 1100 / 180"><img src="nachher/notch-overview.png" alt="Nachher"></a></figure></div>
+<ul><li>Systemwerte aus: Vorgabe notch.stats ist jetzt aus, die Migration stellt bestehende Konfigurationen um.</li><li>Einschaltbar im Fenster unter Notch → Aufgeklappt → Systemwerte.</li></ul>
+</article>
+<article>
+<h3>Ohne eigenes Bildpaar</h3>
+<ul><li>Terminal-Sektion der Wallpaper-Auswahl: entfernt, deshalb gibt es kein Nachher-Bild (vorher/notch-wallpaper-terminal.png). Den Terminal-Look je Bild und Ordner stellt die Bibliothek ein.</li><li>Wallhaven-Sektion: Sortier-Chip entfernt (Sortierung ist eine Plugin-Einstellung im Fenster), Suchzeile aus dem gemeinsamen Baustein, Beschreibung ohne Tastenkürzel. Im Render nicht zu sehen, das Plugin ist aus.</li><li>Unverändert: eingeklappte Notch, Power-Menü, pkexec-Dialog, Workspace-Übersicht (Monitor-Reiter erscheinen erst ab zwei Monitoren).</li></ul>
+</article>
+</section>
+<section id="steuerung">
+<h2>Schnellsteuerung</h2>
+<article>
+<h3>Steuerung</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/notch-control.png" style="aspect-ratio: 1100 / 400"><img src="vorher/notch-control.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/notch-control.png" style="aspect-ratio: 1100 / 400"><img src="nachher/notch-control.png" alt="Nachher"></a></figure></div>
+<ul><li>„WLAN“ statt „Wi-Fi“, „Ton“ statt „Audio“.</li><li>Unterzeile der Aufnahme-Kachel nur während der Aufnahme („Läuft 0:42“).</li><li>Mikrofon-Regler nicht mehr in der Vorgabe – die Ton-Ansicht hat ihn. Im Render nicht zu sehen: dort gilt der gespeicherte Aufbau.</li><li>Nicht im Render: No-Sleep-Menü ohne „Aus“, VPN-Menü ohne „Eigenen Anbieter hinzufügen…“, Pfeil nur bei mehr als einem Anbieter, Tray-Reihe nur mit Symbolen.</li></ul>
+</article>
+<article>
+<h3>WLAN-Liste</h3>
+<p class="kind">Sandbox-Render mit Attrappen-Netzen</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/steuerung-wlan-vorher.png" style="aspect-ratio: 900 / 400"><img src="mockup/steuerung-wlan-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/steuerung-wlan-nachher.png" style="aspect-ratio: 900 / 400"><img src="mockup/steuerung-wlan-nachher.png" alt="Nachher"></a></figure></div>
+<ul><li>Kopf: Zurück, Titel, Zahnrad (Sprung ins Fenster), Schalter. „Neu suchen“ entfernt.</li><li>Je Zeile nur Verbinden oder Trennen; braucht ein Netz ein Passwort, klappt darunter die Passwortzeile auf. Alles Weitere steht im Fenster.</li><li>Unterzeile ohne Signalstärke in Prozent – die zeigt das Symbol.</li></ul>
+</article>
+<article>
+<h3>Bluetooth-Liste</h3>
+<p class="kind">Sandbox-Render (ohne D-Bus keine Geräte)</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/steuerung-bluetooth-vorher.png" style="aspect-ratio: 900 / 400"><img src="mockup/steuerung-bluetooth-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/steuerung-bluetooth-nachher.png" style="aspect-ratio: 900 / 400"><img src="mockup/steuerung-bluetooth-nachher.png" alt="Nachher"></a></figure></div>
+<ul><li>Kopf wie beim WLAN, „Neu suchen“ entfernt: gesucht wird, solange die Ansicht offen ist.</li></ul>
+</article>
+<article>
+<h3>Ton</h3>
+<p class="kind">Mockup mit Attrappen-Geräten (Karte und Kopf aus dem Render)</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/steuerung-ton-vorher.png" style="aspect-ratio: 900 / 400"><img src="mockup/steuerung-ton-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/steuerung-ton-nachher.png" style="aspect-ratio: 900 / 400"><img src="mockup/steuerung-ton-nachher.png" alt="Nachher"></a></figure></div>
+<ul><li>Gewähltes Gerät: Haken rechts und Name in Akzentfarbe statt Fläche, Rand, gefülltem Kreis und Radio-Punkt zugleich.</li><li>Zeile „Lautstärke“ entfernt – den Regler hat die Kachel der Steuerung.</li><li>Abschnitt „Apps“ aus, einschaltbar mit quick.appVolumes.</li><li>Titel „Ton“ und derselbe Kopf wie WLAN und Bluetooth.</li><li>Die Liste passt jetzt in ihre 268 px, vorher war sie schon mit drei Geräten abgeschnitten.</li></ul>
+</article>
+</section>
+<section id="fenster">
+<h2>Einstellungsfenster</h2>
+<article>
+<h3>Wallpaper-Bibliothek</h3>
+<p class="kind">Mockup mit echten Bildern <span class="note">Ordner offen, ein Bild gewählt. Rahmen, Leiste und Kopf stammen aus dem Render.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="mockup/settings-bibliothek-vorher.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-bibliothek-vorher.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="mockup/settings-bibliothek-nachher.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-bibliothek-nachher.png" alt="Nachher"></a></figure></div>
+<p class="kind">Sandbox-Render <span class="note">Ordner-Übersicht. Die Vorschaubilder zeichnet der Software-Renderer nicht.</span></p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-wallpapers.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-wallpapers.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-wallpapers.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-wallpapers.png" alt="Nachher"></a></figure></div>
+<ul><li>Krümelzeile „Bibliothek › Ordner“ entfernt – der Ordnername steht im Fenstertitel, Zurück geht eine Ebene hoch.</li><li>Zähler „11 Bilder“ entfernt.</li><li>Detailleiste: „Setzen“ und ⋮ (Verschieben, Stil, Terminal-Look, Papierkorb) statt sechs Knöpfen und zweiter Textzeile.</li><li>Ordner-Aktionen (Terminal-Look, Umbenennen, Ordner öffnen) im ⋮ rechts über dem Raster.</li><li>Übersicht: „Durchsuchen“ und „Zufällig“ entfernt – Zufall gibt es unter Aussehen, den Ordner öffnet das ⋮.</li></ul>
+</article>
+<article>
+<h3>Notch</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-notch.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-notch.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-notch.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-notch.png" alt="Nachher"></a></figure></div>
+<ul><li>Zeile „Layout“ entfernt – die Notch ist das einzige Layout.</li><li>„Systemwerte“ ist in der Vorgabe aus.</li><li>Neue Gruppe „Launcher“ weiter unten: Favoritenfilter, App-Beschreibungen.</li><li>Zeilentitel in normalem Gewicht statt halbfett (gilt für alle Seiten).</li></ul>
+</article>
+<article>
+<h3>Leiste</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-bar.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-bar.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-bar.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-bar.png" alt="Nachher"></a></figure></div>
+<ul><li>Gruppe „Module“ und „Workspace-Punkte“ entfernt – beides galt nur für das Insel-Layout.</li><li>„Beim Hovern zeigen“ ist in der Vorgabe aus (osd.hover): der Regler am Rand erscheint nur bei Änderung.</li><li>Neue Gruppe „Screenshot“ mit „Text erkennen und QR-Code“.</li></ul>
+</article>
+<article>
+<h3>Schnelleinstellungen</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-quick.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-quick.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-quick.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-quick.png" alt="Nachher"></a></figure></div>
+<ul><li>Pillen „Zurücksetzen“ und „Entfernen“ entfernt – eine Kachel entfernt man durch Ziehen nach „Verfügbar“, zurückgesetzt wird über die Zeile.</li><li>Neue Gruppe „Anzeigen“ mit „App-Lautstärken“.</li><li>Die Vorschau zeigt die geänderten Kacheln: „WLAN“, Aufnahme ohne Unterzeile.</li></ul>
+</article>
+<article>
+<h3>Benachrichtigungen</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-alerts.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-alerts.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-alerts.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-alerts.png" alt="Nachher"></a></figure></div>
+<ul><li>„Nicht stören“ entfernt – das ist ein Zustand, den die Notch schaltet.</li><li>„Anzeigedauer“ entfernt – gab es nur im Insel-Layout.</li><li>Eigene Klänge: Schrift 13 px, „Datei wählen“ als Textknopf.</li></ul>
+</article>
+<article>
+<h3>Akku</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-battery.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-battery.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-battery.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-battery.png" alt="Nachher"></a></figure></div>
+<ul><li>Zeitraum als Dropdown statt vier Knöpfen.</li><li>Hinweis mit Dateipfad („… in /var/lib/upower nur als root lesbar“) entfernt.</li><li>Zwei Kennzahlen („Reicht noch“, „Verbrauch“) statt vier.</li><li>„Akku-Ladeimpuls“ entfernt.</li></ul>
+</article>
+<article>
+<h3>Sperren &amp; Standby</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-lock.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-lock.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-lock.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-lock.png" alt="Nachher"></a></figure></div>
+<ul><li>Regler zeigen „Nie“ statt „0 min“ mit dem Untertitel „0 = nie“.</li><li>Neue Zeile „Passwort-Hinweis“ in der Gruppe Sperrbildschirm (lock.hint, aus).</li><li>Einstieg in den Lock-Editor: Zeile „Anordnung“ mit Textknopf „Bearbeiten“, ohne Statustext.</li></ul>
+</article>
+<article>
+<h3>Netzwerk</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-network.png" style="aspect-ratio: 1400 / 560"><img src="vorher/settings-network.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-network.png" style="aspect-ratio: 1400 / 560"><img src="nachher/settings-network.png" alt="Nachher"></a></figure></div>
+<ul><li>Marke „Eingebaut“ und Status „Installiert“ an den VPN-Anbietern entfernt.</li><li>Vorlagen-Chips entfernt – die Vorlage wählt man als Dropdown im Formular.</li><li>Fußtext zu sh -c und polkit entfernt.</li><li>„Anbieter hinzufügen“ ohne Symbol; Bearbeiten und Löschen je Anbieter im ⋮.</li></ul>
+</article>
+<article>
+<h3>Bluetooth</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-bluetooth.png" style="aspect-ratio: 1400 / 560"><img src="vorher/settings-bluetooth.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-bluetooth.png" style="aspect-ratio: 1400 / 560"><img src="nachher/settings-bluetooth.png" alt="Nachher"></a></figure></div>
+<ul><li>„Geräte ohne Namen anzeigen“ steht im ⋮ der Geräteliste statt als eigene Zeile.</li></ul>
+</article>
+<article>
+<h3>Monitore</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-monitors.png" style="aspect-ratio: 1400 / 760"><img src="vorher/settings-monitors.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-monitors.png" style="aspect-ratio: 1400 / 760"><img src="nachher/settings-monitors.png" alt="Nachher"></a></figure></div>
+<ul><li>„Bild spiegeln“ statt „Gespiegelt“, „Klonen von“ statt „Spiegeln“ – die zwei Zeilen waren kaum zu unterscheiden.</li><li>− und + an der Skalierung entfernt, das Dropdown reicht.</li></ul>
+</article>
+<article>
+<h3>Tastenkürzel</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-keybinds.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-keybinds.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-keybinds.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-keybinds.png" alt="Nachher"></a></figure></div>
+<ul><li>Legende unter der Tastatur entfernt.</li><li>Filter als ein Dropdown neben dem Suchfeld statt einer Chip-Reihe.</li><li>Leerzustand ohne Anleitungssatz, „EBENE“ nicht mehr in Versalien.</li><li>Nicht im Render: Detail mit „Neu aufnehmen“ und ⋮, „Ausführen“ entfernt, Aufnahme-Banner gekürzt.</li></ul>
+</article>
+<article>
+<h3>Plugins</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-plugins.png" style="aspect-ratio: 1400 / 420"><img src="vorher/settings-plugins.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-plugins.png" style="aspect-ratio: 1400 / 420"><img src="nachher/settings-plugins.png" alt="Nachher"></a></figure></div>
+<ul><li>Fehler eines Plugins einzeilig.</li><li>Versions-Eintrag im ⋮, Texte mit Pfaden und der Erklärsatz entfernt.</li></ul>
+</article>
+<article>
+<h3>Plugin Desktop-Widgets</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-plugin-desktop.png" style="aspect-ratio: 1400 / 400"><img src="vorher/settings-plugin-desktop.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-plugin-desktop.png" style="aspect-ratio: 1400 / 400"><img src="nachher/settings-plugin-desktop.png" alt="Nachher"></a></figure></div>
+<ul><li>Statustext mit Dateiname entfernt, „Bearbeiten“ als Textknopf statt Hauptknopf.</li><li>„Nur im Editor“ ist jetzt hier schaltbar.</li></ul>
+</article>
+<article>
+<h3>Info</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/settings-info.png" style="aspect-ratio: 1400 / 900"><img src="vorher/settings-info.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/settings-info.png" style="aspect-ratio: 1400 / 900"><img src="nachher/settings-info.png" alt="Nachher"></a></figure></div>
+<ul><li>Fehler der Update-Prüfung einzeilig: „Prüfung fehlgeschlagen“.</li><li>Weiter unten: Karte „Plugins“ und Zeile „Shell“ entfernt.</li></ul>
+</article>
+<article>
+<h3>Ohne eigenes Bildpaar</h3>
+<ul><li>Nur das Gewicht der Zeilentitel geändert: Aussehen, Sprache &amp; Region, Plugin-Seiten Terminal-Looks, Wallhaven, Workspace-Übersicht.</li><li>Unverändert im Ausschnitt: Konto (die Zeile „Angemeldet seit“ weiter unten ist entfernt, der Chip zeigt es), Nutzer, Farben, Login, Plugin Wetter (Beschreibung ohne IPC-Befehl).</li><li>Auf allen Bildern: die Untertitel der Leiste für Notch und Leiste sind an den neuen Inhalt angepasst.</li></ul>
+</article>
+</section>
+<section id="editor">
+<h2>Lock- und Desktop-Editor</h2>
+<article>
+<h3>Lock-Editor, Uhr gewählt</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/lock-editor.png" style="aspect-ratio: 1500 / 900"><img src="vorher/lock-editor.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/lock-editor.png" style="aspect-ratio: 1500 / 900"><img src="nachher/lock-editor.png" alt="Nachher"></a></figure></div>
+<ul><li>Optionsfeld ist eine Zeile mit Name und Schalter, ohne Kopf.</li><li>Zeile „Größe“ entfernt – die Größe stellen die Eck-Griffe.</li><li>Etikett am Rahmen nur beim Überfahren und beim Skalieren.</li><li>Drittel-Raster entfernt, Hilfslinien erscheinen beim Ziehen.</li></ul>
+</article>
+<article>
+<h3>Lock-Editor, Medien gewählt</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/lock-editor-media.png" style="aspect-ratio: 1500 / 900"><img src="vorher/lock-editor-media.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/lock-editor-media.png" style="aspect-ratio: 1500 / 900"><img src="nachher/lock-editor-media.png" alt="Nachher"></a></figure></div>
+<ul><li>Wie bei der Uhr: eine Zeile „Medien“ mit Schalter.</li></ul>
+</article>
+<article>
+<h3>Desktop-Editor</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/desktop-editor.png" style="aspect-ratio: 1500 / 900"><img src="vorher/desktop-editor.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/desktop-editor.png" style="aspect-ratio: 1500 / 900"><img src="nachher/desktop-editor.png" alt="Nachher"></a></figure></div>
+<ul><li>Zeile „Größe“ in den Optionsfeldern entfernt.</li><li>Zeile „Monitor“ nur bei mehr als einem Monitor.</li><li>Widget-Auswahl ohne Titel, Schließen-Knopf und die Überschriften „Grundausstattung“ und „Komponenten“; das Suchfeld bleibt.</li></ul>
+</article>
+<article>
+<h3>Rückfragen im Desktop-Editor</h3>
+<p class="kind">Sandbox-Render</p>
+<div class="pair"><figure><figcaption>Vorher</figcaption><a href="vorher/desktop-editor-confirm.png" style="aspect-ratio: 1500 / 900"><img src="vorher/desktop-editor-confirm.png" alt="Vorher"></a></figure><figure><figcaption>Nachher</figcaption><a href="nachher/desktop-editor-confirm.png" style="aspect-ratio: 1500 / 900"><img src="nachher/desktop-editor-confirm.png" alt="Nachher"></a></figure></div>
+<ul><li>Reihenfolge einheitlich: „Abbrechen“ links, „Löschen“ rechts.</li></ul>
+</article>
+<article>
+<h3>Ohne eigenes Bildpaar</h3>
+<ul><li>Lock-Editor ohne Auswahl und mit Widget (lock-editor-leer, lock-editor-widget): bis auf das entfernte Raster unverändert.</li><li>Sperrbildschirm selbst: Entsperren, Fehlerzeile und Feststelltaste sind unberührt. Der Hinweis „Passwort eingeben“ ist aus (lock.hint).</li></ul>
+</article>
+</section>
+</main>
+</body>
+</html>
