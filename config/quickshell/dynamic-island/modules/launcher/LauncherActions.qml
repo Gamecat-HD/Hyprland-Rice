@@ -54,23 +54,10 @@ Singleton {
             keepOpen: true,
             run: () => LauncherState.mode = "media"
         },
-        // Systemseite der Einstellungen, auch ueber ">update" auffindbar
-        {
-            name: "Updates",
-            desc: "Shell-Version und Updates",
-            icon: "system_update",
-            run: () => SettingsState.openPage("system", {})
-        },
         {
             name: "Einstellungen",
             icon: "tune",
             run: () => SettingsState.toggleOnFocused()
-        },
-        {
-            name: "Monitore",
-            desc: "Anordnung, Auflösung, Skalierung",
-            icon: "desktop_windows",
-            run: () => SettingsState.openPage("monitors", {})
         }
     ]
 
