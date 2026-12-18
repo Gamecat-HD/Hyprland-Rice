@@ -16,6 +16,7 @@ import qs.modules.launcher
 import qs.modules.widgets
 // Fuer den Ring um die Uhr – derselbe, der an der Settings-Pille haengt
 import qs.modules.bar.components.settings
+import "../wheel.js" as Wheel
 
 // Notch mit Uhr: Karte, Hover-Logik und Auf-/Zuklapp-Animation. Den Inhalt des
 // ausgeklappten Teils bringt DatePanel komplett selbst mit (Datum, Gesten,
@@ -1075,8 +1076,8 @@ Item {
                 const pixels = horizontal ? event.pixelDelta.x : event.pixelDelta.y;
                 // Eine Seite je echter Rastung (120). Das Hi-Res-Rad der G502
                 // liefert die in ~8 Teilen zu 15 – die werden aufsummiert.
-                // Touchpad: 60 px Zug je Seite.
-                const delta = pixels !== 0 ? pixels / 60 : angle / 120;
+                // Touchpad: 60 px Zug je Seite (siehe wheel.js).
+                const delta = Wheel.steps(event, angle, pixels);
 
                 // Richtungswechsel verwirft den Rest der alten Richtung
                 if (flipWheel.accum !== 0 && Math.sign(delta) !== Math.sign(flipWheel.accum))

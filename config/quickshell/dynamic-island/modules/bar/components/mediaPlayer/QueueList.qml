@@ -5,6 +5,7 @@ import Quickshell
 import qs.modules.services.media
 
 import qs
+import "../wheel.js" as Wheel
 
 // Die aufgeklappte Warteschlange: alle weiteren Titel nach "Als Naechstes"
 // (MediaQueue.next ab Index 1) als kompakte Zeilen mit Positionsnummer.
@@ -76,7 +77,8 @@ ListView {
             event.accepted = true;
             const max = Math.max(0, list.contentHeight - list.height);
 
-            if (pixels !== 0) {
+            // Touchpad stufenlos, Rad in Zeilenschritten (wheel.js)
+            if (Wheel.isTouchpad(event)) {
                 scrollAnim.stop();
                 list.contentY = Math.max(0, Math.min(max, list.contentY - pixels));
                 list.targetY = list.contentY;

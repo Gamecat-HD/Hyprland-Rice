@@ -6,6 +6,7 @@ import Quickshell.Widgets
 
 import qs
 import qs.modules.services.config
+import "../wheel.js" as Wheel
 
 // Systemtray als Kachel-Reihe – fuer die Steuerung der Notch (ControlPanel).
 // Die Leisten-Pille (StatusBar.qml) bleibt fuer das Insel-Layout.
@@ -90,9 +91,10 @@ Item {
             enabled: strip.interactive
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: event => {
-                const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y
-                        : event.angleDelta.y !== 0 ? event.angleDelta.y / 2
-                        : event.angleDelta.x / 2;
+                // Rad: 60 px je Rastung, Touchpad: Pixel 1:1 (wheel.js)
+                const d = Wheel.steps(event,
+                                      event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x,
+                                      event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x) * 60;
                 strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX - d));
             }
         }

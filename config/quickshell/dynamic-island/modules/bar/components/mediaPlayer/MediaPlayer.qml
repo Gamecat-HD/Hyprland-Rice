@@ -8,6 +8,7 @@ import qs.modules.services.media
 import qs
 import qs.modules.services.config
 import qs.modules.widgets
+import "../wheel.js" as Wheel
 
 // Medien-Pille rechts in der Leiste.
 //
@@ -237,7 +238,7 @@ Item {
             onWheel: event => {
                 const angle = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
                 const pixels = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x;
-                const delta = pixels !== 0 ? pixels / 60 : angle / 120;
+                const delta = Wheel.steps(event, angle, pixels);
                 if (acc !== 0 && Math.sign(delta) !== Math.sign(acc))
                     acc = 0;
                 acc += delta;

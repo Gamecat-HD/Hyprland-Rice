@@ -8,6 +8,7 @@ import qs.modules.services.core
 
 import qs
 import qs.modules.services.config
+import "../wheel.js" as Wheel
 
 // Songtext unter der Transportreihe (Config.media.lyrics). Oben eine
 // Kopfzeile "Songtext" mit Zustand/Quelle rechts und einem Pfeil zum
@@ -323,7 +324,8 @@ Item {
                     event.accepted = true;
                     const max = Math.max(0, list.contentHeight - list.height);
 
-                    if (pixels !== 0) {
+                    // Touchpad stufenlos, Rad in Zeilenschritten (wheel.js)
+                    if (Wheel.isTouchpad(event)) {
                         scrollAnim.stop();
                         list.contentY = Math.max(0, Math.min(max, list.contentY - pixels));
                         list.targetY = list.contentY;
