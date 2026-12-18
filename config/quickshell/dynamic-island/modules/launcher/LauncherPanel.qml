@@ -4,8 +4,9 @@ import Quickshell
 
 import qs
 import qs.modules.services.config
+import qs.modules.widgets
 
-// Launcher-Inhalt der Notch: Suchfeld mit Favoriten-Schalter und Trefferliste.
+// Launcher-Inhalt der Notch: Suchfeld mit optionalem Favoriten-Schalter und Trefferliste.
 // Steckt wie das DatePanel in der Karte der Notch – die sagt nur, wo es
 // anfängt (`topOffset`) und wie rund die Kartenecken sind.
 //
@@ -29,7 +30,7 @@ Item {
     readonly property real outerWidth: implicitWidth + inset * 2
     readonly property real outerHeight: implicitHeight + inset
     // Höhe, die die Karte im schlimmsten Fall braucht (für die Fenster-Reserve)
-    readonly property real maxOuterHeight: searchRow.height + 1 + maxListHeight + 12 + inset
+    readonly property real maxOuterHeight: searchRow.height + maxListHeight + 12 + inset
 
     // Eigene Listen-Modi: { wallpaper: quelle, ... }
     // Eine Quelle braucht `results(query)` -> [{ name, desc, icon }]
@@ -40,8 +41,8 @@ Item {
     readonly property real maxListHeight: 340
     readonly property int maxResults: 40
 
-    readonly property bool actionMode: search.text.startsWith(prefix)
-    readonly property string actionQuery: search.text.slice(prefix.length)
+    readonly property bool actionMode: searchRow.text.startsWith(prefix)
+    readonly property string actionQuery: searchRow.text.slice(prefix.length)
     readonly property string modeName: actionMode ? actionQuery.split(" ")[0] : ""
     readonly property var modeSource: panel.modes[modeName] ?? null
     readonly property string modeQuery: actionQuery.slice(modeName.length + 1)
@@ -54,7 +55,7 @@ Item {
             return panel.modeResults();
         if (panel.actionMode)
             return panel.actionResults();
-        return panel.appResults(search.text.trim().toLowerCase());
+        return panel.appResults(searchRow.text.trim().toLowerCase());
     }
 
     anchors {
@@ -65,7 +66,7 @@ Item {
     }
     y: panel.topOffset
     implicitWidth: 620
-    implicitHeight: searchRow.height + 1 + listWrapper.implicitHeight
+    implicitHeight: searchRow.height + listWrapper.implicitHeight
 
     // Per LazyPanel entsteht die Ansicht bereits aktiv – dann gibt es kein
     // Wechsel-Signal, die Startarbeit (Fokus, Suchfeld) wird nachgeholt
@@ -77,7 +78,7 @@ Item {
 
     onActiveChanged: {
         if (active) {
-            search.text = "";
+            searchRow.text = "";
             panel.favoritesOnly = false;
             // Immer beim besten Treffer anfangen, auch wenn die Suche schon leer war
             panel.current = panel.results.length > 0 ? 0 : -1;
@@ -85,7 +86,7 @@ Item {
             // Zeigerposition von vor dem Schliessen zaehlt nicht
             pointer.last = Qt.point(-1, -1);
             settle.restart();
-            search.forceActiveFocus();
+            searchRow.forceActiveFocus();
         }
     }
 
@@ -107,7 +108,7 @@ Item {
     onCurrentChanged: panel.selectedKey = panel.hitKey(panel.results[panel.current])
 
     onResultsChanged: {
-        const searchNow = `${panel.favoritesOnly}|${search.text}`;
+        const searchNow = `${panel.favoritesOnly}|${searchRow.text}`;
         let index = -1;
         if (searchNow === panel.lastSearch && panel.selectedKey !== "")
             index = panel.results.findIndex(hit => panel.hitKey(hit) === panel.selectedKey);
@@ -219,7 +220,7 @@ Item {
         } else if (hit.kind === "action") {
             if (hit.action.mode) {
                 // Autocomplete: Liste in den Modus schalten, offen lassen
-                search.text = `${panel.prefix}${hit.action.mode} `;
+                searchRow.text = `${panel.prefix}${hit.action.mode} `;
                 return;
             }
             hit.action.run();
@@ -251,7 +252,7 @@ Item {
     }
 
     // ---- Suchzeile ----
-    Item {
+    SearchRow {
         id: searchRow
 
         anchors {
@@ -259,111 +260,33 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 50
+        icon: panel.modeSource ? "list" : panel.actionMode ? "terminal" : "search"
+        iconColor: panel.actionMode ? Colors.primary : Colors.fgSurfaceVariant
+        placeholder: panel.favoritesOnly ? I18n.tr("Favoriten durchsuchen…") : I18n.tr("Suchen…")
 
-        Text {
-            id: searchIcon
+        onEscapePressed: LauncherState.close()
+        onSubmitted: panel.activate(panel.current)
+        onUpPressed: panel.move(-1)
+        onDownPressed: panel.move(1)
+        onTabPressed: panel.move(1)
+        onBacktabPressed: panel.move(-1)
 
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                verticalCenter: parent.verticalCenter
-            }
-            text: panel.modeSource ? "list" : panel.actionMode ? "terminal" : "search"
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 19
-            color: panel.actionMode ? Colors.primary : Colors.fgSurfaceVariant
-        }
-
-        TextInput {
-            id: search
-            font.family: Config.font
-
-            anchors {
-                left: searchIcon.right
-                leftMargin: 12
-                right: actionsButton.left
-                rightMargin: 12
-                verticalCenter: parent.verticalCenter
-            }
-            color: Colors.fgSurface
-            font.pixelSize: 14
-            selectionColor: Colors.alpha(Colors.primary, 0.35)
-            selectedTextColor: Colors.fgSurface
-            clip: true
-
-            Keys.onEscapePressed: LauncherState.close()
-            Keys.onUpPressed: panel.move(-1)
-            Keys.onDownPressed: panel.move(1)
-            Keys.onTabPressed: panel.move(1)
-            Keys.onBacktabPressed: panel.move(-1)
-            Keys.onReturnPressed: panel.activate(panel.current)
-            Keys.onEnterPressed: panel.activate(panel.current)
-
-            Text {
-                anchors.fill: parent
-                visible: search.text === ""
-                text: panel.favoritesOnly ? I18n.tr("Favoriten durchsuchen…") : I18n.tr("Suchen…")
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-                font: search.font
-                verticalAlignment: Text.AlignVCenter
-            }
-        }
-
-        // Aktionen-Menue: dieselbe Liste wie mit `>` getippt, nur per Klick
-        SearchButton {
-            id: actionsButton
-
-            anchors {
-                right: favoriteButton.left
-                rightMargin: 4
-                verticalCenter: parent.verticalCenter
-            }
-            checked: panel.actionMode
-            glyph: "tune"
-            glyphFamily: "Material Symbols Outlined"
-            glyphSize: 19
-            onClicked: {
-                panel.favoritesOnly = false;
-                search.text = panel.actionMode ? "" : panel.prefix;
-                search.forceActiveFocus();
-            }
-        }
-
-        // Favoriten-Filter
-        SearchButton {
-            id: favoriteButton
-
-            anchors {
-                right: parent.right
-                rightMargin: 10
-                verticalCenter: parent.verticalCenter
-            }
-            checked: panel.favoritesOnly
+        // Favoriten-Filter (nur mit Config.launcher.favoritesFilter)
+        IconButton {
+            visible: Config.launcher.favoritesFilter
             // Unicode statt Material Symbols: die gefüllte Variante gibt es
             // dort nur über die FILL-Achse, und die greift mit dieser
             // Schriftdatei nicht (fontconfig meldet sie als nicht-variabel).
-            glyph: panel.favoritesOnly ? "★" : "☆"
+            icon: panel.favoritesOnly ? "★" : "☆"
+            active: panel.favoritesOnly
             onClicked: {
                 // Favoriten filtern nur Apps – aus den Aktionen geht es zurück
                 if (panel.actionMode)
-                    search.text = "";
+                    searchRow.text = "";
                 panel.favoritesOnly = !panel.favoritesOnly;
-                search.forceActiveFocus();
+                searchRow.forceActiveFocus();
             }
         }
-    }
-
-    Rectangle {
-        id: separator
-
-        anchors {
-            top: searchRow.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: 1
-        color: Colors.alpha(Colors.outline, 0.35)
     }
 
     // ---- Trefferliste ----
@@ -371,7 +294,7 @@ Item {
         id: listWrapper
 
         anchors {
-            top: separator.bottom
+            top: searchRow.bottom
             left: parent.left
             right: parent.right
         }
@@ -478,62 +401,13 @@ Item {
             }
         }
 
-        Text {
+        EmptyText {
             id: emptyHint
-            font.family: Config.font
 
             anchors.centerIn: parent
             // Leere Favoritenliste bleibt leer
-            opacity: panel.results.length === 0 && !panel.favoritesOnly ? 1 : 0
-            visible: opacity > 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: 140 }
-            }
-
+            shown: panel.results.length === 0 && !panel.favoritesOnly
             text: I18n.tr("Keine Treffer")
-            color: Colors.fgSurfaceVariant
-            font.pixelSize: 12
-        }
-    }
-
-    // Runder Knopf in der Suchzeile (Aktionen, Favoriten)
-    component SearchButton: Rectangle {
-        id: button
-
-        property bool checked: false
-        property string glyph: ""
-        property string glyphFamily: Config.font
-        property int glyphSize: 17
-
-        signal clicked()
-
-        width: 32
-        height: 32
-        radius: height / 2
-        color: button.checked ? Colors.alpha(Colors.primary, 0.18)
-             : buttonArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08)
-             : "transparent"
-
-        Behavior on color {
-            ColorAnimation { duration: 90 }
-        }
-
-        MouseArea {
-            id: buttonArea
-
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: button.clicked()
-        }
-
-        Text {
-            anchors.centerIn: parent
-            text: button.glyph
-            font.family: button.glyphFamily
-            font.pixelSize: button.glyphSize
-            color: button.checked ? Colors.primary : Colors.fgSurfaceVariant
         }
     }
 }
