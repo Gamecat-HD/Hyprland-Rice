@@ -31,10 +31,11 @@ import qs
 //
 // Breite: das Fenster laesst sich frei ziehen. Unter `compact` schrumpft
 // die Leiste zur Symbolspalte (Name beim Zeigen daneben). Die Zeilen stehen
-// in Karten (je Gruppe und Config.meta-`group` eine), die Karten in so
-// vielen Spalten (360–560 px), wie ins Fenster passen – jede Spalte waechst
-// fuer sich, damit eine aufgeklappte Auswahl nur ihre eigene verschiebt.
-// Karten mit einem breiten Editor (`wideEditors`) gehen ueber die volle Breite.
+// in Karten (je Config.meta-`group` eine) in einer Spalte (`columnWidth`).
+//
+// Kopf: Seiten mit eigener Navigation (Bibliothek) setzen
+// SettingsState.pageTitleOverride (Titel) und SettingsState.pageBack
+// (Zurueck eine Ebene hoch); select() und Schliessen setzen beide zurueck.
 Surface {
     id: card
 
@@ -53,8 +54,8 @@ Surface {
         { key: "network", title: "Netzwerk", desc: "WLAN, LAN, VPN", icon: "wifi", sections: ["network", "vpn"] },
         { key: "bluetooth", title: "Bluetooth", desc: "Geräte, Kopplung, Meldungen", icon: "bluetooth", sections: ["bluetooth"] },
         { key: "look", title: "Aussehen", desc: "Wallpaper, Farben, Transparenz", icon: "palette", sections: ["wallpaper", "appearance"] },
-        { key: "notch", title: "Notch", desc: "Layout, Anzeigen, Medien", icon: "top_panel_open", sections: ["notch", "media"] },
-        { key: "bar", title: "Leiste", desc: "Workspaces, Module, Regler am Rand", icon: "web_asset", sections: ["bar", "osd"] },
+        { key: "notch", title: "Notch", desc: "Anzeigen, Medien, Launcher", icon: "top_panel_open", sections: ["notch", "media", "launcher"] },
+        { key: "bar", title: "Leiste", desc: "Workspaces, Regler, Screenshot", icon: "web_asset", sections: ["bar", "osd", "screenshot"] },
         { key: "quick", title: "Schnelleinstellungen", desc: "Kacheln und ihre Anordnung", icon: "dashboard_customize", sections: ["quick"] },
         { key: "alerts", title: "Benachrichtigungen", desc: "Mitteilungen, Klänge", icon: "notifications", sections: ["notifications", "sounds"] },
         { key: "battery", title: "Akku", desc: "Anzeige, Warnungen, Verlauf", icon: "battery_charging_full", sections: ["battery"] },
@@ -358,6 +359,7 @@ Surface {
     function select(s: string, keepArgs: bool): void {
         if (!keepArgs)
             card.pageArgs = {};
+        SettingsState.clearPageHeader();
         card.resetAsk = false;
         // Unbekanntes Ziel (z.B. Deep-Link auf entfernte Plugin-Seite):
         // Plugin-Ziele zur Verwaltung, sonst zur Standardseite
@@ -454,6 +456,7 @@ Surface {
                     max: meta?.max,
                     step: meta?.step,
                     unit: meta?.unit ?? "",
+                    zero: meta?.zero ?? "",
                     requires: meta?.requires ?? null,
                     editor: meta?.editor ?? "",
                     preview: meta?.preview ?? "",
@@ -969,7 +972,10 @@ Surface {
                 leftMargin: 16
                 verticalCenter: header.verticalCenter
             }
-            width: content.backSection !== "" ? 30 : 0
+            // Eigene Navigation einer Seite (SettingsState.pageBack) geht vor
+            readonly property bool pageBack: typeof SettingsState.pageBack === "function"
+
+            width: content.backSection !== "" || backButton.pageBack ? 30 : 0
             height: 30
             visible: width > 0
 
@@ -994,7 +1000,12 @@ Surface {
             }
 
             TapHandler {
-                onTapped: card.select(content.backSection, false)
+                onTapped: {
+                    if (backButton.pageBack)
+                        SettingsState.pageBack();
+                    else
+                        card.select(content.backSection, false);
+                }
             }
         }
 
@@ -1009,7 +1020,8 @@ Surface {
             }
             width: Math.max(0, Math.min(heading.implicitWidth, moreButton.x - 10 - heading.x - (card.compact ? 12 + 150 : 0)))
             // In der Bibliothek steht "Bibliothek › Ordner" in der Seite selbst
-            text: card.browsing ? "Wallpaper"
+            text: SettingsState.pageTitleOverride !== "" && (!card.searching || card.lookSub) ? SettingsState.pageTitleOverride
+                : card.browsing ? "Wallpaper"
                 : card.coloring ? I18n.tr("Farben")
                 : card.searching ? I18n.tr("Suche")
                 : card.section === "" ? I18n.tr("Alle")
@@ -1538,20 +1550,6 @@ Surface {
             }
         }
 
-        // Zaehler unten rechts
-        Text {
-            font.family: Config.font
-            anchors {
-                right: parent.right
-                rightMargin: 24
-                bottom: parent.bottom
-                bottomMargin: 10
-            }
-            // In der Bibliothek steht die Trefferzahl in deren Kopfzeile
-            text: card.searching && !card.lookSub ? I18n.tr("%1 Treffer").arg(card.entries.length) : ""
-            color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-            font.pixelSize: 10
-        }
     }
 
     // Name des Knopfs neben der Symbolspalte

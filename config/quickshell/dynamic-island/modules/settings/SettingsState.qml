@@ -145,6 +145,20 @@ Singleton {
 
     function close(): void {
         root.open = false;
+        root.clearPageHeader();
+    }
+
+    // Kopf der Karte fuer Seiten mit eigener Navigation (Bibliothek: Ordner).
+    // pageTitleOverride ersetzt den Seitentitel (leer = normaler Titel),
+    // pageBack ist eine Funktion fuer den Zurueck-Knopf (eine Ebene hoch;
+    // null = normales Zurueck). Die Seite setzt beide und raeumt sie beim
+    // Verlassen ab; SettingsCard.select() und close() raeumen sicherheitshalber mit.
+    property string pageTitleOverride: ""
+    property var pageBack: null
+
+    function clearPageHeader(): void {
+        root.pageTitleOverride = "";
+        root.pageBack = null;
     }
 
     function toggle(target: ShellScreen): void {

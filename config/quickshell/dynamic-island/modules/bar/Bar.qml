@@ -81,7 +81,8 @@ Variants {
         // ihre Inhalte stehen als Untermenues in der Notch (Medien, Steuerung,
         // Benachrichtigungen, System), aufrufbar per Kuerzel, Launcher-Befehl
         // oder Blaettern.
-        readonly property bool notchMode: Config.appearance.layout === "notch"
+        // Insel-Layout entfaellt (Paket 1 raeumt die Weiche ab): fest Notch
+        readonly property bool notchMode: true
         // Settings-Pille (nur im Insel-Layout gebaut, sonst null)
         readonly property Item pillSettings: pills.item?.settings ?? null
 
