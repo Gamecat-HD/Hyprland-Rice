@@ -145,6 +145,16 @@ Rectangle {
             font.pixelSize: 12
         }
 
+        // Sichere Aktion links, gefaehrliche rechts (rot gefuellt) – wie in
+        // den Einstellungen (docs/settings-style.md)
+        EditButton {
+            text: bar.confirmDiscard ? I18n.tr("Weiter bearbeiten") : I18n.tr("Abbrechen")
+            onClicked: {
+                bar.confirmReset = false;
+                bar.confirmDiscard = false;
+            }
+        }
+
         EditButton {
             text: bar.confirmDiscard ? I18n.tr("Verwerfen") : I18n.tr("Zurücksetzen")
             danger: true
@@ -157,14 +167,6 @@ Rectangle {
                 bar.confirmReset = false;
                 LockLayout.selected = "";
                 LockLayout.reset();
-            }
-        }
-
-        EditButton {
-            text: bar.confirmDiscard ? I18n.tr("Weiter bearbeiten") : I18n.tr("Abbrechen")
-            onClicked: {
-                bar.confirmReset = false;
-                bar.confirmDiscard = false;
             }
         }
     }

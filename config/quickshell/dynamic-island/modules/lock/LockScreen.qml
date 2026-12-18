@@ -59,6 +59,35 @@ Item {
         view.gone = view.leaving;
     }
 
+    // Dezenter Hinweis unter der Notch: erscheint bei Mausbewegung oder
+    // Tastendruck, blendet nach ein paar Sekunden Ruhe wieder aus und
+    // verschwindet, sobald getippt wird. Nur Anzeige – PAM/der Puffer in
+    // LockContext bleiben unberuehrt.
+    property bool hintShown: false
+    readonly property bool hintVisible: view.hintShown && view.shown && !view.preview
+        && view.context.buffer.length === 0 && view.context.phase === "idle"
+        && !notch.open
+
+    function pokeHint(): void {
+        if (view.preview || !view.shown || view.context.buffer.length > 0
+            || view.context.phase !== "idle" || notch.open)
+            return;
+        view.hintShown = true;
+        hintTimer.restart();
+    }
+
+    function hideHint(): void {
+        hintTimer.stop();
+        view.hintShown = false;
+    }
+
+    Timer {
+        id: hintTimer
+
+        interval: 4000
+        onTriggered: view.hintShown = false
+    }
+
     readonly property int sceneDuration: view.preview ? 0 : Math.round(Appearance.morphDuration * 2.2)
     // Hintergrund: rein weich auslaufend, raus gleichmaessig bis zum Ende –
     // sonst ist das Bild nach der halben Zeit fast fertig und "steht"
@@ -75,7 +104,12 @@ Item {
 
     Keys.onPressed: event => {
         view.activated();
+        const typingBefore = view.context.buffer.length > 0 || view.context.phase !== "idle";
         view.context.handleKey(event);
+        if (view.context.buffer.length > 0 || view.context.phase !== "idle")
+            view.hideHint();
+        else if (!typingBefore)
+            view.pokeHint();
         event.accepted = true;
     }
 
@@ -276,6 +310,8 @@ Item {
 
     // ---- Notch ----
     LockNotch {
+        id: notch
+
         anchors.horizontalCenter: parent.horizontalCenter
         y: 0
         context: view.context
@@ -284,6 +320,24 @@ Item {
         leaving: view.gone
         exitMode: view.exitMode
         fadeDuration: view.overlayOut
+    }
+
+    // Passwort-Hinweis: klein unter der eingeklappten Notch, ueber allem
+    // anderen (auch der Medien-Karte)
+    Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 44
+        z: 6
+        text: I18n.tr("Passwort eingeben")
+        color: Colors.fgSurfaceVariant
+        font.family: Config.font
+        font.pixelSize: 12
+        opacity: view.hintVisible ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation { duration: Appearance.fadeDuration; easing.type: Easing.OutCubic }
+        }
     }
 
     // ---- Medien ----
@@ -376,8 +430,23 @@ Item {
         }
     }
 
+    // HoverHandler meldet pointChanged auch ohne echte Zeigerbewegung (im
+    // Sandbox-/Nested-Compositor mehrmals je Sekunde): nur eine neue Position
+    // gilt als Mausbewegung und haelt den Hinweis wach
+    property real lastPointerX: -1
+    property real lastPointerY: -1
+
     HoverHandler {
         onHoveredChanged: if (hovered) view.activated()
+        onPointChanged: {
+            const p = point.scenePosition;
+            if (!hovered || (Math.abs(p.x - view.lastPointerX) < 1
+                             && Math.abs(p.y - view.lastPointerY) < 1))
+                return;
+            view.lastPointerX = p.x;
+            view.lastPointerY = p.y;
+            view.pokeHint();
+        }
     }
 
     // Klick irgendwohin holt den Tastaturfokus zurueck

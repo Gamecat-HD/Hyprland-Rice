@@ -92,7 +92,10 @@ Item {
     Binding {
         target: loader.item
         property: "editing"
-        value: false
+        // Im Editor wie auf dem Desktop: Widgets ohne Inhalt (Songtext ohne
+        // Musik, Visualizer) zeigen ihren beschrifteten Platzhalter statt
+        // unsichtbar zu bleiben und nur einen leeren Griff-Rahmen zu lassen
+        value: host.preview
         when: loader.item !== null
     }
     Binding {

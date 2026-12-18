@@ -138,7 +138,7 @@ Item {
                 text: handle.resizing ? `${handle.title} · ${Math.round(handle.liveSize * 100)} %` : handle.title
                 color: handle.selected ? Colors.fgPrimary : "#ffffff"
                 font.family: Config.font
-                font.pixelSize: 10
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
         }
