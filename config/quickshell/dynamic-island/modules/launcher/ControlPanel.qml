@@ -9,7 +9,7 @@ import qs.modules.bar.components.statusBar
 import qs.modules.services.network
 
 // Untermenue "Steuerung" der Notch: Tray-Icons und die Schnell-Kacheln der
-// Settings-Karte (WLAN, Bluetooth, VPN, Audio-Geraete, Helligkeit ...).
+// Settings-Karte (WLAN, Bluetooth, VPN, Ton, Helligkeit ...).
 // Aufruf: SUPER+A, IPC `launcher control`, Blaettern.
 ViewPanel {
     id: root
@@ -22,7 +22,6 @@ ViewPanel {
     readonly property real trayHeight: root.hasTray ? trayGrid.implicitHeight + 10 : 0
 
     title: I18n.tr("Steuerung")
-    icon: "toggle_on"
     contentWidth: embeddedSettings.expandedWidth
     contentHeight: root.trayHeight + embeddedSettings.height + embeddedSettings.dropdownReserve
     maxContentHeight: root.trayHeight + embeddedSettings.maxHeight
@@ -42,7 +41,7 @@ ViewPanel {
         embeddedSettings.audioOpen = false;
     }
 
-    // Tray als Kachel-Reihe (Name + Symbol, Rechtsklick = Menue)
+    // Tray als Kachel-Reihe (nur Symbole, Rechtsklick = Menue)
     TrayGrid {
         id: trayGrid
 

@@ -25,7 +25,7 @@ Singleton {
     id: root
 
     readonly property var builtinTiles: ({
-        "wifi":       { label: "Wi-Fi",         icon: "wifi",           kind: "pill" },
+        "wifi":       { label: "WLAN",          icon: "wifi",           kind: "pill" },
         "bluetooth":  { label: "Bluetooth",     icon: "bluetooth",      kind: "pill" },
         "vpn":        { label: "VPN",           icon: "vpn_key",        kind: "pill" },
         "nosleep":    { label: "No Sleep",      icon: "coffee",         kind: "pill" },
