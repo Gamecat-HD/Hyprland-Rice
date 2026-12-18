@@ -203,21 +203,23 @@ Carousel {
             }
         }
 
+        // Der Dateiname steht nur unter der markierten Kachel.
         Text {
+            visible: item.isCurrent
             font.family: Config.font
             anchors {
                 top: frame.bottom
                 topMargin: 4
                 horizontalCenter: parent.horizontalCenter
             }
-            // Gegen die Skalierung der Kachel: die Beschriftung bleibt auch bei
-            // den kleineren Nachbarn bei 11 px.
+            // Gegen die Skalierung der Kachel: die Beschriftung bleibt bei
+            // 11 px.
             scale: 1 / item.scale
             width: view.imageWidth / item.scale
 
             // Nur der Dateiname, nicht der Ordnerpfad
             text: item.modelData.name.slice(item.modelData.name.lastIndexOf("/") + 1)
-            color: item.isCurrent ? Colors.fgSurface : Colors.fgSurfaceVariant
+            color: Colors.fgSurface
             font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideMiddle
