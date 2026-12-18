@@ -8,9 +8,9 @@ import qs.modules.services.audio
 import qs
 import qs.modules.services.config
 
-// Ausklapp-Inhalt der Medien-Pille – kein eigenes Fenster, sondern ein Teil
-// der Karte selbst (dasselbe Prinzip wie DatePanel in der Notch). Dadurch
-// waechst die Pille nach unten, statt dass darunter ein zweites Fenster
+// Inhalt der Medien-Karte (Untermenue "Medien", MediaViewPanel) – kein
+// eigenes Fenster, sondern ein Teil der Notch-Karte (dasselbe Prinzip wie
+// DatePanel). Dadurch waechst die Notch nach unten, statt dass darunter ein zweites Fenster
 // aufpoppt: eine Flaeche, keine Naht.
 //
 // Von oben nach unten: Quellenwahl (eigene, abgesetzte Karte), grosses Cover

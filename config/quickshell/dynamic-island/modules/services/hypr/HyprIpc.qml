@@ -11,9 +11,9 @@ import Quickshell.Hyprland
 // bleiben sonst ewig stehen. Darum: bei den relevanten Events die Listen
 // neu ziehen.
 //
-// Singleton, weil das frueher in WorkspaceSelector.qml hing: der wird im
-// Notch-Layout nicht gebaut (Loader in Bar.qml), und die Specials in der
-// Notch blieben unsichtbar. Ausserdem lief es so einmal pro Monitor.
+// Singleton, weil das frueher im Workspace-Selektor der Leiste hing: der
+// wurde nicht immer gebaut, und die Specials in der Notch blieben
+// unsichtbar. Ausserdem lief es so einmal pro Monitor.
 // Wer die Werte liest, geht ueber die Funktionen hier – das zieht den
 // Singleton hoch, und die Bindings haengen trotzdem an lastIpcObject.
 Singleton {

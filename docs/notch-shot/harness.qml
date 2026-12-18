@@ -23,9 +23,6 @@ ShellRoot {
 
             Notch {
                 id: notch
-                verticalMargin: 10
-                borderWidth: Appearance.borderWidth
-                borderColor: Appearance.borderColor
                 cardRadius: Appearance.radius
             }
         }

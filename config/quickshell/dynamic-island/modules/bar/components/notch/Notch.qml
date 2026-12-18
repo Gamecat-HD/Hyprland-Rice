@@ -14,8 +14,6 @@ import qs.modules.services.notifications
 import qs
 import qs.modules.launcher
 import qs.modules.widgets
-// Fuer den Ring um die Uhr – derselbe, der an der Settings-Pille haengt
-import qs.modules.bar.components.settings
 import "../wheel.js" as Wheel
 
 // Notch mit Uhr: Karte, Hover-Logik und Auf-/Zuklapp-Animation. Den Inhalt des
@@ -26,20 +24,13 @@ import "../wheel.js" as Wheel
 Item {
     id: notch
 
-    required property real verticalMargin // margin über bzw unter der notch
-    required property real borderWidth   // von außen überschreibbar (Bar.qml macht das)
-    required property color borderColor
     required property real cardRadius
 
     readonly property bool containsMouse: hoverSensor.hovered
     readonly property alias clock: clock
 
-    // Notch-Layout: die Karte haengt an der Oberkante (oben eckig, der Rand
-    // liegt knapp ausserhalb des Bildschirms) und ist das einzige Element
-    // der Leiste – Bar.qml blendet die anderen Pillen aus. Etwas hoeher und
-    // breiter als die Insel, damit sie als Notch liest und nicht als Pille.
-    // Insel-Layout entfaellt (Paket 1 raeumt die Weiche ab): fest Notch
-    readonly property bool docked: true
+    // Die Karte haengt an der Oberkante (oben eckig, der Rand liegt knapp
+    // ausserhalb des Bildschirms) und ist das einzige Element der Leiste.
 
     // ---- Angedockte Notch (saneAspect-Vorbild) ----
     // Schwarz wie der Displayrahmen, ohne Rand, mit gewoelbten Schultern an
@@ -49,14 +40,14 @@ Item {
     // breit (compactSide), damit die Uhr immer in der Mitte steht.
     readonly property real shoulder: open ? Appearance.notchShoulderOpen : Appearance.notchShoulder
     // Unter dem Zeiger waechst sie ein Stueck nach unten und zur Seite
-    readonly property bool hoverGrow: docked && hoverSensor.hovered && !open
+    readonly property bool hoverGrow: hoverSensor.hovered && !open
     readonly property real growth: hoverGrow ? Appearance.notchHoverLift : 0
     readonly property real compactEdge: 14   // Kante -> erstes Element
     readonly property real compactGap: 14    // Element -> Uhr
     readonly property real compactMinWidth: 196
-    readonly property bool showWorkspaces: docked && Config.notch.workspaces
+    readonly property bool showWorkspaces: Config.notch.workspaces
     // Uhr eingeklappt (Config.notch.clock); aufgeklappt ist sie die Ueberschrift
-    readonly property bool clockHidden: docked && !open && !Config.notch.clock
+    readonly property bool clockHidden: !open && !Config.notch.clock
     readonly property real compactLeft: showMedia ? mediaArtSize - (compactEdge - mediaEdge)
                                       : showWorkspaces ? compactWorkspaces.implicitWidth
                                       : 0
@@ -66,8 +57,8 @@ Item {
     // Akku und Visualiser teilen sich den Platz: laeuft Musik, weicht einer
     // (Config.notch.batteryPriority). Vorgabe: ein fester Systemakku (Laptop)
     // schlaegt die Pegel, Geraete-Akkus (Maus, Tastatur …) weichen ihnen.
-    readonly property bool batteryWanted: docked && Power.hasBattery && Config.bar.battery
-    readonly property bool visualizerWanted: docked && Config.notch.visualizer && Media.playing
+    readonly property bool batteryWanted: Power.hasBattery && Config.bar.battery
+    readonly property bool visualizerWanted: Config.notch.visualizer && Media.playing
     readonly property bool batteryWins: Config.notch.batteryPriority === "akku"
         || (Config.notch.batteryPriority !== "visualiser" && Power.showsSystem)
     // Ring-Stil (NotchBatteryRing): der Akku liegt am Rand und nimmt keinem
@@ -88,7 +79,7 @@ Item {
     // Seitenelemente bleiben darin mittig
     readonly property real bandHeight: collapsedHeight + growth
 
-    // ---- Aufgeklappt: Uebersicht + Untermenues (Notch-Layout) ----
+    // ---- Aufgeklappt: Uebersicht + Untermenues ----
     // Beim Hover zeigt die Notch nur das Wichtigste (Uebersicht): Uhr mit
     // Glocke, Datum, "Jetzt laeuft" und kurze Systemwerte. Alles Weitere sind
     // Untermenues – Launcher-Modi wie Apps oder Power (LauncherState.views):
@@ -96,7 +87,7 @@ Item {
     // (rice.lua), Launcher-Befehl (`>medien` ...) oder Blaettern mit dem
     // Mausrad bzw. Wischen; der Seiten-Indikator unten zeigt die Position.
     readonly property bool cardShown: expanded && !launcherOpen && !authOpen
-    readonly property bool overviewShown: docked && cardShown
+    readonly property bool overviewShown: cardShown
     readonly property real overviewInset: 14
     // Alle Blaetter-Seiten (Uebersicht + Untermenues) sind gleich breit:
     // die Steuerung (Settings-Karte 520) plus Rand. So verschiebt sich beim
@@ -104,7 +95,7 @@ Item {
     readonly property real pageWidth: 548
     // Uebersicht von oben nach unten: Kalender, Jetzt laeuft, Systemwerte,
     // Akkus – jedes abschaltbar (Config.notch.*), Abgeschaltetes nimmt keinen Platz
-    readonly property bool showCalendar: !docked || Config.notch.calendar
+    readonly property bool showCalendar: Config.notch.calendar
     readonly property real panelBottom: collapsedHeight + clockDropMax + (showCalendar ? panel.outerHeight : 0)
     readonly property bool showNowPlaying: Media.available && Config.notch.nowPlaying
     readonly property bool showStats: Config.notch.stats
@@ -113,7 +104,7 @@ Item {
                                          : showNowPlaying ? nowPlaying.y + nowPlaying.height
                                          : panelBottom
     // Seiten-Indikator: Punkte fuer Uebersicht + Untermenues
-    readonly property bool pagerShown: docked && (overviewShown || viewOpen)
+    readonly property bool pagerShown: overviewShown || viewOpen
     // Mitte der Kopfzeile: Uhr (Uebersicht) bzw. Titel (Untermenue) stehen
     // beide auf dieser Hoehe, die Punkte links daneben
     readonly property real headerCenter: collapsedHeight / 2 + clockDropMax
@@ -201,12 +192,6 @@ Item {
     // Steuerungs-Untermenue (nur gebaut, solange offen – sonst null)
     readonly property Item controlView: controlLoader.item
 
-    // Kopfzeile der aufgeklappten Karte: runde Knoepfe links und rechts der Uhr
-    // (nur Insel-Layout; angedockt steht dort nur die Glocke)
-    readonly property real headerButtonSize: 30
-    readonly property real headerInset: docked ? 12 : 8
-    readonly property real headerSpacing: 6
-
     // Datums-Ansicht (per Hover) und Launcher (per Zug nach unten) teilen sich
     // dieselbe Karte – der Launcher hat Vorrang.
     property bool expanded: false
@@ -238,52 +223,44 @@ Item {
     readonly property real clockDropMax: 7
     readonly property real clockDrop: open ? clockDropMax : 0
 
-    // Roter Punkt neben der Uhr, solange eine Bildschirmaufnahme läuft.
-    // Solange er da ist, wird die Pille um genau seinen Platz breiter und die
-    // Uhr rückt um die Hälfte davon nach links – so steht das Paar aus Uhr
-    // und Punkt weiterhin mittig in der Pille.
+    // Roter Punkt in der rechten Gruppe (compactRight), solange eine
+    // Bildschirmaufnahme läuft
     readonly property bool recording: Recorder.active
     readonly property real recordDotSize: 8
-    readonly property real recordGap: 7
-    // Angedockt sitzt der Punkt in der rechten Gruppe (compactRight)
-    readonly property real recordReserve: recording && !docked ? recordDotSize + recordGap : 0
 
-    // Live-Activity: laeuft Musik, zeigt die Insel links das Cover und rechts
-    // drei Pegelbalken – die Dynamic-Island-Idee. Beides weicht, sobald die
-    // Karte aufklappt, dort sitzen dann die Knoepfe. Die Pille wird dafuer
-    // auf beiden Seiten gleich breiter, die Uhr bleibt also mittig.
-    readonly property bool showMedia: docked && Config.notch.media && Media.playing
+    // Live-Activity: laeuft Musik, zeigt die Notch links das Cover und rechts
+    // die Pegel – die Dynamic-Island-Idee. Beides weicht, sobald die Karte
+    // aufklappt. Die Notch wird dafuer auf beiden Seiten gleich breiter, die
+    // Uhr bleibt also mittig.
+    readonly property bool showMedia: Config.notch.media && Media.playing
     // Pegel rechts – eigene Einstellung, unabhaengig vom Cover
     readonly property bool showVisualizer: visualizerWanted && !(batteryWanted && !batteryRingStyle && batteryWins)
     readonly property real mediaArtSize: 20
     readonly property real mediaEdge: 8
 
-    // Nachrichten-Zaehler rechts neben der Uhr (nur Notch-Layout, schaltbar)
-    readonly property bool showMessages: docked && Config.notch.messages && Notifications.count > 0
+    // Nachrichten-Zaehler rechts neben der Uhr (schaltbar)
+    readonly property bool showMessages: Config.notch.messages && Notifications.count > 0
     readonly property real messageBadgeSize: 16
     // Im Launcher-Modus ist die Uhr ausgeblendet, das Panel beginnt oben
     readonly property real launcherTop: 10
 
-    // Maße: eingeklappt exakt wie vorher, ausgeklappt wächst die Karte nach
-    // unten und mittig etwas in die Breite.
-    // Angedockt: 1 px hoeher, weil der obere Rand ausserhalb liegt (y < 0)
+    // Maße: ausgeklappt wächst die Karte nach unten und mittig in die Breite.
+    // 1 px hoeher, weil der obere Rand ausserhalb liegt (y < 0)
     // Mit Akku-Ring (NotchBatteryRing) etwas groesser: der Ring nimmt am
     // Rand Platz, die Batterie unten braucht Luft unter der Uhr
-    readonly property bool batteryRingShown: docked && batteryRingStyle && batteryWanted
+    readonly property bool batteryRingShown: batteryRingStyle && batteryWanted
     readonly property real ringGrowX: batteryRingShown ? 12 : 0
     readonly property real ringGrowY: batteryRingShown ? 3 : 0
-    readonly property real collapsedHeight: docked ? parent.height - 8 + ringGrowY : parent.height - verticalMargin
+    readonly property real collapsedHeight: parent.height - 8 + ringGrowY
     // Ohne Uhr gibt es keine Mitte zu halten: so breit wie der Inhalt links
     // plus rechts (die Elemente haengen ohnehin an den Kanten)
     readonly property real sideLeft: showBattery && batteryLeft ? compactLeft + batteryAddLeft : compactLeft
     readonly property real sideRight: showBattery && !batteryLeft ? compactRight.implicitWidth + batteryAddRight : compactRight.implicitWidth
     readonly property real clocklessWidth: sideLeft + sideRight + (sideLeft > 0 && sideRight > 0 ? 2 * compactGap : 0) + 2 * compactEdge
-    readonly property real collapsedWidth: docked
-        ? (clockHidden ? Math.max(2 * compactEdge + 24, clocklessWidth)
-                       // Nur Uhr: keine Mindestbreite und kein Abstand zu leeren Seiten
-                       : compactSide > 0 ? Math.max(compactMinWidth, clock.implicitWidth + 2 * (compactSide + compactGap + compactEdge))
-                                         : clock.implicitWidth + 2 * compactEdge) + ringGrowX
-        : clock.implicitWidth + 50 + recordReserve
+    readonly property real collapsedWidth: (clockHidden ? Math.max(2 * compactEdge + 24, clocklessWidth)
+        // Nur Uhr: keine Mindestbreite und kein Abstand zu leeren Seiten
+        : compactSide > 0 ? Math.max(compactMinWidth, clock.implicitWidth + 2 * (compactSide + compactGap + compactEdge))
+                          : clock.implicitWidth + 2 * compactEdge) + ringGrowX
     readonly property real launcherWidth: wallpaperOpen ? wallpapers.outerWidth
                                         : themeOpen ? themes.outerWidth
                                         : powerOpen ? powerMenu.outerWidth
@@ -308,31 +285,25 @@ Item {
                                          : launcher.outerHeight
 
     readonly property real expandedWidth: authOpen ? Math.max(collapsedWidth, authPanel.outerWidth)
-                                                   : launcherOpen ? (docked && viewOpen ? pageWidth
-                                                                                        : Math.max(collapsedWidth, launcherWidth))
-                                                   : docked ? pageWidth
-                                                            : Math.max(collapsedWidth, panel.outerWidth)
+                                                   : launcherOpen ? (viewOpen ? pageWidth : Math.max(collapsedWidth, launcherWidth))
+                                                   : pageWidth
     readonly property real expandedHeight: authOpen ? launcherTop + authPanel.outerHeight
                                                     : launcherOpen ? launcherTop + launcherHeight
-                                                    : docked ? overviewBottom + overviewInset
-                                                             : panelBottom
+                                                    : overviewBottom + overviewInset
 
     anchors.horizontalCenter: parent.horizontalCenter
-    // Angedockt mit Kontur: die obere Randlinie liegt ausserhalb des Bildes
-    y: docked ? -pill.borderWidth : verticalMargin / 2
+    // Mit Kontur: die obere Randlinie liegt ausserhalb des Bildes
+    y: -pill.borderWidth
     width: open ? expandedWidth : collapsedWidth + 2 * growth
     height: open ? expandedHeight : collapsedHeight + growth
-
-    // Die Insel reagiert sofort auf den Zeiger – noch bevor sie aufklappt.
-    // Angedockt waechst sie stattdessen (growth): eine skalierte Notch
-    // wuerde sich mitsamt Schultern von der Oberkante loesen.
-    scale: !docked && hoverSensor.hovered && !open ? 1.04 : 1
+    // Unter dem Zeiger waechst sie (growth) statt zu skalieren: eine
+    // skalierte Notch wuerde sich mitsamt Schultern von der Oberkante loesen.
 
     // Aufklappen erst nach kurzem Verweilen, Zuklappen mit Nachlauf
     onContainsMouseChanged: {
         if (containsMouse) {
             closeTimer.stop();
-            if (!expanded && !launcherOpen && (Config.notch.hoverOpen || !docked))
+            if (!expanded && !launcherOpen && Config.notch.hoverOpen)
                 openTimer.restart();
         } else {
             openTimer.stop();
@@ -348,7 +319,7 @@ Item {
     onLauncherOpenChanged: {
         if (launcherOpen)
             expanded = false;
-        else if (containsMouse && (Config.notch.hoverOpen || !docked))
+        else if (containsMouse && Config.notch.hoverOpen)
             openTimer.restart();
     }
     onAuthOpenChanged: {
@@ -393,28 +364,27 @@ Item {
 
     Morph on width {}
     Morph on height {}
-    Morph on scale {}
 
     // Pille, solange sie flach ist; ab 2 x cardRadius Hoehe eine Karte.
-    // Verlauf, Rand und Schatten bringt Surface mit (modules/widgets).
+    // Rand und Schatten bringt Surface mit (modules/widgets).
     Surface {
         id: pill
         anchors.fill: parent
 
         maxRadius: notch.cardRadius
-        // Angedockt: schwarz, flach und ohne Rand – sie soll wie ein Teil
-        // des Displayrahmens wirken, die Schultern muessen nahtlos passen.
-        baseColor: notch.docked ? Appearance.notchColor : Colors.alpha(Colors.background, Appearance.surfaceAlpha)
-        lift: notch.docked ? 0 : Appearance.lift
+        // Schwarz, flach und ohne Rand – sie soll wie ein Teil des
+        // Displayrahmens wirken, die Schultern muessen nahtlos passen.
+        baseColor: Appearance.notchColor
+        lift: 0
         // Kontur nur, wenn sie sich sonst nicht vom Wallpaper abhebt
-        borderWidth: notch.docked ? (Appearance.notchBorder ? 1 : 0) : notch.borderWidth
-        borderColor: notch.docked ? Appearance.notchBorderColor : notch.borderColor
-        docked: notch.docked
+        borderWidth: Appearance.notchBorder ? 1 : 0
+        borderColor: Appearance.notchBorderColor
+        docked: true
         // Die Kontur der Seiten setzt unter der (animierten) Schulter an
         shoulder: shoulderLeft.size
         // Eingeklappt ist sie Rahmen, kein Objekt – Schatten erst, wenn sie
         // als Karte ueber den Fenstern liegt
-        shadowStrength: !notch.docked || notch.open ? 1 : 0
+        shadowStrength: notch.open ? 1 : 0
 
         Behavior on shadowStrength {
             NumberAnimation { duration: Appearance.morphDuration * 0.65; easing.type: Easing.OutCubic }
@@ -422,7 +392,7 @@ Item {
 
         // Ohne Hover-Aufklappen (Config.notch.hoverOpen) oeffnet ein Klick
         TapHandler {
-            enabled: notch.docked && !Config.notch.hoverOpen && !notch.open
+            enabled: !Config.notch.hoverOpen && !notch.open
             // Die Workspace-Staebchen haben eigene Klicks (Handler sehen beide)
             onTapped: point => {
                 if (!compactWorkspaces.visible || !compactWorkspaces.contains(compactWorkspaces.mapFromItem(pill, point.position)))
@@ -540,13 +510,11 @@ Item {
             id: clock
 
             anchors.horizontalCenter: parent.horizontalCenter
-            // Platz für den Aufnahme-Punkt rechts daneben (0, wenn keiner da)
-            anchors.horizontalCenterOffset: -notch.recordReserve / 2
             // im eingeklappten Band zentriert, beim Aufklappen etwas tiefer;
             // im Launcher-Modus macht sie ganz Platz
             y: (notch.bandHeight - height) / 2 + notch.clockDrop
-            // Angedockt wird sie aufgeklappt zur Ueberschrift der Karte
-            scale: notch.docked && notch.expanded ? 1.3 : 1
+            // Aufgeklappt wird sie zur Ueberschrift der Karte
+            scale: notch.expanded ? 1.3 : 1
             // Aufgeklappt nimmt die Uhr die Akzentfarbe an
             color: notch.open ? Colors.primary : Colors.fgBackground
             opacity: notch.launcherOpen || notch.authOpen || notch.clockHidden ? 0 : 1
@@ -563,53 +531,9 @@ Item {
             Behavior on opacity {
                 NumberAnimation { duration: Appearance.fadeDuration; easing.type: Easing.OutCubic }
             }
-            // Gleiches Timing wie die Pille selbst, damit Uhr und Kante
-            // zusammen wandern
-            Behavior on anchors.horizontalCenterOffset {
-                NumberAnimation { duration: Appearance.morphDuration * 0.65; easing.type: Easing.OutCubic }
-            }
         }
 
-        // Der Aufnahme-Punkt. Er pulst langsam, damit er als Zustand lesbar
-        // ist und nicht als Deko; im Launcher-Modus geht er mit der Uhr.
-        Item {
-            id: recordDot
-
-            anchors {
-                left: clock.right
-                leftMargin: notch.recordGap
-                verticalCenter: clock.verticalCenter
-            }
-            implicitWidth: notch.recordDotSize
-            implicitHeight: notch.recordDotSize
-            opacity: notch.recording && !notch.docked && !notch.launcherOpen && !notch.authOpen ? 1 : 0
-            visible: opacity > 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: Appearance.fadeDuration; easing.type: Easing.OutCubic }
-            }
-
-            Rectangle {
-                id: islandRecordDot
-
-                anchors.fill: parent
-
-                radius: width / 2
-                color: Colors.record
-
-                // Nur pulsen, solange der Punkt zu sehen ist – eine laufende
-                // Animation zeichnet sonst das ganze Leistenfenster neu
-                SequentialAnimation on opacity {
-                    running: notch.recording && islandRecordDot.visible
-                    loops: Animation.Infinite
-
-                    NumberAnimation { from: 1; to: 0.35; duration: 900; easing.type: Easing.InOutSine }
-                    NumberAnimation { from: 0.35; to: 1; duration: 900; easing.type: Easing.InOutSine }
-                }
-            }
-        }
-
-        // ---- Links: Workspaces (Notch-Layout) ----
+        // ---- Links: Workspaces ----
         // Die Staebchen bleiben beim Aufklappen stehen und wandern nur an den
         // Kartenrand – in der Kopfzeile der Uebersicht und der Untermenues
         // (wie der Visualiser: eine Anzeige, die mit der Notch mitgeht).
@@ -624,7 +548,7 @@ Item {
                 verticalCenter: clock.verticalCenter
             }
             opacity: !notch.showWorkspaces ? 0
-                   : notch.open ? (notch.overviewShown || notch.docked && notch.viewOpen ? 1 : 0)
+                   : notch.open ? (notch.overviewShown || notch.viewOpen ? 1 : 0)
                    : notch.showMedia ? 0 : 1
             visible: opacity > 0
 
@@ -672,14 +596,14 @@ Item {
                 verticalCenter: clock.verticalCenter
             }
             spacing: 7
-            opacity: notch.docked && !notch.open ? 1 : 0
+            opacity: !notch.open ? 1 : 0
             visible: opacity > 0
 
             Fade on opacity {}
 
-            // Aufnahme-Punkt, pulst langsam wie sein Gegenstueck im Insel-Layout
+            // Aufnahme-Punkt, pulst langsam – ein Zustand, keine Deko
             Rectangle {
-                id: dockedRecordDot
+                id: recordDot
 
                 anchors.verticalCenter: parent.verticalCenter
                 visible: notch.recording && Config.notch.record
@@ -689,7 +613,7 @@ Item {
                 color: Colors.record
 
                 SequentialAnimation on opacity {
-                    running: notch.recording && notch.docked && dockedRecordDot.visible
+                    running: notch.recording && recordDot.visible
                     loops: Animation.Infinite
 
                     NumberAnimation { from: 1; to: 0.35; duration: 900; easing.type: Easing.InOutSine }
@@ -744,107 +668,6 @@ Item {
             }
         }
 
-        // ---- Knoepfe der Kopfzeile ----
-        // Runde Chips links und rechts der Uhr, sobald die Karte aufgeklappt
-        // ist: aussen Wallpaper bzw. Power, innen (nur Notch-Layout) die
-        // Schalter fuer das, was die eingeklappte Notch zeigt. Ein aktiver
-        // Schalter fuellt sich in der Akzentfarbe, `danger` faerbt den Hover
-        // rot (Power).
-        //
-        // TapHandler statt MouseArea, damit der Launcher-DragHandler in der
-        // Karte seinen Druck behaelt: ein Zug nach unten bricht den Tap ab.
-        component NotchButton: Item {
-            id: button
-
-            required property string icon
-            property bool active: false
-            property bool danger: false
-            // Zusaetzliche Bedingung (die Schalter gibt es nur angedockt)
-            property bool available: true
-            signal clicked()
-
-            readonly property bool shown: button.available && notch.expanded
-                                          && !notch.launcherOpen && !notch.authOpen
-
-            implicitWidth: notch.headerButtonSize
-            implicitHeight: notch.headerButtonSize
-            opacity: button.shown ? 1 : 0
-            visible: opacity > 0
-            scale: buttonHover.hovered ? 1.08 : 1
-
-            Fade on opacity {}
-            Morph on scale {}
-
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: button.active ? Colors.alpha(Colors.primary, 0.2)
-                     : buttonHover.hovered ? Colors.alpha(button.danger ? Colors.error : Colors.fgBackground, 0.14)
-                     : Colors.alpha(Colors.fgBackground, 0.06)
-
-                Behavior on color {
-                    ColorAnimation { duration: Appearance.fadeDuration }
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: button.icon   // Material-Symbols-Ligatur
-                color: button.active ? Colors.primary
-                     : buttonHover.hovered ? (button.danger ? Colors.error : Colors.fgBackground)
-                     : Colors.fgSurfaceVariant
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 16
-                // Variable Font: Strichstaerke ueber die wght-Achse
-                font.variableAxes: ({ wght: button.active ? 700 : 500 })
-
-                Behavior on color {
-                    ColorAnimation { duration: Appearance.fadeDuration }
-                }
-            }
-
-            HoverHandler {
-                id: buttonHover
-
-                cursorShape: Qt.PointingHandCursor
-            }
-
-            TapHandler {
-                onTapped: button.clicked()
-            }
-        }
-
-        // Wallpaper: oeffnet den Launcher direkt in der Wallpaper-Auswahl –
-        // derselbe Weg wie `>wallpaper` im Suchfeld. Nur im Insel-Layout:
-        // angedockt sind Wallpaper und Power per Kuerzel/Befehl erreichbar
-        // (nicht alles braucht einen Knopf).
-        NotchButton {
-            id: wallpaperButton
-
-            anchors {
-                left: parent.left
-                leftMargin: notch.headerInset
-                verticalCenter: clock.verticalCenter
-            }
-            available: !notch.docked
-            icon: "wallpaper_slideshow"
-            onClicked: LauncherState.showWallpapers(notch.QsWindow.window.screen)
-        }
-
-        NotchButton {
-            id: powerButton
-
-            anchors {
-                right: parent.right
-                rightMargin: notch.headerInset
-                verticalCenter: clock.verticalCenter
-            }
-            available: !notch.docked
-            icon: "power_settings_new"
-            danger: true
-            onClicked: LauncherState.showPower(notch.QsWindow.window.screen)
-        }
-
         // ---- Glocke oben rechts ----
         // Glocke mit Zaehler. Ein Klick oeffnet das Untermenue
         // "Benachrichtigungen" (wie SUPER+N), steht man schon darin, geht es
@@ -859,7 +682,7 @@ Item {
             }
             width: 22
             height: 22
-            opacity: Config.notch.bell && (notch.overviewShown || notch.docked && notch.viewOpen) ? 1 : 0
+            opacity: Config.notch.bell && (notch.overviewShown || notch.viewOpen) ? 1 : 0
             visible: opacity > 0
             scale: bellHover.hovered ? 1.12 : 1
 
@@ -1205,146 +1028,20 @@ Item {
             }
         }
 
-        // Akku-Ring am Aussenrand der Pille, wenn ein Systemakku da ist.
-        // Derselbe Ring wie an der Settings-Pille: die Stadion-Form legt sich
-        // um die flache Pille, die Luecke sitzt unten in der Mitte.
-        //
-        // Nur eingeklappt – aufgeklappt waere es ein Rahmen um eine grosse
-        // Karte, und die Uhr ist dann ohnehin nicht mehr der Inhalt.
-        //
-        // `value` und `muted` ueberschreiben die Audio-Vorgaben der Datei
-        // (so macht es Settings.qml schon fuer die Helligkeit).
-        Audioslider {
-            id: batteryRing
-
-            // Voll = Primaerfarbe, leer = Fehlerfarbe. Der Umschlag ist bei
-            // 20 % erreicht, bei 60 % haelt sich beides die Waage; die 0.8
-            // unten ist die einzige Stellschraube dafuer.
-            // Der Exponent haelt die Mitte ausgewogen: linear waere bei 50 %
-            // schon fast alles rot.
-            readonly property real drain: Math.pow(Math.max(0, Math.min(1,
-                (1 - Power.percent / 100) / 0.8)), 1.5)
-
-            arcWidth: 2
-            arcGap: 3
-            showTrack: false
-            value: Power.percent / 100
-            muted: false
-            activeColor: Colors.mix(Colors.primary, Colors.error, batteryRing.drain)
-
-            opacity: notch.open || notch.docked || !Power.hasSystemBattery || !Config.bar.battery ? 0 : 1
-            // Nicht ueber die aufklappende Karte mitstrecken. Beim Schliessen
-            // darf der Ring weiterhin weich wieder eingeblendet werden.
-            visible: !notch.open && !notch.docked && Power.hasSystemBattery && Config.bar.battery
-
-            Behavior on opacity {
-                NumberAnimation { duration: Appearance.fadeDuration; easing.type: Easing.OutCubic }
-            }
-        }
-
-        // Der leere Teil bleibt ein statischer Pfad und wird deshalb nur bei
-        // einer Aenderung des Akkustands neu aufgebaut.
-        Audioslider {
-            id: batteryEmpty
-
-            readonly property real progress: Power.percent / 100
-
-            arcWidth: 2
-            arcGap: 3
-            showTrack: false
-            muted: false
-            fromValue: progress
-            value: 1
-            activeColor: Colors.alpha(batteryRing.activeColor, 0.55)
-
-            opacity: notch.open || notch.docked || !Power.hasSystemBattery || !Config.bar.battery ? 0 : 1
-            // Sofort ausblenden: Sonst wird der Wellenpfad waehrend der
-            // breiten Launcher-Animation fuer jeden Frame neu berechnet.
-            visible: !notch.open && !notch.docked && Power.hasSystemBattery && Config.bar.battery
-        }
-
-        // Effizienter Ladeimpuls: statt den SVG-Pfad pro Frame neu zu bauen,
-        // bewegt sich nur ein kleines Rechteck entlang der vorhandenen
-        // Ring-Geometrie. Die Weggeschwindigkeit skaliert mit der Ladeleistung.
-        Item {
-            id: batteryPulse
-
-            readonly property real chargeProgress: Power.percent / 100
-            readonly property bool running: Config.bar.batteryPulse
-                && Config.bar.battery && Power.activelyCharging
-                && chargeProgress < 0.995 && !notch.open && !notch.docked
-            readonly property real rateFactor: Math.max(0, Math.min(1,
-                (Power.chargeRate - 5) / 60))
-            readonly property real pathStart: batteryRing.fromLength
-                + (batteryRing.toLength - batteryRing.fromLength) * chargeProgress
-            readonly property real pathLength: Math.max(0, batteryRing.toLength - pathStart)
-            readonly property real distance: pathStart + pathLength * travel
-            // Nur waehrend des Impulses: sonst rechnete der Punkt jede
-            // Groessenaenderung der Pille mit (~1000x/s waehrend eines Morphs)
-            readonly property var point: running ? batteryRing.pointAt(distance) : Qt.point(0, 0)
-            readonly property int travelDuration: Math.round(750 - rateFactor * 400)
-            readonly property int pulseInterval: Math.round(1800 - rateFactor * 1200)
-
-            property real travel: 0
-
-            anchors.fill: parent
-            visible: running
-
-            Rectangle {
-                width: 7
-                height: 7
-                radius: width / 2
-                x: batteryPulse.point.x - width / 2
-                y: batteryPulse.point.y - height / 2
-                color: Colors.alpha(batteryRing.activeColor, 0.22)
-                opacity: pulseCore.opacity
-            }
-
-            Rectangle {
-                id: pulseCore
-
-                width: 3
-                height: 3
-                radius: width / 2
-                x: batteryPulse.point.x - width / 2
-                y: batteryPulse.point.y - height / 2
-                color: Colors.mix(batteryRing.activeColor, Colors.fgBackground, 0.7)
-                opacity: Math.max(0, Math.min(1,
-                    Math.min(batteryPulse.travel / 0.1,
-                             (1 - batteryPulse.travel) / 0.18)))
-            }
-
-            SequentialAnimation on travel {
-                running: batteryPulse.running
-                loops: Animation.Infinite
-
-                NumberAnimation {
-                    from: 0
-                    to: 1
-                    duration: batteryPulse.travelDuration
-                    easing.type: Easing.InOutSine
-                }
-
-                PauseAnimation {
-                    duration: batteryPulse.pulseInterval
-                }
-            }
-        }
-
         DatePanel {
             id: panel
             transform: Translate { x: notch.slide }
 
             topOffset: notch.collapsedHeight + notch.clockDrop
             cardRadius: notch.cardRadius
-            // Insel: Mausrad gilt auf der ganzen Karte. Angedockt nur auf dem
-            // Streifen selbst – sonst blaettert das Rad die Ansichten
-            gestureArea: notch.docked ? panel : pill
+            // Mausrad nur auf dem Streifen selbst – sonst blaettert das Rad
+            // die Ansichten
+            gestureArea: panel
             fadeColor: pill.baseColor
-            // Angedockt ist die Karte so breit wie alle Blaetter-Seiten – das
-            // Karussell fuellt sie mit mehr Tagen, statt mittig zu stehen
-            visibleColumns: notch.docked ? 15 : 7
-            columnWidth: notch.docked ? 30 : 26
+            // Die Karte ist so breit wie alle Blaetter-Seiten – das Karussell
+            // fuellt sie mit mehr Tagen, statt mittig zu stehen
+            visibleColumns: 15
+            columnWidth: 30
             dragEnabled: !launcherDrag.active
             opacity: notch.cardShown ? 1 : 0
             // Beim Wechsel zum Launcher (oder zur Steuerungs-Seite) sofort aus
@@ -1508,7 +1205,7 @@ Item {
             }
         }
 
-        // ---- Untermenues (Notch-Layout und Insel) ----
+        // ---- Untermenues ----
         LazyPanel {
             id: mediaView
             transform: Translate { x: notch.slide }
@@ -1575,7 +1272,7 @@ Item {
         }
     }
 
-    // ---- Schultern (Notch-Layout) ----
+    // ---- Schultern ----
     // Ausserhalb der Breite, damit die Notch selbst ein Rechteck bleibt
     // (Maske, Anker, Innenmasse). Nach der Karte deklariert, damit sie ueber
     // deren Schatten liegen und die Kante sauber schliessen.
@@ -1588,7 +1285,6 @@ Item {
         color: Appearance.notchColor
         strokeWidth: pill.borderWidth
         strokeColor: Appearance.notchBorderColor
-        visible: notch.docked
 
         Morph on size {}
     }
@@ -1601,15 +1297,14 @@ Item {
         strokeWidth: pill.borderWidth
         strokeColor: Appearance.notchBorderColor
         mirrored: true
-        visible: notch.docked
 
         Morph on size {}
     }
 
-    // Angedockt (notch.batteryStyle "ring"): Ring entlang der Kante bis in
-    // die Schultern, Batterie unten in der Mitte. Steht hier neben den
-    // Schultern und nicht in der Karte – die schneidet alles ausserhalb ab.
-    // Wie der Insel-Ring nur eingeklappt.
+    // Akku-Ring (notch.batteryStyle "ring"): entlang der Kante bis in die
+    // Schultern, Batterie unten in der Mitte. Steht hier neben den Schultern
+    // und nicht in der Karte – die schneidet alles ausserhalb ab. Nur
+    // eingeklappt.
     NotchBatteryRing {
         anchors.fill: pill
         opacity: notch.batteryRingShown && !notch.open ? 1 : 0
@@ -1625,10 +1320,10 @@ Item {
     // Reiner Hover-Sensor fuer das Auf-/Zuklappen.
     //
     // Frueher eine MouseArea mit `hoverEnabled` – die nimmt Hover-Events aber
-    // exklusiv an. Dadurch kam der HoverHandler des Power-Knopfs darunter nie
-    // zum Zug: kein Farbwechsel, keine Cursor-Form. HoverHandler blockieren
-    // sich gegenseitig nicht, beide sehen denselben Zeiger. Klicks nimmt der
-    // hier ohnehin keine, der DragHandler in der Karte behaelt seinen Druck.
+    // exklusiv an, die Knoepfe darunter (Glocke, Seiten-Punkte) bekaemen
+    // keinen Hover. HoverHandler blockieren sich gegenseitig nicht, alle
+    // sehen denselben Zeiger. Klicks nimmt der hier ohnehin keine, der
+    // DragHandler in der Karte behaelt seinen Druck.
     HoverHandler {
         id: hoverSensor
     }

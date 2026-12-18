@@ -618,8 +618,7 @@ Singleton {
     onWatchingChanged: if (root.watching) root.refreshStatus()
 
     // Regelmäßiges Polling, falls sich außerhalb der Shell was ändert. Ohne
-    // offene Kachel nur selten – sichtbar ist der Status dann hoechstens als
-    // Symbol der Insel-Pille.
+    // offene Kachel nur selten.
     Timer {
         interval: root.watching ? 15000 : 300000
         running: root.toolsChecked && (root.available || root.nordAvailable || root.warpAvailable)

@@ -12,7 +12,7 @@ import qs.modules.services.core
 //
 // cava ist ein eigener Prozess, der laeuft also NICHT dauerhaft: `enabled`
 // wird vom Verbraucher gesetzt (am besten per `Binding`, dann geht es beim
-// Zerstoeren automatisch wieder aus). Die Medien-Pille schaltet ihn nur an,
+// Zerstoeren automatisch wieder aus). Die Leiste (Bar.qml) schaltet ihn nur an,
 // solange wirklich etwas spielt.
 //
 // Die Config kommt ueber stdin statt aus einer Datei – so gibt es keine

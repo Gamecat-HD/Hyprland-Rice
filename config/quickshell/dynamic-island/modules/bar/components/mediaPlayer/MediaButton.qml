@@ -4,7 +4,7 @@ import QtQuick.Layouts
 
 import qs
 
-// Ein Icon-Knopf der Medien-Pille. Trefferflaeche und Glyph sind entkoppelt:
+// Ein Icon-Knopf der Medien-Karte. Trefferflaeche und Glyph sind entkoppelt:
 // das Item ist groesser als das Zeichen, damit man nicht zielen muss (dasselbe
 // Muster wie bei den Workspace-Punkten).
 Item {

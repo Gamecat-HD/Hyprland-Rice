@@ -6,7 +6,7 @@ import qs.modules.services.config
 // Zustand des Kachel-Editors (Vorbild: Android 16, "Kacheln bearbeiten").
 // Je SettingsTiles eine Instanz; bearbeitet wird nur in der Instanz im
 // Einstellungs-Menue (`editable`, editor "quick" -> QuickTilesEditor) – dort
-// ist der Modus immer an. Steuerung und Settings-Pille bleiben unberuehrt.
+// ist der Modus immer an. Die Steuerung bleibt unberuehrt.
 //
 // Zwei Ansichten, umgeschaltet ueber die Pille unten (EditFooter):
 //   "tiles"   Kacheln an Ort und Stelle: antippen waehlt, Griff rechts zieht

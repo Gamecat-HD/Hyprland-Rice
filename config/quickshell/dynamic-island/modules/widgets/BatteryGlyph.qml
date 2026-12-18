@@ -3,8 +3,8 @@ import QtQuick.Shapes
 
 import qs
 
-// Liegende Batterie, gefuellt nach Ladestand – ein Symbol fuer Notch,
-// Settings-Pille und Sperrbildschirm statt der groben Material-Stufen.
+// Liegende Batterie, gefuellt nach Ladestand – ein Symbol fuer Notch
+// und Sperrbildschirm statt der groben Material-Stufen.
 //
 //   laden / am Kabel   Fuellung im Akzent, Blitz in der Batterie, Lichtschimmer
 //   bis 20 %           Fuellung bernstein (Rot zum Gelb hin, passt zu jedem Schema)

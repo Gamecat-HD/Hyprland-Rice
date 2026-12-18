@@ -316,17 +316,6 @@ Singleton {
         root.preferred = null;
     }
 
-    // Reihum durchschalten – fuer ein Mausrad auf der Medien-Pille
-    function cycle(step: int): void {
-        const list = root.players;
-        if (list.length < 2)
-            return;
-
-        const current = list.indexOf(root.active);
-        const base = current < 0 ? 0 : current;
-        root.preferred = list[(base + (step || 1) + list.length * 2) % list.length];
-    }
-
     // Anzeigename eines Players. `identity` ist der huebsche Name aus MPRIS
     // ("Spotify", "Zen Browser"); faellt er aus, bleibt der D-Bus-Name.
     function identityOf(player: MprisPlayer): string {

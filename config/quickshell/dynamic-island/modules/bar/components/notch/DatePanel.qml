@@ -28,8 +28,8 @@ Item {
     // Von außen abschaltbar – die Notch legt das Ziehen still, solange ihre
     // eigene Geste (Launcher aufziehen) läuft.
     property bool dragEnabled: true
-    // Grundton der Karte, in den die Randverlaeufe auslaufen (die angedockte
-    // Notch ist schwarz, die Insel hat den Theme-Hintergrund)
+    // Grundton der Karte, in den die Randverlaeufe auslaufen (die Notch ist
+    // schwarz bzw. beim hellen Schema im Theme-Hintergrund)
     property color fadeColor: Colors.background
 
     // Platz, den die Karte für das Panel bereithalten muss

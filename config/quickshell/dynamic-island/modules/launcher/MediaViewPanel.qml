@@ -6,8 +6,7 @@ import qs.modules.services.config
 import qs.modules.services.media
 import qs.modules.bar.components.mediaPlayer
 
-// Untermenue "Medien" der Notch: dieselbe Ansicht wie die aufgeklappte
-// Medien-Pille – Player-Auswahl oben, Cover mit Visualiser-Ring, Titel,
+// Untermenue "Medien" der Notch (MediaPanel) – Player-Auswahl oben, Cover mit Visualiser-Ring, Titel,
 // Fortschritt, Transport. Aufruf: `>medien`, IPC `launcher media`, Blaettern.
 ViewPanel {
     id: root
@@ -33,7 +32,7 @@ ViewPanel {
         showProgress: Config.notch.mediaProgress
         showControls: Config.notch.mediaControls
         showQueue: Config.notch.mediaQueue
-        tint: Appearance.notchLayout ? Appearance.notchColor : Colors.background
+        tint: Appearance.notchColor
         visible: Media.available
     }
 

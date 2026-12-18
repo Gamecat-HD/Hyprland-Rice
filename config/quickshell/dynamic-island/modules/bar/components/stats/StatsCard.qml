@@ -6,8 +6,8 @@ import qs
 import qs.modules.services.config
 
 // Inhalt der System-Karte: CPU-Name, Auslastung von CPU/GPU/VRAM/RAM/Platte,
-// weitere Temperaturen. Genutzt von der System-Pille
-// (Insel-Layout) und vom System-Untermenue der Notch (SystemPanel).
+// weitere Temperaturen. Genutzt vom System-Untermenue der Notch
+// (SystemPanel).
 //
 // Misst nur, solange SystemStats.watching an ist – das schaltet Bar.qml
 // zentral (ein Binding fuer alle Verbraucher).

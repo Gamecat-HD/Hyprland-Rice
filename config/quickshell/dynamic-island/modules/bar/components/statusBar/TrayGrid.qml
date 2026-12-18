@@ -9,7 +9,6 @@ import qs.modules.services.config
 import "../wheel.js" as Wheel
 
 // Systemtray als Kachel-Reihe – fuer die Steuerung der Notch (ControlPanel).
-// Die Leisten-Pille (StatusBar.qml) bleibt fuer das Insel-Layout.
 //
 // Jede App ist eine Kachel mit Symbol und Namen, alle in EINER Zeile, die
 // die Breite fuellt. Werden die Kacheln zu schmal fuer den Namen, zeigen sie

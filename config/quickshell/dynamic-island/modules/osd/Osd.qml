@@ -21,7 +21,7 @@ import qs
 //            versteckt ist, nimmt es nur einen 4 px schmalen Streifen an der
 //            Kante als Eingabe (mask). Alles andere faellt durch.
 //   Aenderung  Lautstaerke, Stumm oder Helligkeit aendern sich (Tasten,
-//            Mausrad auf der Settings-Pille) – dann blendet es fuer
+//            Regler) – dann blendet es fuer
 //            Config.osd.hideDelay Sekunden ein.
 //
 // Die Karte dockt an der Kante an (Surface.dockedRight: Reverse-Rundung
