@@ -77,7 +77,8 @@ Singleton {
         const query = needle.trim().toLowerCase();
         if (query === "")
             return root.entries;
-        return root.entries.filter(e => e.label.toLowerCase().includes(query));
+        return root.entries.filter(e => e.label.toLowerCase().includes(query)
+            || (e.mode === "light" ? I18n.tr("Hell") : I18n.tr("Dunkel")).toLowerCase().includes(query));
     }
 
     // ---- Setzen ----
@@ -260,9 +261,9 @@ Singleton {
             name,
             flavour,
             mode,
-            // "default" sagt nichts, das lassen wir im Titel weg; der Modus
-            // gehoert dazu, sonst haetten hell und dunkel dasselbe Label
-            label: `${base} · ${I18n.tr(mode === "light" ? "Hell" : "Dunkel")}`,
+            // "default" sagt nichts, das lassen wir im Titel weg; den Modus
+            // zeigen die Kacheln als kleines Symbol (ThemeList, ColorSchemeTile)
+            label: base,
             background: "",
             primary: "",
             secondary: "",

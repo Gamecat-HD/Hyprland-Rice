@@ -429,12 +429,16 @@ impl Scheme {
     }
 
     fn update_colours(&mut self) -> Res<()> {
+        let thumbnail = wallpaper_state("thumbnail.jpg");
+        self.update_colours_at(&thumbnail)
+    }
+
+    fn update_colours_at(&mut self, thumbnail: &Path) -> Res<()> {
         if self.name != "dynamic" {
             self.colours = read_colours_from_file(&self.colours_path())?;
             return Ok(());
         }
-        let thumbnail = wallpaper_state("thumbnail.jpg");
-        match colours_for_image(&thumbnail, &self.variant, &self.flavour, &self.mode) {
+        match colours_for_image(thumbnail, &self.variant, &self.flavour, &self.mode) {
             Ok(colours) => {
                 self.colours = colours;
                 Ok(())
@@ -934,16 +938,10 @@ fn set_wallpaper(wall: &str, no_smart: bool) -> Res<()> {
         wall.clone()
     };
 
-    let path_file = wallpaper_state("path.txt");
-    if let Some(parent) = path_file.parent() {
-        fs::create_dir_all(parent).map_err(err)?;
-    }
-    fs::write(&path_file, wall.to_string_lossy().as_bytes()).map_err(err)?;
-    replace_symlink(&wallpaper_state("current"), &wall)?;
-
+    // Bild und Farben zuerst: scheitert das (z. B. unlesbares Bild), bleibt
+    // der bisherige Zustand (path.txt, current, thumbnail.jpg) unangetastet.
     let cache = wallpapers_cache_dir().join(compute_hash(&wall_cache).map_err(err)?);
     let thumb = get_thumb(&wall_cache, &cache)?;
-    replace_symlink(&wallpaper_state("thumbnail.jpg"), &thumb)?;
 
     let mut scheme = Scheme::load()?;
 
@@ -977,7 +975,16 @@ fn set_wallpaper(wall: &str, no_smart: bool) -> Res<()> {
             scheme.set_variant(&auto);
         }
     }
-    scheme.finish_batch(true)?;
+    scheme.update_colours_at(&thumb)?;
+
+    let path_file = wallpaper_state("path.txt");
+    if let Some(parent) = path_file.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    fs::write(&path_file, wall.to_string_lossy().as_bytes()).map_err(err)?;
+    replace_symlink(&wallpaper_state("current"), &wall)?;
+    replace_symlink(&wallpaper_state("thumbnail.jpg"), &thumb)?;
+    scheme.save()?;
     theme::apply_colours(&scheme.colours, &scheme.mode, &scheme)?;
 
     let config = theme::get_config();

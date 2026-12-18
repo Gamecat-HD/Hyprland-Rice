@@ -180,7 +180,10 @@ Carousel {
                 topMargin: 4
                 horizontalCenter: parent.horizontalCenter
             }
-            width: view.cardWidth
+            // Gegen die Skalierung der Kachel: die Beschriftung bleibt auch bei
+            // den kleineren Nachbarn bei 11 px.
+            scale: 1 / item.scale
+            width: view.cardWidth / item.scale
 
             text: item.modelData.label
             color: item.isCurrent ? Colors.fgSurface : Colors.fgSurfaceVariant

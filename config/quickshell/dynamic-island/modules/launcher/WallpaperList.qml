@@ -210,13 +210,17 @@ Carousel {
                 topMargin: 4
                 horizontalCenter: parent.horizontalCenter
             }
-            width: view.imageWidth
+            // Gegen die Skalierung der Kachel: die Beschriftung bleibt auch bei
+            // den kleineren Nachbarn bei 11 px.
+            scale: 1 / item.scale
+            width: view.imageWidth / item.scale
 
-            text: item.modelData.name
+            // Nur der Dateiname, nicht der Ordnerpfad
+            text: item.modelData.name.slice(item.modelData.name.lastIndexOf("/") + 1)
             color: item.isCurrent ? Colors.fgSurface : Colors.fgSurfaceVariant
             font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
+            elide: Text.ElideMiddle
         }
     }
 }

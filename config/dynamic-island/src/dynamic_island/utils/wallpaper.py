@@ -231,44 +231,63 @@ def set_wallpaper(wall: Path, no_smart: bool) -> None:
     # Use gif's 1st frame for thumb only
     wall_cache = convert_gif(wall) if wall.suffix.lower() == ".gif" else wall
 
-    # Update files
-    wallpaper_path_path.parent.mkdir(parents=True, exist_ok=True)
-    wallpaper_path_path.write_text(str(wall))
-    wallpaper_link_path.parent.mkdir(parents=True, exist_ok=True)
-    wallpaper_link_path.unlink(missing_ok=True)
-    wallpaper_link_path.symlink_to(wall)
-
     cache = wallpapers_cache_dir / compute_hash(wall_cache)
 
-    # Generate thumbnail or get from cache
+    # Generate thumbnail or get from cache – Bild zuerst lesen, bevor der
+    # Zustand umgeschrieben wird (sonst blieb bei unlesbarem Bild der Pfad
+    # darauf stehen). Scheitert danach noch etwas (Farben/Smart), wird der
+    # alte Zustand wiederhergestellt.
     thumb = get_thumb(wall_cache, cache)
-    wallpaper_thumbnail_path.parent.mkdir(parents=True, exist_ok=True)
-    wallpaper_thumbnail_path.unlink(missing_ok=True)
-    wallpaper_thumbnail_path.symlink_to(thumb)
 
-    scheme = get_scheme()
+    old_path = wallpaper_path_path.read_text() if wallpaper_path_path.exists() else None
+    old_link = os.readlink(wallpaper_link_path) if wallpaper_link_path.is_symlink() else None
+    old_thumb = os.readlink(wallpaper_thumbnail_path) if wallpaper_thumbnail_path.is_symlink() else None
 
-    # Change mode and variant based on wallpaper colour. Im Batch, damit
-    # scheme.json nur einmal mit dem fertigen Stand geschrieben wird statt bis
-    # zu dreimal (Modus, Variante, Farben) - jedes Mal faerbt sich die Shell um.
-    with scheme.batch():
-        # Ein fest gewaehlter Stil des Bilds schlaegt den ausgerechneten
-        if scheme.name == "dynamic":
-            pinned = get_wall_variant(wall)
-            if not no_smart:
-                smart_opts = get_smart_opts(wall_cache, cache)
-                if not scheme.mode_pinned:
-                    scheme.mode = smart_opts["mode"]
-                scheme.variant = pinned or smart_opts["variant"]
-            elif pinned:
-                scheme.variant = pinned
-            elif scheme.mode_pinned:
-                # -N haelt nur den Modus fest; der Stil folgt weiter dem Bild
-                smart_opts = get_smart_opts(wall_cache, cache)
-                scheme.variant = smart_opts["variant"]
+    try:
+        # Update files
+        wallpaper_path_path.parent.mkdir(parents=True, exist_ok=True)
+        wallpaper_path_path.write_text(str(wall))
+        wallpaper_link_path.parent.mkdir(parents=True, exist_ok=True)
+        wallpaper_link_path.unlink(missing_ok=True)
+        wallpaper_link_path.symlink_to(wall)
 
-        # Update colours
-        scheme.update_colours()
+        wallpaper_thumbnail_path.parent.mkdir(parents=True, exist_ok=True)
+        wallpaper_thumbnail_path.unlink(missing_ok=True)
+        wallpaper_thumbnail_path.symlink_to(thumb)
+
+        scheme = get_scheme()
+
+        # Change mode and variant based on wallpaper colour. Im Batch, damit
+        # scheme.json nur einmal mit dem fertigen Stand geschrieben wird statt bis
+        # zu dreimal (Modus, Variante, Farben) - jedes Mal faerbt sich die Shell um.
+        with scheme.batch():
+            # Ein fest gewaehlter Stil des Bilds schlaegt den ausgerechneten
+            if scheme.name == "dynamic":
+                pinned = get_wall_variant(wall)
+                if not no_smart:
+                    smart_opts = get_smart_opts(wall_cache, cache)
+                    if not scheme.mode_pinned:
+                        scheme.mode = smart_opts["mode"]
+                    scheme.variant = pinned or smart_opts["variant"]
+                elif pinned:
+                    scheme.variant = pinned
+                elif scheme.mode_pinned:
+                    # -N haelt nur den Modus fest; der Stil folgt weiter dem Bild
+                    smart_opts = get_smart_opts(wall_cache, cache)
+                    scheme.variant = smart_opts["variant"]
+
+            # Update colours
+            scheme.update_colours()
+    except BaseException:
+        if old_path is None:
+            wallpaper_path_path.unlink(missing_ok=True)
+        else:
+            wallpaper_path_path.write_text(old_path)
+        for link, target in ((wallpaper_link_path, old_link), (wallpaper_thumbnail_path, old_thumb)):
+            link.unlink(missing_ok=True)
+            if target is not None:
+                link.symlink_to(target)
+        raise
     apply_colours(scheme.colours, scheme.mode)
 
     # Run custom post-hook if configured

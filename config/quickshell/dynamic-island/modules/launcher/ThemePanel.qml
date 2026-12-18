@@ -230,7 +230,7 @@ Item {
     // ---- Material-Varianten ----
     // Sie bestimmen, wie aus dem Wallpaper eine Palette wird – wirken also nur
     // auf das dynamische Schema. Bei allen anderen bleibt die Reihe sichtbar,
-    // aber zurueckgenommen.
+    // mit Hinweis und zurueckgenommenen Chips (gleicher Stil wie WallpaperPanel).
     Item {
         id: variantRow
 
@@ -239,16 +239,24 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 46
-
-        // Ohne Beschriftung – dass die Reihe bei einem festen Schema nichts
-        // bewirkt, sagt die Zuruecknahme.
         readonly property bool relevant: Themes.currentName === "dynamic"
+        height: variantRow.relevant ? 46 : 58
 
-        opacity: variantRow.relevant ? 1 : 0.45
+        Text {
+            id: lockedHint
 
-        Behavior on opacity {
-            NumberAnimation { duration: 160 }
+            visible: !variantRow.relevant
+            anchors {
+                top: parent.top
+                topMargin: 6
+                left: parent.left
+                right: parent.right
+            }
+            text: I18n.tr("Stile nur mit Schema „Dynamisch“")
+            color: Colors.fgSurfaceVariant
+            font.family: Config.font
+            font.pixelSize: 11
+            horizontalAlignment: Text.AlignHCenter
         }
 
         // Die Chips behalten ihre natuerliche Breite, der Abstand dazwischen
@@ -265,7 +273,8 @@ Item {
                 leftMargin: 16
                 right: parent.right
                 rightMargin: 16
-                verticalCenter: parent.verticalCenter
+                bottom: parent.bottom
+                bottomMargin: variantRow.relevant ? 9 : 8
             }
 
             property var widths: ({})
@@ -298,16 +307,15 @@ Item {
                     readonly property bool isCurrent: chip.modelData.name === Themes.currentVariant
 
                     implicitWidth: chipRow.implicitWidth + 20
-                    implicitHeight: 26
+                    implicitHeight: 28
 
                     onImplicitWidthChanged: chips.report(chip.index, chip.implicitWidth)
                     Component.onCompleted: chips.report(chip.index, chip.implicitWidth)
                     radius: height / 2
-                    color: chip.isCurrent ? Colors.alpha(Colors.primary, 0.18)
+                    color: !variantRow.relevant ? "transparent"
+                         : chip.isCurrent ? Colors.primary
                          : chipArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08)
-                         : "transparent"
-                    border.width: chip.isCurrent ? 1 : 0
-                    border.color: Colors.alpha(Colors.primary, 0.5)
+                         : Colors.alpha(Colors.fgSurface, 0.04)
 
                     Behavior on color {
                         ColorAnimation { duration: 90 }
@@ -323,9 +331,11 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
 
                             text: chip.modelData.icon
-                            color: chip.isCurrent ? Colors.primary : Colors.fgSurfaceVariant
+                            color: !variantRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
+                                 : chip.isCurrent ? Colors.fgPrimary
+                                 : Colors.fgSurfaceVariant
                             font.family: "Material Symbols Outlined"
-                            font.pixelSize: 13
+                            font.pixelSize: 14
                         }
 
                         Text {
@@ -333,7 +343,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
 
                             text: chip.modelData.name
-                            color: chip.isCurrent ? Colors.primary : Colors.fgSurfaceVariant
+                            color: !variantRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
+                                 : chip.isCurrent ? Colors.fgPrimary
+                                 : Colors.fgSurfaceVariant
                             font.pixelSize: 11
                         }
                     }
@@ -342,10 +354,9 @@ Item {
                         id: chipArea
 
                         anchors.fill: parent
-                        enabled: variantRow.relevant
                         hoverEnabled: true
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: Themes.setVariant(chip.modelData.name)
+                        cursorShape: variantRow.relevant ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: if (variantRow.relevant) Themes.setVariant(chip.modelData.name)
                     }
                 }
             }
