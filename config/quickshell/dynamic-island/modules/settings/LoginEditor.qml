@@ -4,6 +4,7 @@ import QtQuick
 import qs
 import qs.modules.services.config
 import qs.modules.services.system
+import qs.modules.settings.system
 
 // Eigene Login-Screens (Config.meta editor "login"): installierte Ordner,
 // Hinzufuegen und Vorschau des gewaehlten Stils.
@@ -63,36 +64,5 @@ Column {
         font.family: Config.font
         font.pixelSize: 11
         wrapMode: Text.Wrap
-    }
-
-    component TextButton: Rectangle {
-        id: button
-
-        property string label: ""
-        signal clicked
-
-        width: caption.implicitWidth + 28
-        height: 30
-        radius: 8
-        color: Colors.alpha(Colors.fgSurface, hover.hovered ? 0.12 : 0.08)
-
-        Text {
-            id: caption
-
-            anchors.centerIn: parent
-            text: button.label
-            color: Colors.fgSurface
-            font.family: Config.font
-            font.pixelSize: 12
-        }
-
-        HoverHandler {
-            id: hover
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            onTapped: button.clicked()
-        }
     }
 }

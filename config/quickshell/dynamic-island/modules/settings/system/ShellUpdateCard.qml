@@ -64,8 +64,9 @@ SectionCard {
             return ShellUpdate.commit !== "" ? I18n.tr("Stand %1 · %2").arg(ShellUpdate.commit).arg(ShellUpdate.commitAge) : "";
         if (card.checking)
             return "";
+        // Fehler stehen einzeilig in statusText ("Pruefung fehlgeschlagen")
         if (ShellUpdate.checkState === "error")
-            return ShellUpdate.checkError;
+            return "";
         if (!ShellUpdate.loaded)
             return "";
         const parts = [];

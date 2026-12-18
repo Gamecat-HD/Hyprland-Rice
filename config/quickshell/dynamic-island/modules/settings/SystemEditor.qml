@@ -5,7 +5,6 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.core
 import qs.modules.services.system
-import qs.modules.services.plugins
 import qs.modules.settings.system
 
 // Einstellungsseite System (Config.meta editor "system") – die "Über"-Seite
@@ -18,8 +17,7 @@ import qs.modules.settings.system
 //               "Shell neu starten" (ShellUpdateCard, Dienst ShellUpdate)
 //   System    – Hostname, Geraet, Distribution, Kernel, Firmware, CPU, GPU,
 //               RAM, Pakete, Laufzeit (SystemInfo)
-//   Software  – Shell-Commit, CLI, Quickshell, Qt, Hyprland
-//   Plugins   – wie viele geladen sind und welche
+//   Software  – CLI, Quickshell, Qt, Hyprland
 //
 // SystemInfo liest seine festen Daten und ShellUpdate den Git-Stand, sobald
 // die Seite offen ist (DemandRequest, Muster Bar.qml). Die Bausteine
@@ -45,8 +43,6 @@ Item {
             parts.push(ShellUpdate.branch);
         return parts.join("  ·  ");
     }
-
-    readonly property var enabledPlugins: Plugins.plugins.filter(p => p.enabled)
 
     DemandRequest {
         demand: SystemInfo.demand
@@ -188,14 +184,6 @@ Item {
             title: I18n.tr("Software")
 
             InfoLine {
-                label: I18n.tr("Shell")
-                value: ShellUpdate.commit !== ""
-                    ? ShellUpdate.commit + (ShellUpdate.commitAge !== "" ? `  (${ShellUpdate.commitAge})` : "")
-                    : ""
-                pending: !ShellUpdate.loaded
-            }
-
-            InfoLine {
                 label: "CLI"
                 value: SystemInfo.cliKind !== ""
                     ? (SystemInfo.cliVersion !== "" ? `${SystemInfo.cliVersion} · ` : "") + SystemInfo.cliKind
@@ -220,33 +208,6 @@ Item {
                 value: SystemInfo.hyprland
                 pending: !SystemInfo.loaded
                 last: true
-            }
-        }
-
-        // ---- Plugins ----
-        SectionCard {
-            width: parent.width
-            title: I18n.tr("Plugins")
-
-            InfoLine {
-                label: I18n.tr("Geladene Plugins")
-                value: Plugins.plugins.length === 0
-                    ? I18n.tr("keine")
-                    : I18n.tr("%1 von %2").arg(editor.enabledPlugins.length).arg(Plugins.plugins.length)
-                last: editor.enabledPlugins.length === 0
-            }
-
-            Text {
-                width: parent.width
-                visible: editor.enabledPlugins.length > 0
-                padding: 16
-                topPadding: 12
-                bottomPadding: 14
-                text: editor.enabledPlugins.map(p => p.name).join("  ·  ")
-                color: Colors.fgSurfaceVariant
-                font.family: Config.font
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
             }
         }
     }

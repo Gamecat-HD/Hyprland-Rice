@@ -5,6 +5,7 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.hypr
 import qs.modules.widgets
+import qs.modules.settings.system
 
 // Einstellungsseite Monitore (Config.meta editor "monitors").
 //
@@ -12,7 +13,8 @@ import qs.modules.widgets
 // Groesse (Pixel / Skalierung, gedreht bei 90/270), ziehbar; beim Loslassen
 // rastet er an den Kanten der Nachbarn ein und liegt nie auf einem anderen.
 // Klick waehlt. Darunter die Werte des gewaehlten Monitors als Zeilen:
-// Aktiv, Aufloesung, Bildwiederholrate, Skalierung, Drehung, VRR, Spiegeln.
+// Aktiv, Aufloesung, Bildwiederholrate, Skalierung, Drehung, VRR, Bild
+// spiegeln, Klonen von.
 // Die Leiste darunter erscheint nur bei ausstehenden Aenderungen (Verwerfen,
 // Uebernehmen), einem Fehler oder der Rueckfrage "Einstellungen behalten?"
 // (15 s nach dem Uebernehmen, Monitors.qml dreht sonst zurueck).
@@ -131,10 +133,6 @@ Item {
             }
         }
         return s;
-    }
-
-    function stepScale(d: real): void {
-        editor.set(editor.selected.name, { scale: Math.max(0.5, Math.min(4, Math.round((editor.current.scale + d) * 100) / 100)) });
     }
 
     function scaleLabel(s: real): string {
@@ -295,93 +293,6 @@ Item {
 
     // ---- Bausteine ----
 
-    // Knopf: Text oder ein einzelnes Symbol
-    component ActionButton: Rectangle {
-        id: button
-
-        property string icon: ""
-        property string label: ""
-        property bool filled: false
-        property bool danger: false
-        signal clicked()
-
-        implicitWidth: button.icon !== "" ? 30 : buttonLabel.implicitWidth + 28
-        implicitHeight: 30
-        radius: 8
-        opacity: enabled ? 1 : 0.4
-        color: button.danger && button.filled
-             ? (buttonHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
-             : button.filled ? (buttonHover.hovered ? Colors.alpha(Colors.primary, 0.85) : Colors.primary)
-             : buttonHover.hovered ? Colors.alpha(Colors.fgSurface, 0.12)
-             : Colors.alpha(Colors.fgSurface, 0.06)
-
-        Behavior on color {
-            ColorAnimation { duration: Appearance.fadeDuration }
-        }
-        Fade on opacity {}
-
-        Text {
-            id: buttonLabel
-
-            anchors.centerIn: parent
-            text: button.icon !== "" ? button.icon : button.label
-            color: button.danger && button.filled ? Colors.fgError
-                 : button.filled ? Colors.fgPrimary : Colors.fgSurface
-            font.family: button.icon !== "" ? "Material Symbols Outlined" : Config.font
-            font.pixelSize: button.icon !== "" ? 16 : 12
-            font.weight: button.filled || button.danger ? Font.DemiBold : Font.Normal
-        }
-
-        HoverHandler {
-            id: buttonHover
-
-            cursorShape: button.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-
-        TapHandler {
-            enabled: button.enabled
-            onTapped: button.clicked()
-        }
-    }
-
-    // Schalter wie in SettingsRow
-    component Toggle: Rectangle {
-        id: sw
-
-        property bool checked: false
-        signal toggled()
-
-        width: 40
-        height: 22
-        radius: height / 2
-        opacity: enabled ? 1 : 0.4
-        color: sw.checked ? Colors.primary : Colors.alpha(Colors.fgSurface, 0.18)
-
-        Behavior on color {
-            ColorAnimation { duration: Appearance.fadeDuration }
-        }
-
-        Rectangle {
-            width: 16
-            height: 16
-            radius: 8
-            y: 3
-            x: sw.checked ? parent.width - width - 3 : 3
-            color: sw.checked ? Colors.fgPrimary : Colors.fgSurfaceVariant
-
-            Morph on x {}
-        }
-
-        HoverHandler {
-            cursorShape: sw.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-
-        TapHandler {
-            enabled: sw.enabled
-            onTapped: sw.toggled()
-        }
-    }
-
     // Eine Zeile der Liste: Titel (+ Hinweis) links, Bedienelement rechts
     component Field: Item {
         id: field
@@ -391,7 +302,7 @@ Item {
         default property alias content: fieldControls.data
 
         width: parent.width
-        implicitHeight: field.note !== "" ? 52 : 44
+        implicitHeight: field.note !== "" ? 60 : 50
 
         Rectangle {
             anchors {
@@ -402,7 +313,7 @@ Item {
                 rightMargin: 14
             }
             height: 1
-            color: Colors.alpha(Colors.outline, 0.14)
+            color: Colors.alpha(Colors.outline, 0.15)
         }
 
         Column {
@@ -419,10 +330,10 @@ Item {
             Text {
                 width: parent.width
                 text: field.title
-                color: Colors.fgBackground
+                color: Colors.fgSurface
                 font.family: Config.font
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.pixelSize: 13
+                font.weight: Font.Normal
                 elide: Text.ElideRight
             }
 
@@ -432,7 +343,7 @@ Item {
                 text: field.note
                 color: Colors.fgSurfaceVariant
                 font.family: Config.font
-                font.pixelSize: 10
+                font.pixelSize: 11
                 elide: Text.ElideRight
             }
         }
@@ -609,7 +520,7 @@ Item {
                                     text: block.mon?.short ?? ""
                                     color: Colors.fgSurfaceVariant
                                     font.family: Config.font
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     elide: Text.ElideRight
                                     horizontalAlignment: Text.AlignHCenter
                                 }
@@ -620,7 +531,7 @@ Item {
                                     text: block.vals ? `${block.vals.lw} × ${block.vals.lh}` : ""
                                     color: Colors.fgSurfaceVariant
                                     font.family: Config.font
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                 }
                             }
 
@@ -754,7 +665,7 @@ Item {
                             ]
                         }
 
-                        Toggle {
+                        SettingsSwitch {
                             anchors.verticalCenter: parent.verticalCenter
                             checked: !(editor.current?.disabled ?? false)
                             // Der letzte aktive Monitor bleibt an
@@ -815,22 +726,12 @@ Item {
                           ? I18n.tr("Ergibt keine ganzen Pixel – Hyprland nimmt %1").arg(editor.scaleLabel(editor.nearestScale(editor.current.w, editor.current.h, editor.current.scale)))
                           : ""
 
-                    ActionButton {
-                        icon: "remove"
-                        onClicked: editor.stepScale(-0.05)
-                    }
-
                     SettingsDropdown {
                         width: implicitWidth
                         options: editor.scaleChoices
                         current: editor.current?.scale
                         labelOf: v => editor.scaleLabel(v)
                         onPicked: v => editor.set(editor.selected.name, { scale: v })
-                    }
-
-                    ActionButton {
-                        icon: "add"
-                        onClicked: editor.stepScale(0.05)
                     }
                 }
 
@@ -848,10 +749,10 @@ Item {
                 }
 
                 Field {
-                    title: I18n.tr("Gespiegelt")
+                    title: I18n.tr("Bild spiegeln")
                     enabled: editor.editable
 
-                    Toggle {
+                    SettingsSwitch {
                         checked: (editor.current?.transform ?? 0) >= 4
                         onToggled: editor.set(editor.selected.name, { transform: (editor.current.transform + 4) % 8 })
                     }
@@ -871,7 +772,7 @@ Item {
                 }
 
                 Field {
-                    title: I18n.tr("Spiegeln")
+                    title: I18n.tr("Klonen von")
                     visible: editor.monitors.length > 1
                     enabled: editor.editable
 
@@ -932,14 +833,14 @@ Item {
                 }
                 spacing: 8
 
-                ActionButton {
+                TextButton {
                     visible: !Monitors.confirming && editor.dirty
                     label: I18n.tr("Verwerfen")
                     enabled: !Monitors.busy
                     onClicked: editor.discard()
                 }
 
-                ActionButton {
+                TextButton {
                     visible: !Monitors.confirming && editor.dirty
                     label: I18n.tr("Übernehmen")
                     filled: true
@@ -949,13 +850,13 @@ Item {
 
                 // Zuruecksetzen ist hier die sichere Wahl (alter, funktionierender
                 // Stand) – deshalb links und neutral, Behalten rechts gefuellt
-                ActionButton {
+                TextButton {
                     visible: Monitors.confirming
                     label: I18n.tr("Zurücksetzen")
                     onClicked: Monitors.revert()
                 }
 
-                ActionButton {
+                TextButton {
                     visible: Monitors.confirming
                     label: I18n.tr("Behalten")
                     filled: true

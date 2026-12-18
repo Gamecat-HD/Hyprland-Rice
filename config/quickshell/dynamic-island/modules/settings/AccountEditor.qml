@@ -11,8 +11,8 @@ import qs.modules.settings.account
 
 // Einstellungsseite Konto (Config.meta editor "account"): Kopf mit
 // Profilbild, Anzeigename und Login wie der Kopf der Info-Seite, darunter
-// Profil (Bild, Name), Sicherheit (Passwort) und Sitzung (seit wann,
-// welche, Abmelden mit Rueckfrage). Im Kopf Chips: Kontotyp, Shell, Dauer.
+// Profil (Bild, Name), Sicherheit (Passwort) und Sitzung (welche, Abmelden
+// mit Rueckfrage). Im Kopf Chips: Kontotyp, Shell, seit wann.
 // Geschrieben wird ueber User (usermgr.py -> AccountsService); das
 // Passwort bestaetigt der polkit-Dialog mit dem aktuellen Passwort.
 Item {
@@ -30,17 +30,6 @@ Item {
     // Sekunden-Uhr fuer "seit …", tickt nur bei offener Seite
     property real now: Date.now() / 1000
     readonly property real since: User.session?.since ?? 0
-
-    function sinceText(): string {
-        const d = new Date(editor.since * 1000);
-        const time = Qt.formatTime(d, Config.appearance.clock === "12h" ? "h:mm AP" : "HH:mm");
-        const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
-        if (days === 0)
-            return I18n.tr("Heute, %1").arg(time);
-        if (days === 1)
-            return I18n.tr("Gestern, %1").arg(time);
-        return `${Qt.formatDate(d, "dd.MM.")}, ${time}`;
-    }
 
     function sessionText(): string {
         const s = User.session ?? {};
@@ -434,11 +423,6 @@ Item {
             width: parent.width
             visible: editor.since > 0
             title: I18n.tr("Sitzung")
-
-            InfoLine {
-                label: I18n.tr("Angemeldet seit")
-                value: editor.since > 0 ? editor.sinceText() : ""
-            }
 
             InfoLine {
                 label: I18n.tr("Sitzung")
