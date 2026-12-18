@@ -88,9 +88,9 @@ the tile editor under "Hidden". Component contract: see "Tiles" below.
 ```
 
 Adds a section to one of the shell's views, at most one per view per plugin.
-Views: `wallpaper`, the notch's wallpaper picker (expands below the local row
-and the style row), and `notch`, a whole view of its own in the notch (see
-"Notch views" below). `icon` (default: plugin icon) becomes a
+Views: `wallpaper`, the notch's wallpaper picker (expands below the local
+row), and `notch`, a whole view of its own in the notch (see "Notch views"
+below). `icon` (default: plugin icon) becomes a
 button in its search bar. If the plugin has a service (`main`), the section
 only appears once it is running. Component contract: "Sections" below.
 
@@ -382,13 +382,13 @@ keys in its own search field.
 |---|---|
 | `listHeight`, `imageWidth` | dimensions of the local row (carousel height, tile width) |
 | `focused` | the section has the keyboard → focus the search field, show your own preview |
-| `currentPath` | path of the selected image in the local row (`""` without images), bindable – for sections that show something about that image (the terminal plugin's look preview) |
+| `currentPath` | path of the selected image in the local row (`""` without images), bindable – for sections that show something about that image |
 | `takeFocus()` | the section wants the keyboard (click/scroll on a tile) |
 | `leaveFocus()` | keyboard back to the local row (Up/Down) |
 | `toggle()` | Ctrl+W: next section or close |
 | `close()` | close the picker (Esc) |
-| `cycleStyle(delta)` | Ctrl+Left/Right: style of the selected local image |
-| `moveBy(delta)` | move the selection of the local row (for sections without a list of their own, e.g. Left/Right in the terminal section) |
+| `cycleStyle(delta)` | empty; styles are set on the colours page and in the library (Ctrl+Left/Right was removed) |
+| `moveBy(delta)` | move the selection of the local row (for sections without a list of their own) |
 
 Background preview: `Wallpapers.preview(path)` like the local row,
 `Wallpapers.previewThumb(path)` for a small image (only scaled up, not decoded

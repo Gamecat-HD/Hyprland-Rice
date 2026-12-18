@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import qs.modules.services.plugins
-import qs.modules.services.theme
 import qs.modules.services.wallpaper
 
 import qs
@@ -16,7 +15,7 @@ import qs.modules.widgets
 // dritte Ansicht – welche gilt, sagt LauncherState.mode. Bewusst ein eigenes
 // Panel statt eines Modus im Launcher: eigenes Suchfeld, eigene Breite.
 //
-// Unter der Stil-Reihe koennen Plugins eine Sektion anhaengen (Manifest
+// Unter der lokalen Reihe koennen Plugins eine Sektion anhaengen (Manifest
 // `panels.wallpaper`, Plugins.panels): je Sektion ein Knopf in der Suchzeile,
 // aufgeklappt ist hoechstens eine. Die lokale Reihe bleibt dabei stehen, die
 // Notch waechst nur nach unten (Morph). Welche offen ist, merkt sich
@@ -33,7 +32,6 @@ import qs.modules.widgets
 //   Links/Rechts, Tab blaettern in der Reihe
 //   Hoch/Runter       Sektion zu: blaettern; offen: Tastatur in die Sektion
 //   Enter             setzen
-//   Strg+Links/Rechts Stil des markierten lokalen Bilds wechseln
 //   Strg+W            Sektionen durchschalten (auf, naechste, ..., zu)
 Item {
     id: panel
@@ -54,15 +52,15 @@ Item {
     // gelesen: das steckt in einem Loader und ist im geschlossenen Zustand gar
     // nicht da – die Notch braucht die Reserve aber schon vorher, sonst
     // schneidet das Fenster die Karte beim Aufgehen einen Frame lang ab.
-    readonly property real listHeight: 145
+    readonly property real listHeight: 192
 
-    // Breiter als der Launcher, damit fuenf Bilder nebeneinander passen:
-    // 988 nutzbare Breite / 191 je Kachel = 5 (PathView braucht eine ungerade
-    // Zahl, sonst sitzt keines in der Mitte).
+    // Breiter als der Launcher, damit drei grosse Bilder nebeneinander passen:
+    // 988 nutzbare Breite / 274 je Kachel = 3 (PathView braucht eine ungerade
+    // Zahl, sonst sitzt keines in der Mitte) plus zwei angeschnittene Nachbarn.
     implicitWidth: 1000
     // Kachelbreite; die Hoehe darunter haengt daran (16:9 + Beschriftung)
-    readonly property real imageWidth: 175
-    implicitHeight: searchRow.height + 1 + listWrapper.implicitHeight + 1 + styleRow.height
+    readonly property real imageWidth: 258
+    implicitHeight: searchRow.height + listWrapper.implicitHeight
         + (panel.sectionOpen ? 1 + sectionWrapper.implicitHeight : 0)
 
     // ---- Plugin-Sektionen ----
@@ -84,7 +82,7 @@ Item {
         panel.row = name;
         // Die Sektion holt sich die Tastatur selbst, sobald host.focused kippt
         if (name === "local")
-            search.forceActiveFocus();
+            searchRow.forceActiveFocus();
     }
 
     // Zurueck in der lokalen Reihe: deren Vorschau nachholen – die Karussells
@@ -148,10 +146,9 @@ Item {
         function close(): void {
             LauncherState.close();
         }
-        // Strg+Links/Rechts: Stil des markierten lokalen Bilds
-        function cycleStyle(delta: int): void {
-            panel.cycleStyle(delta);
-        }
+        // Frueher Strg+Links/Rechts fuer den Stil – bleibt als leere Stelle
+        // im Vertrag der Sektionen stehen.
+        function cycleStyle(delta: int): void {}
         // Links/Rechts in einer Sektion ohne eigene Liste: in der lokalen
         // Reihe weiterblaettern (die Tastatur bleibt in der Sektion)
         function moveBy(delta: int): void {
@@ -159,31 +156,8 @@ Item {
         }
     }
 
-    // Stil-Reihe unten: "auto" und die Material-Varianten. Sie gilt fuer das
-    // markierte Bild, nicht fuer alle – die CLI merkt sich die Wahl je Bild.
+    // Pfad des markierten Bilds der lokalen Reihe (fuer Sektionen im host)
     readonly property string targetPath: walls.item?.currentPath ?? ""
-    readonly property var styles: [{ name: "auto", icon: "auto_awesome" }].concat(Themes.variants)
-
-    // Feste Wahl des markierten Bilds, sonst "auto"
-    readonly property string pinnedStyle: Wallpapers.variantFor(panel.targetPath) || "auto"
-
-    // Was "auto" fuer das markierte Bild ergibt: aus der Vorschau, beim
-    // gerade gesetzten Bild ohne Vorschau aus scheme.json
-    readonly property string resolvedStyle: Wallpapers.previewPath === panel.targetPath && Wallpapers.previewVariant !== ""
-        ? Wallpapers.previewVariant
-        : panel.targetPath === Wallpapers.actualCurrent ? Themes.currentVariant : ""
-
-    function pickStyle(name: string): void {
-        if (Themes.currentName !== "dynamic")
-            return;
-        Wallpapers.setVariant(panel.targetPath, name);
-    }
-
-    function cycleStyle(delta: int): void {
-        const names = panel.styles.map(v => v.name);
-        const at = Math.max(0, names.indexOf(panel.pinnedStyle));
-        panel.pickStyle(names[(at + delta + names.length) % names.length]);
-    }
 
     anchors {
         left: parent.left
@@ -199,7 +173,7 @@ Item {
 
     onActiveChanged: {
         if (active) {
-            search.text = "";
+            searchRow.text = "";
             // Tastatur lokal – ausser jemand hat die Sektion verlangt
             // (showWallpaperSection, z.B. per IPC aus dem Plugin)
             const toSection = LauncherState.wallpaperSectionFocus && panel.sectionOpen;
@@ -222,7 +196,7 @@ Item {
     }
 
     // ---- Suchzeile ----
-    Item {
+    SearchRow {
         id: searchRow
 
         anchors {
@@ -230,180 +204,38 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 50
+        icon: "wallpaper_slideshow"
+        placeholder: I18n.tr("Wallpaper suchen…")
+        arrowsNavigate: true
 
-        Text {
-            id: searchIcon
-
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                verticalCenter: parent.verticalCenter
-            }
-            text: "wallpaper_slideshow"
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 19
-            color: Colors.primary
-        }
-
-        TextInput {
-            id: search
-            font.family: Config.font
-
-            anchors {
-                left: searchIcon.right
-                leftMargin: 12
-                right: sectionButtons.left
-                rightMargin: 12
-                verticalCenter: parent.verticalCenter
-            }
-            color: Colors.fgSurface
-            font.pixelSize: 14
-            selectionColor: Colors.alpha(Colors.primary, 0.35)
-            selectedTextColor: Colors.fgSurface
-            clip: true
-
-            Keys.onEscapePressed: LauncherState.close()
-            Keys.onReturnPressed: walls.item?.apply()
-            Keys.onEnterPressed: walls.item?.apply()
-            // Die Pfeile blaettern hier im Karussell statt den Textcursor zu
-            // bewegen – im Suchfeld steht ohnehin nur ein Filterwort.
-            // Mit Strg waehlen sie den Stil des markierten Bilds.
-            Keys.onLeftPressed: event => {
-                if (event.modifiers & Qt.ControlModifier)
-                    panel.cycleStyle(-1);
-                else
-                    walls.item?.moveBy(-1);
-            }
-            Keys.onRightPressed: event => {
-                if (event.modifiers & Qt.ControlModifier)
-                    panel.cycleStyle(1);
-                else
-                    walls.item?.moveBy(1);
-            }
-            // Mit offener Sektion wechseln Hoch/Runter die Reihe
-            Keys.onUpPressed: panel.sectionOpen ? panel.focusRow("section") : walls.item?.moveBy(-1)
-            Keys.onDownPressed: panel.sectionOpen ? panel.focusRow("section") : walls.item?.moveBy(1)
-            Keys.onTabPressed: walls.item?.moveBy(1)
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_W && (event.modifiers & Qt.ControlModifier)) {
-                    panel.cycleSection();
-                    event.accepted = true;
-                }
-            }
-
-            Text {
-                anchors.fill: parent
-                visible: search.text === ""
-                text: I18n.tr("Wallpaper suchen…")
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-                font: search.font
-                verticalAlignment: Text.AlignVCenter
+        onEscapePressed: LauncherState.close()
+        onSubmitted: walls.item?.apply()
+        // Mit offener Sektion wechseln Hoch/Runter die Reihe
+        onUpPressed: panel.sectionOpen ? panel.focusRow("section") : walls.item?.moveBy(-1)
+        onDownPressed: panel.sectionOpen ? panel.focusRow("section") : walls.item?.moveBy(1)
+        onLeftPressed: walls.item?.moveBy(-1)
+        onRightPressed: walls.item?.moveBy(1)
+        onTabPressed: walls.item?.moveBy(1)
+        onKeyPressed: event => {
+            if (event.key === Qt.Key_W && (event.modifiers & Qt.ControlModifier)) {
+                panel.cycleSection();
+                event.accepted = true;
             }
         }
 
         // Ein Knopf je Plugin-Sektion (auf-/zuklappen); die offene bleibt
         // getoent. Ohne Plugins ist die Reihe leer und nimmt keinen Platz.
-        Row {
-            id: sectionButtons
+        Repeater {
+            model: panel.sections
 
-            anchors {
-                right: shuffleButton.left
-                rightMargin: 4
-                verticalCenter: parent.verticalCenter
-            }
-            spacing: 4
+            IconButton {
+                required property var modelData
 
-            Repeater {
-                model: panel.sections
-
-                delegate: Rectangle {
-                    id: sectionButton
-
-                    required property var modelData
-
-                    readonly property bool open: panel.openSection === sectionButton.modelData.pluginId
-
-                    width: 32
-                    height: 32
-                    radius: height / 2
-                    color: sectionButton.open ? Colors.alpha(Colors.primary, sectionArea.containsMouse ? 0.28 : 0.18)
-                        : sectionArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
-
-                    Behavior on color {
-                        ColorAnimation { duration: 90 }
-                    }
-
-                    MouseArea {
-                        id: sectionArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: panel.toggleSection(sectionButton.modelData.pluginId)
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: sectionButton.modelData.icon
-                        font.family: "Material Symbols Outlined"
-                        font.pixelSize: 17
-                        color: sectionButton.open || sectionArea.containsMouse ? Colors.primary : Colors.fgSurfaceVariant
-                    }
-                }
+                icon: modelData.icon
+                active: panel.openSection === modelData.pluginId
+                onClicked: panel.toggleSection(modelData.pluginId)
             }
         }
-
-        // Zufallsbild – das Gegenstueck zum Favoriten-Stern im Launcher
-        Rectangle {
-            id: shuffleButton
-
-            anchors {
-                right: parent.right
-                rightMargin: 10
-                verticalCenter: parent.verticalCenter
-            }
-            width: 32
-            height: 32
-            radius: height / 2
-            color: shuffleArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
-
-            Behavior on color {
-                ColorAnimation { duration: 90 }
-            }
-
-            MouseArea {
-                id: shuffleArea
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    Wallpapers.random();
-                    LauncherState.close();
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: "shuffle"
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 17
-                color: shuffleArea.containsMouse ? Colors.primary : Colors.fgSurfaceVariant
-            }
-        }
-    }
-
-    Rectangle {
-        id: separator
-
-        anchors {
-            top: searchRow.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: 1
-        color: Colors.alpha(Colors.outline, 0.35)
     }
 
     // ---- Karussell ----
@@ -411,7 +243,7 @@ Item {
         id: listWrapper
 
         anchors {
-            top: separator.bottom
+            top: searchRow.bottom
             left: parent.left
             right: parent.right
         }
@@ -437,7 +269,7 @@ Item {
 
             sourceComponent: WallpaperList {
                 imageWidth: panel.imageWidth
-                query: search.text
+                query: searchRow.text
                 focused: !panel.sectionFocused
                 onApplied: LauncherState.close()
                 onWheeled: panel.focusRow("local")
@@ -459,7 +291,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - 32
             visible: walls.item !== null && Wallpapers.loaded && walls.item.entries.length === 0
-            text: search.text.trim() !== "" ? I18n.tr("Keine Treffer")
+            text: searchRow.text.trim() !== "" ? I18n.tr("Keine Treffer")
                 : I18n.tr("Keine Wallpaper gefunden")
             color: Colors.fgSurfaceVariant
             font.family: Config.font
@@ -469,181 +301,8 @@ Item {
         }
     }
 
-    Rectangle {
-        id: separator2
-
-        anchors {
-            top: listWrapper.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: 1
-        color: Colors.alpha(Colors.outline, 0.35)
-    }
-
-    // ---- Stil ----
-    // Wie aus dem markierten Bild die Palette wird. Ein Klick legt den Stil
-    // fuer dieses Bild fest (beim aktuellen faerbt es gleich um, sonst zeigt
-    // die Vorschau ihn); "auto" rechnet ihn aus der Farbigkeit aus, der
-    // ausgerechnete Stil ist dann nur mit einem Punkt markiert. Strg+Pfeile im
-    // Suchfeld schalten durch. Wirkt nur beim dynamischen Schema – sonst bleibt
-    // die Reihe mit Hinweis sichtbar, aber zurueckgenommen (wie in der
-    // Theme-Auswahl).
-    Item {
-        id: styleRow
-
-        anchors {
-            top: separator2.bottom
-            left: parent.left
-            right: parent.right
-        }
-        readonly property bool relevant: Themes.currentName === "dynamic"
-        height: styleRow.relevant ? 46 : 58
-
-        Text {
-            id: lockedHint
-
-            visible: !styleRow.relevant
-            anchors {
-                top: parent.top
-                topMargin: 6
-                left: parent.left
-                right: parent.right
-            }
-            text: I18n.tr("Stile nur mit Schema „Dynamisch“")
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 11
-            horizontalAlignment: Text.AlignHCenter
-        }
-
-        Text {
-            id: styleIcon
-
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                verticalCenter: chips.verticalCenter
-            }
-            text: "palette"
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 19
-            color: Colors.primary
-        }
-
-        // Die Chips behalten ihre natuerliche Breite, der Abstand dazwischen
-        // verteilt den Rest (wie in ThemePanel.qml)
-        Row {
-            id: chips
-
-            anchors {
-                left: styleIcon.right
-                leftMargin: 14
-                right: parent.right
-                rightMargin: 14
-                bottom: parent.bottom
-                bottomMargin: styleRow.relevant ? 9 : 8
-            }
-
-            property var widths: ({})
-            readonly property real naturalWidth: {
-                let sum = 0;
-                for (const key in chips.widths)
-                    sum += chips.widths[key];
-                return sum;
-            }
-
-            function report(index: int, width: real): void {
-                const next = Object.assign({}, chips.widths);
-                next[index] = width;
-                chips.widths = next;
-            }
-
-            spacing: Math.max(4, (chips.width - chips.naturalWidth) / (panel.styles.length - 1))
-
-            Repeater {
-                model: panel.styles
-
-                delegate: Rectangle {
-                    id: chip
-
-                    required property int index
-                    required property var modelData
-
-                    readonly property bool selected: panel.pinnedStyle === chip.modelData.name
-                    // Bei "auto": der Stil, den das Bild tatsaechlich bekommt
-                    readonly property bool resolved: panel.pinnedStyle === "auto"
-                        && panel.resolvedStyle === chip.modelData.name
-
-                    implicitWidth: chipContent.implicitWidth + 20
-                    implicitHeight: 28
-
-                    onImplicitWidthChanged: chips.report(chip.index, chip.implicitWidth)
-                    Component.onCompleted: chips.report(chip.index, chip.implicitWidth)
-
-                    radius: height / 2
-                    color: !styleRow.relevant ? "transparent"
-                        : chip.selected ? Colors.primary
-                        : chipArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08)
-                        : Colors.alpha(Colors.fgSurface, 0.04)
-
-                    Behavior on color {
-                        ColorAnimation { duration: 120 }
-                    }
-
-                    Row {
-                        id: chipContent
-
-                        anchors.centerIn: parent
-                        spacing: 5
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: chip.modelData.icon
-                            font.family: "Material Symbols Outlined"
-                            font.pixelSize: 14
-                            color: !styleRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
-                                : chip.selected ? Colors.fgPrimary
-                                : Colors.fgSurfaceVariant
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: chip.modelData.name
-                            font.family: Config.font
-                            font.pixelSize: 11
-                            color: !styleRow.relevant ? Colors.alpha(Colors.fgSurfaceVariant, 0.5)
-                                : chip.selected ? Colors.fgPrimary
-                                : Colors.fgSurfaceVariant
-                        }
-
-                        // Der von "auto" gewaehlte Stil – nur ein Punkt, kein
-                        // zweiter aktiver Chip
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: styleRow.relevant && chip.resolved && !chip.selected
-                            width: 6
-                            height: 6
-                            radius: 3
-                            color: Colors.primary
-                        }
-                    }
-
-                    MouseArea {
-                        id: chipArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: styleRow.relevant ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: if (styleRow.relevant) panel.pickStyle(chip.modelData.name)
-                    }
-                }
-            }
-        }
-    }
-
     // ---- Plugin-Sektion ----
-    // Der aufklappbare Bereich unter der Stil-Reihe. Die Hoehe des Panels
+    // Der aufklappbare Bereich unter der lokalen Reihe. Die Hoehe des Panels
     // springt sofort, die Notch zieht per Morph nach und schneidet so lange
     // ab – deshalb bleibt die Sektion beim Zuklappen stehen, bis sie
     // ausgeblendet ist, sonst schrumpft die Karte ueber leerem Grund. Erst
@@ -653,7 +312,7 @@ Item {
         id: separator3
 
         anchors {
-            top: styleRow.bottom
+            top: listWrapper.bottom
             left: parent.left
             right: parent.right
         }
