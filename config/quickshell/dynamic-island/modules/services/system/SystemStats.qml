@@ -75,15 +75,16 @@ Singleton {
     }
 
     function refresh(): void {
+        if (root.cpuName === "" && !nameProc.running)
+            nameProc.running = true;
         if (!poll.running)
             poll.running = true;
     }
 
-    // Einmalig: der Prozessorname, gekuerzt um die ueblichen Floskeln
+    // Einmalig beim ersten Bedarf: der Prozessorname, gekuerzt um die ueblichen Floskeln
     Process {
         id: nameProc
 
-        running: true
         command: ["sh", "-c", "grep -m1 'model name' /proc/cpuinfo | cut -d: -f2"]
 
         stdout: StdioCollector {

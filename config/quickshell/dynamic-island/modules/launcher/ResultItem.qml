@@ -94,7 +94,7 @@ Rectangle {
         // Icon" – die Zeile der Aktionen blieb links leer, weil die
         // Material-Symbols-Alternative darunter nie sichtbar wurde.
         readonly property string iconPath: item.isCommand || !item.modelData.icon
-            ? "" : Quickshell.iconPath(item.modelData.icon, "application-x-executable")
+            ? "" : LauncherState.iconPathFor(item.modelData.icon)
 
         implicitSize: 26
         source: icon.iconPath

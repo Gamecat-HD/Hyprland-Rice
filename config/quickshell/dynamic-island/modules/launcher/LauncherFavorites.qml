@@ -10,9 +10,15 @@ Singleton {
     id: root
 
     readonly property var ids: adapter.ids
+    readonly property var idSet: {
+        const set = {};
+        for (const id of root.ids)
+            set[id] = true;
+        return set;
+    }
 
     function isFavorite(id: string): bool {
-        return root.ids.includes(id);
+        return root.idSet[id] === true;
     }
 
     function toggle(id: string): void {

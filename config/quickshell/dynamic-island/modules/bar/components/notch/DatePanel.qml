@@ -42,8 +42,15 @@ Item {
     // Verschiebung gegenüber heute, in Tagen. Die Notch setzt das beim
     // Zuklappen zurück.
     property int dayOffset: 0
-
-    readonly property date today: dateSource.date
+    // Kommt von der Uhr der Notch (spart eine zweite SystemClock je Monitor).
+    // Ueber den Tages-Schluessel entkoppelt, damit die 17 Tages-Spalten nur
+    // um Mitternacht neu rechnen statt jede Minute.
+    property date currentDate: new Date()
+    readonly property string todayKey: `${panel.currentDate.getFullYear()}-${panel.currentDate.getMonth()}-${panel.currentDate.getDate()}`
+    readonly property date today: {
+        const p = panel.todayKey.split("-");
+        return new Date(Number(p[0]), Number(p[1]), Number(p[2]));
+    }
     readonly property date focusDay: panel.addDays(today, dayOffset)
 
     // Von aussen einstellbar: die angedockte Notch ist breiter und zeigt mehr Tage
@@ -95,11 +102,6 @@ Item {
         to: 0
         duration: 180
         easing.type: Easing.OutCubic
-    }
-
-    SystemClock {
-        id: dateSource
-        precision: SystemClock.Minutes   // reicht, um den Tageswechsel mitzubekommen
     }
 
     // ---- Gesten ----

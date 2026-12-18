@@ -41,13 +41,50 @@ Singleton {
     // 330 ms, alle Zeilen flackerten mit ihrem Intro). Darum kurz nach dem
     // Start vorwaermen und Aenderungen 80 ms sammeln.
     property var apps: []
+    // Vorberechneter Such-Index (ohne noDisplay, alphabetisch sortiert,
+    // Kleinschreibung vorgebaut) – Oeffnen und Tippen sparen toLowerCase/join/sort
+    property var indexedApps: []
+    property var iconCache: ({})
     property bool appsWarm: false
+
+    function rebuildAppIndex(list: var): void {
+        const indexed = [];
+        for (const entry of list) {
+            if (entry.noDisplay)
+                continue;
+            const name = entry.name ?? "";
+            indexed.push({
+                entry,
+                id: entry.id,
+                name,
+                nameLower: name.toLowerCase(),
+                desc: entry.comment || entry.genericName || "",
+                icon: entry.icon,
+                haystack: [entry.genericName, entry.comment, entry.keywords, entry.id].join(" ").toLowerCase()
+            });
+        }
+        indexed.sort((a, b) => a.name.localeCompare(b.name));
+        root.iconCache = ({});
+        root.apps = list;
+        root.indexedApps = indexed;
+    }
+
+    function iconPathFor(icon: string): string {
+        if (!icon)
+            return "";
+        const hit = root.iconCache[icon];
+        if (hit !== undefined)
+            return hit;
+        const path = Quickshell.iconPath(icon, "application-x-executable");
+        root.iconCache[icon] = path;
+        return path;
+    }
 
     function warmApps(): void {
         if (root.appsWarm)
             return;
         root.appsWarm = true;
-        root.apps = DesktopEntries.applications.values.slice();
+        root.rebuildAppIndex(DesktopEntries.applications.values.slice());
     }
 
     Timer {
@@ -60,7 +97,7 @@ Singleton {
         id: appsSettle
 
         interval: 80
-        onTriggered: root.apps = DesktopEntries.applications.values.slice()
+        onTriggered: root.rebuildAppIndex(DesktopEntries.applications.values.slice())
     }
 
     Connections {
