@@ -48,7 +48,61 @@ Singleton {
         }
     }
 
+    // Das eigene Fenster (Titel aus SettingsWindow.qml / rice.lua)
+    function settingsToplevel(): var {
+        for (const t of Hyprland.toplevels.values) {
+            const o = t.lastIpcObject ?? {};
+            const title = (t.title ?? "") || (o.title ?? "");
+            if (title === "dynamic-island-settings")
+                return t;
+        }
+        return null;
+    }
+
+    function addressOf(t: var): string {
+        const a = t?.lastIpcObject?.address ?? "";
+        if (a !== "")
+            return a;
+        const raw = t?.address ?? "";
+        return raw.startsWith("0x") ? raw : `0x${raw}`;
+    }
+
+    // Fokussiert das offene Fenster, auch wenn es auf einem anderen
+    // Workspace liegt (Deep-Links/Show sollen sichtbar wirken)
+    function focusWindow(): bool {
+        const t = root.settingsToplevel();
+        if (!t)
+            return false;
+        const addr = root.addressOf(t);
+        if (addr === "" || addr === "0x")
+            return false;
+        Hyprland.dispatch(Hyprland.usingLua
+            ? `hl.dsp.focus({ window = "address:${addr}" })`
+            : `focuswindow address:${addr}`);
+        return true;
+    }
+
+    // Liegt das Fenster sichtbar auf dem aktiven Workspace des fokussierten
+    // Monitors? Nur dann schliesst toggle es, sonst holt es es nach vorn.
+    function visibleOnActive(): bool {
+        const t = root.settingsToplevel();
+        if (!t)
+            return false;
+        const o = t.lastIpcObject ?? {};
+        if (o.hidden === true || o.mapped === false)
+            return false;
+        const ws = t.workspace ?? o.workspace ?? null;
+        const active = Hyprland.focusedMonitor?.activeWorkspace ?? null;
+        if (!ws || !active)
+            return false;
+        return ws.name === active.name || (ws.id !== undefined && ws.id === active.id);
+    }
+
     function show(target: ShellScreen): void {
+        if (root.open) {
+            root.focusWindow();
+            return;
+        }
         root.screen = target;
         root.open = true;
     }
@@ -58,10 +112,14 @@ Singleton {
     }
 
     function toggle(target: ShellScreen): void {
-        if (root.open)
-            root.close();
-        else
+        if (!root.open) {
             root.show(target);
+            return;
+        }
+        if (root.visibleOnActive())
+            root.close();
+        else if (!root.focusWindow())
+            root.close();
     }
 
     function focusedScreen(): ShellScreen {

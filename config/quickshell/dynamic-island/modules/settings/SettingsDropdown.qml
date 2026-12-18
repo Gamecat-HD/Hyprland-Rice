@@ -28,18 +28,37 @@ Rectangle {
     readonly property bool menuOpen: menu.visible
     // Zusaetzliche Eintraege unter einer Trennlinie (z.B. "Benutzerdefiniert")
     property var extraEntries: []
+    // Stil-Vorschau je Eintrag (Config.meta `preview`, z.B. "clock")
+    property string entryPreview: ""
     property real maxWidth: 240
     signal picked(var value)
 
-    readonly property string currentLabel: drop.current === undefined || drop.current === null ? "" : drop.labelOf(drop.current)
+    readonly property bool hasEntries: drop.options.length > 0 || drop.extraEntries.length > 0
+    readonly property string currentLabel: {
+        const raw = drop.current === undefined || drop.current === null ? "" : drop.labelOf(drop.current);
+        const text = raw === undefined || raw === null ? "" : String(raw);
+        return text === "" ? "—" : text;
+    }
 
     implicitWidth: Math.min(drop.maxWidth, valueText.implicitWidth + 44)
     implicitHeight: 30
     radius: 8
-    opacity: enabled ? 1 : 0.4
+    enabled: drop.hasEntries
+    opacity: drop.enabled && drop.hasEntries ? 1 : 0.4
     color: menu.opened ? Colors.alpha(Colors.fgSurface, 0.12)
          : dropHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1)
          : Colors.alpha(Colors.fgSurface, 0.06)
+    border.width: drop.activeFocus ? 1 : 0
+    border.color: Colors.alpha(Colors.primary, 0.5)
+    activeFocusOnTab: drop.enabled && drop.hasEntries
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            if (!menu.opened)
+                menu.open();
+            event.accepted = true;
+        }
+    }
 
     Behavior on color {
         ColorAnimation { duration: 120 }
@@ -84,11 +103,11 @@ Rectangle {
     HoverHandler {
         id: dropHover
 
-        cursorShape: drop.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        cursorShape: drop.enabled && drop.hasEntries ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
 
     TapHandler {
-        enabled: drop.enabled
+        enabled: drop.enabled && drop.hasEntries
         onTapped: menu.opened ? menu.close() : menu.open()
     }
 
@@ -99,6 +118,8 @@ Rectangle {
         minWidth: drop.width
         entries: drop.options.map(v => ({
             text: drop.labelOf(v),
+            value: v,
+            preview: drop.entryPreview,
             current: String(v) === String(drop.current),
             font: drop.fontOf ? drop.fontOf(v) : undefined,
             icon: drop.iconOf ? drop.iconOf(v) : undefined,
