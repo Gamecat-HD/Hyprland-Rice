@@ -7,20 +7,17 @@ import qs
 import qs.modules.services.config
 
 // Eine Zeile der Warteschlange im ausgeklappten Medien-Menue: kleines
-// rundes Cover, darueber eine Bildunterschrift ("Zuvor" / "Als Naechstes"),
-// dann Titel und Interpret. Ein Klick springt dorthin.
+// rundes Cover, dann Titel und Interpret. Ein Klick springt dorthin.
 //
-// `track` ist ein Eintrag aus MediaQueue (title/artist/art/queued), `art`
+// `track` ist ein Eintrag aus MediaQueue (title/artist/art), `art`
 // kommt dort schon als file:// oder "" (noch nicht geladen) an.
 //
-// Kompakt (`compact: true`, in der aufgeklappten Liste): kleineres Cover,
-// keine Bildunterschrift, dafuer links die Position in der Warteschlange.
-// Der "Warteschlange"-Hinweis rueckt dann neben den Titel.
+// Kompakt (`compact: true`, in der aufgeklappten Liste): kleineres Cover
+// und links die Position in der Warteschlange.
 Item {
     id: row
 
     required property var track
-    property string caption: ""
     // Grundfarbe der Karte, davon setzt sich der Hover ab (siehe MediaPanel)
     property color tint: Colors.background
     property real artSize: row.compact ? 26 : 34
@@ -33,7 +30,6 @@ Item {
     readonly property string title: row.track?.title ?? ""
     readonly property string artist: row.track?.artist ?? ""
     readonly property string art: row.track?.art ?? ""
-    readonly property bool queued: row.track?.queued ?? false
 
     Layout.fillWidth: true
     Layout.preferredHeight: row.artSize + (row.compact ? 6 : 8)
@@ -147,54 +143,21 @@ Item {
             }
         }
 
-        // ---- Bildunterschrift, Titel, Interpret ----
+        // ---- Titel, Interpret ----
         ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             spacing: 0
 
-            RowLayout {
-                visible: !row.compact
+            Text {
+                font.family: Config.font
                 Layout.fillWidth: true
-                spacing: 6
 
-                Text {
-                    font.family: Config.font
-                    text: row.caption
-                    color: Colors.alpha(Colors.fgSurfaceVariant, 0.75)
-                    font.pixelSize: 9
-                    font.weight: Font.DemiBold
-                }
-
-                // Von Hand in die Warteschlange gelegt – kleiner Hinweis in
-                // der Akzentfarbe, damit man es von der Playlist unterscheidet
-                QueueTag {
-                    visible: row.queued && !row.compact
-                }
-
-                Item { Layout.fillWidth: true }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
-                Text {
-                    font.family: Config.font
-                    Layout.fillWidth: true
-
-                    text: row.title
-                    color: Colors.fgBackground
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                // Kompakt gibt es keine Bildunterschrift – der Hinweis
-                // sitzt dann neben dem Titel
-                QueueTag {
-                    visible: row.queued && row.compact
-                }
+                text: row.title
+                color: Colors.fgBackground
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
 
             Text {
