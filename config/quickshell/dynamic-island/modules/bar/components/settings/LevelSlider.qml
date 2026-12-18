@@ -43,8 +43,13 @@ Rectangle {
     clip: true
 
     function adjustAt(x: real): void {
+        // Der Details-Pfeil verdeckt die letzten Pixel der Spur: ein Klick
+        // dicht davor rastet auf 100 % ein, sonst waere voll nur per Ziehen
+        // erreichbar
+        const edge = root.width - root.detailsReserve;
+        const px = root.detailsReserve > 0 && x >= edge - 8 ? root.width : x;
         // Umkehrung von fillWidth: die Kante der Fuellung folgt dem Zeiger
-        root.adjusted(Math.max(0, Math.min(1, (x - root.height) / (root.width - root.height))));
+        root.adjusted(Math.max(0, Math.min(1, (px - root.height) / (root.width - root.height))));
     }
 
     // ---- Fuellung ----
@@ -162,10 +167,15 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         preventStealing: true
-        onPressed: mouse => root.adjustAt(mouse.x)
+        // mouse.x zaehlt ab dem linken Rand der MouseArea, die wegen
+        // leftMargin (iconReserve) erst hinter dem Symbol beginnt – adjustAt
+        // rechnet aber in Kachel-Koordinaten, also inputArea.x dazuzaehlen.
+        // 100 % liegt unter dem Details-Pfeil (rightMargin): per Ziehen
+        // erreichbar, die Position wird auch ausserhalb weitergemeldet.
+        onPressed: mouse => root.adjustAt(mouse.x + inputArea.x)
         onPositionChanged: mouse => {
             if (pressed)
-                root.adjustAt(mouse.x);
+                root.adjustAt(mouse.x + inputArea.x);
         }
     }
 

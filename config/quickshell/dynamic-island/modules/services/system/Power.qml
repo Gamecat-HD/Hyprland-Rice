@@ -394,4 +394,20 @@ Singleton {
     function setProfile(value: int): void {
         PowerProfiles.profile = value;
     }
+
+    // Laeuft power-profiles-daemon ueberhaupt? Quickshell verraet das nicht
+    // (ohne Daemon steht `profile` einfach auf einem Standardwert), also
+    // einmal beim Start ueber D-Bus nachfragen – reines Lesen, aendert nichts.
+    // Exit-Code 0 = der Dienst antwortet. Auch am Desktop ohne Akku sinnvoll.
+    property bool profilesAvailable: false
+
+    Process {
+        id: profilesCheck
+
+        command: ["timeout", "5", "busctl", "--system", "get-property",
+                  "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+                  "org.freedesktop.UPower.PowerProfiles", "ActiveProfile"]
+        running: true
+        onExited: code => root.profilesAvailable = code === 0
+    }
 }

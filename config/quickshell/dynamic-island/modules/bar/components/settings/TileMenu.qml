@@ -26,9 +26,11 @@ Rectangle {
     border.width: 1
     border.color: Colors.outlineVariant
 
-    // Eigene Trefferflaeche, damit Klicks nicht zu den Kacheln darunter fallen
+    // Eigene Trefferflaeche, damit Klicks nicht zu den Kacheln darunter fallen –
+    // und das Mausrad auch nicht (sonst verstellte es den Regler darunter)
     MouseArea {
         anchors.fill: parent
+        onWheel: wheel => wheel.accepted = true
     }
 
     HoverHandler {

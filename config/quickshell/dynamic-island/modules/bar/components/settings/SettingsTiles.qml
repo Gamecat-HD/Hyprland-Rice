@@ -595,10 +595,14 @@ ColumnLayout {
 
             tapEnabled: false
             trailing: 38
-            icon: Vpn.connected ? "vpn_key" : "vpn_key_off"
+            // Waehrend des Schaltens der Stand davor (kein optimistisches
+            // "Verbunden"), gedimmt bis der Befehl fertig ist
+            readonly property bool wasConnected: Vpn.switching !== "" ? Vpn.switching === "disconnect" : Vpn.connected
+            icon: vpnTile.wasConnected ? "vpn_key" : "vpn_key_off"
             title: Vpn.providerName
             subtitle: Vpn.statusText
-            active: Vpn.connected
+            active: vpnTile.wasConnected
+            opacity: Vpn.switching !== "" ? 0.6 : 1
             onToggled: Vpn.toggle()
 
             TapHandler {
@@ -652,7 +656,13 @@ ColumnLayout {
                     action: () => Vpn.selectProvider(p.id)
                 })).concat([
                     { separator: true },
-                    { text: I18n.tr("Eigenen Anbieter hinzufügen…"), icon: "add", action: () => SettingsState.openPage("vpn", {}) }
+                    // Vpn.requestAdd: der VpnEditor klappt beim Entstehen gleich das
+                    // Formular auf ({ add: true } erreicht ihn ueber pageArgs nicht,
+                    // die gehen nur an Plugin-Seiten)
+                    { text: I18n.tr("Eigenen Anbieter hinzufügen…"), icon: "add", action: () => {
+                        Vpn.requestAdd();
+                        SettingsState.openPage("vpn", { add: true });
+                    } }
                 ])
                 onHoveredChanged: root.vpnMenuHovered = hovered
                 onPicked: root.vpnMenuOpen = false
@@ -732,7 +742,8 @@ ColumnLayout {
                     { sec: 0, text: I18n.tr("Unendlich") }
                 ].map(d => ({
                     text: d.text,
-                    current: root.sleepDurationSec === d.sec,
+                    // Haken nur, solange No-Sleep laeuft – sonst ist keine Dauer aktiv
+                    current: root.noSleep && root.sleepDurationSec === d.sec,
                     action: () => SessionModes.pickDuration(d.sec)
                 }))
                 onHoveredChanged: root.sleepMenuHovered = hovered
@@ -864,20 +875,21 @@ ColumnLayout {
     Component {
         id: powerComponent
 
-        // Nur mit Systemakku waehlbar (Laptop) – am Desktop gesperrt und
-        // gedimmt, mit Hinweis statt Profilname
+        // Waehlbar, sobald power-profiles-daemon antwortet – auch am Desktop
+        // ohne Akku. Ohne Daemon gesperrt und gedimmt, mit Hinweis statt
+        // Profilname
         Tile {
             id: powerTile
 
             readonly property var current: Power.profiles.find(p => p.value === Power.profile) ?? Power.profiles[1]
-            readonly property bool usable: Power.hasSystemBattery
+            readonly property bool usable: Power.profilesAvailable
             // Ohne Leistungsprofil (Treiber bietet keins) nur die beiden anderen
             readonly property var choices: Power.hasPerformance ? Power.profiles
                 : Power.profiles.filter(p => p.value !== PowerProfile.Performance)
 
             icon: current.icon
             title: I18n.tr("Energie")
-            subtitle: usable ? current.label : I18n.tr("Nur mit Akku")
+            subtitle: usable ? current.label : I18n.tr("Nicht verfügbar")
             active: usable && Power.profile !== PowerProfile.Balanced
             tapEnabled: usable
             opacity: usable ? 1 : 0.45

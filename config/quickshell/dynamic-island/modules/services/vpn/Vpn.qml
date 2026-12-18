@@ -82,7 +82,16 @@ Singleton {
     readonly property bool warpAvailable: root.tools["warp-cli"] === true
 
     readonly property bool connected: statusProc.status === "Connected"
+    // Laufendes Schalten: "connect" | "disconnect" | "" – die Kachel zeigt
+    // dann "Verbindet …"/"Trennt …" statt des optimistischen Status und ist
+    // gedimmt (weitere Klicks verpuffen, siehe toggle)
+    readonly property string switching: connectProc.running ? "connect" : disconnectProc.running ? "disconnect" : ""
+    // Code und Ausgabe eines Fehlschlags stehen im Editor (lastError) und in
+    // der Benachrichtigung, hier nur kurz "Fehlgeschlagen"
     readonly property string statusText: !root.available ? (root.toolsChecked ? I18n.tr("Nicht installiert") : I18n.tr("Nicht bereit"))
+                                                : root.switching === "connect" ? I18n.tr("Verbindet …")
+                                                : root.switching === "disconnect" ? I18n.tr("Trennt …")
+                                                : root.lastError !== "" ? I18n.tr("Fehlgeschlagen")
                                                 : connected ? I18n.tr("Verbunden")
                                                 : statusProc.status === "Disconnected" ? I18n.tr("Getrennt")
                                                 : I18n.tr("Nicht bereit")
@@ -113,10 +122,11 @@ Singleton {
 
     function commandFor(vpnProvider: string, action: string): list<string> {
         const def = root.definition(vpnProvider) ?? root.builtins[0];
-        if (def.builtin)
-            return [def.bin, action];
         // Status mit Zeitlimit: ein haengender Befehl blockierte sonst
-        // statusProc fuer immer (running = true bewirkt dann nichts mehr)
+        // statusProc fuer immer (running = true bewirkt dann nichts mehr) –
+        // das gilt fuer die eingebauten CLIs genauso
+        if (def.builtin)
+            return action === "status" ? ["timeout", "15", def.bin, action] : [def.bin, action];
         if (action === "status")
             return ["timeout", "15", "sh", "-c", String(def[action] ?? "")];
         return ["sh", "-c", String(def[action] ?? "")];
@@ -144,6 +154,23 @@ Singleton {
         }
     }
 
+    // Fuer das Formular: Fehlermeldung eines ungueltigen Regex, "" = in Ordnung
+    // (matches() verschluckt den Fehler und meldet nur "nicht verbunden")
+    function regexError(pattern: string): string {
+        if (pattern.trim() === "")
+            return "";
+        try {
+            new RegExp(pattern, "i");
+            return "";
+        } catch (e) {
+            return String(e.message ?? e);
+        }
+    }
+
+    // Bis wann die Auto-Erkennung (applyDetectedProvider) nach einer
+    // Auswahl von Hand ruht – siehe selectProvider
+    property double detectPausedUntil: 0
+
     function selectProvider(vpnProvider: string): void {
         if (vpnProvider === root.provider || !root.definition(vpnProvider))
             return;
@@ -152,6 +179,17 @@ Singleton {
         if (root.connected)
             Quickshell.execDetached(root.commandFor(root.provider, "disconnect"));
 
+        // Der alte Anbieter gilt ab jetzt als getrennt: sonst saehe die
+        // Auto-Erkennung mit dem alten Stand (WARP verbunden) "genau einer
+        // verbunden" und stellte sofort wieder auf ihn zurueck. Zusaetzlich
+        // kurz Ruhe, bis das Trennen wirklich durch ist.
+        if (root.provider === "cloudflare")
+            root.warpConnected = false;
+        else if (root.provider === "nordvpn")
+            root.nordConnected = false;
+        root.detectPausedUntil = Date.now() + 20000;
+        root.lastError = "";
+
         Config.set("vpn", "provider", vpnProvider);
     }
 
@@ -159,6 +197,8 @@ Singleton {
     // wechselt die Anzeige dorthin. Ein eigener Anbieter bleibt gewaehlt.
     function applyDetectedProvider(): void {
         if (!root.nordStatusReady || !root.warpStatusReady || !root.builtin)
+            return;
+        if (Date.now() < root.detectPausedUntil)
             return;
 
         if (warpConnected && !nordConnected && root.provider !== "cloudflare")
@@ -183,9 +223,16 @@ Singleton {
     }
 
     function refreshStatus(): void {
-        if (root.available && (root.builtin || root.current.status.trim() !== ""))
-            statusProc.running = true;
-        else if (root.available && !root.builtin)
+        if (root.available && (root.builtin || root.current.status.trim() !== "")) {
+            // Laeuft noch eine Abfrage (evtl. mit altem Befehl oder fuer den
+            // vorigen Anbieter), danach gleich noch einmal
+            if (statusProc.running) {
+                statusProc.again = true;
+            } else {
+                statusProc.forProvider = root.provider;
+                statusProc.running = true;
+            }
+        } else if (root.available && !root.builtin)
             // Eigener Anbieter ohne Status-Befehl: der zuletzt geschaltete
             // Zustand gilt (sonst fiele er nach 5 s auf "unbekannt" und
             // toggle() koennte nie trennen), anfangs "getrennt"
@@ -194,24 +241,59 @@ Singleton {
             statusProc.status = "Unknown";
     }
 
+    // Letzter Fehlschlag von Verbinden/Trennen: Ausgabe des Befehls (oder
+    // nur der Exit-Code), "" = keiner. Kachel und Editor zeigen ihn an; er
+    // verschwindet beim naechsten Schalten, Anbieterwechsel oder einer
+    // echten Statusaenderung.
+    property string lastError: ""
+    property int lastErrorCode: 0
+
     function toggle(): void {
         if (!root.available) {
             console.warn("VPN (" + providerName + "): CLI nicht installiert");
             return;
         }
+        // Noch unterwegs: ein zweiter Klick wuerde nur den Anzeigestatus kippen
+        if (connectProc.running || disconnectProc.running)
+            return;
+        root.lastError = "";
         if (connected) {
             console.log("VPN (" + providerName + "): disconnecting...");
+            // Optimistisch umschalten – bei Fehler nimmt onExited es zurueck
+            disconnectProc.before = statusProc.status;
+            disconnectProc.forProvider = root.provider;
             statusProc.status = "Disconnected";
             disconnectProc.command = root.commandFor(root.provider, "disconnect");
             disconnectProc.running = true;
         } else {
             console.log("VPN (" + providerName + "): connecting...");
+            connectProc.before = statusProc.status;
+            connectProc.forProvider = root.provider;
             statusProc.status = "Connected";
             connectProc.command = root.commandFor(root.provider, "connect");
             connectProc.running = true;
         }
 
         refreshTimer.restart();
+    }
+
+    // Ende von connectProc/disconnectProc: Exit-Code != 0 heisst
+    // fehlgeschlagen – Status zuruecknehmen, Fehler merken, melden und den
+    // echten Stand nachlesen
+    function finishSwitch(proc: var, out: string, code: int): void {
+        if (code === 0 || proc.forProvider !== root.provider)
+            return;
+        const text = out.trim();
+        console.warn("VPN (" + root.providerName + "): Befehl fehlgeschlagen, Code " + code + (text !== "" ? ": " + text : ""));
+        // Ohne "Verbunden/Getrennt"-Meldung zuruecksetzen – die Fehler-
+        // meldung unten ersetzt sie
+        statusProc._prevStatus = "";
+        statusProc.status = proc.before;
+        root.lastErrorCode = code;
+        root.lastError = text !== "" ? text.split("\n").slice(-3).join("\n") : I18n.tr("Fehlgeschlagen (Code %1)").arg(code);
+        Quickshell.execDetached(["notify-send", "-a", "dynamic-island", root.providerName,
+                                 I18n.tr("Fehlgeschlagen (Code %1)").arg(code)]);
+        root.refreshStatus();
     }
 
     // ---- Eigene Anbieter (Config.vpn.custom) ----
@@ -239,6 +321,26 @@ Singleton {
     function updateCustom(id: string, obj: var): void {
         const list = root.customList.map(c => c.id === id ? root.normaliseCustom(id, obj) : Object.assign({}, c));
         Config.set("vpn", "custom", list);
+        // Geaenderte Befehle/Regex des gewaehlten: Status gleich neu lesen
+        if (id === root.provider)
+            providerRefresh.restart();
+    }
+
+    // "Eigenen Anbieter hinzufuegen…" aus dem Kachel-Menue: Zeitpunkt der
+    // Anforderung. Der VpnEditor entsteht erst mit der Einstellungskarte,
+    // sieht beim Entstehen nach (takeAddRequest) und oeffnet das Formular.
+    // Mit Zeitstempel statt Flag, damit eine nie abgeholte Anforderung nicht
+    // Minuten spaeter noch das Formular aufklappt.
+    property double addRequestedAt: 0
+
+    function requestAdd(): void {
+        root.addRequestedAt = Date.now();
+    }
+
+    function takeAddRequest(): bool {
+        const fresh = root.addRequestedAt > 0 && Date.now() - root.addRequestedAt < 10000;
+        root.addRequestedAt = 0;
+        return fresh;
     }
 
     // Den gewaehlten entfernen: vorher trennen, dann zurueck zu einem
@@ -261,6 +363,7 @@ Singleton {
         if (testProc.running)
             return;
         testProc.pattern = pattern;
+        testProc.serial = root.testSerial;
         // Mit Zeitlimit: ein haengender Befehl liesse "Testen" sonst fuer
         // immer gesperrt (Exit-Code 124 = abgebrochen)
         testProc.command = ["timeout", "10", "sh", "-c", cmd];
@@ -268,7 +371,12 @@ Singleton {
         testProc.running = true;
     }
 
+    // Jedes Leeren zaehlt hoch: ein noch laufender Test, dessen Felder sich
+    // inzwischen geaendert haben, schreibt sein Ergebnis dann nicht mehr
+    property int testSerial: 0
+
     function clearTest(): void {
+        root.testSerial++;
         root.testResult = null;
     }
 
@@ -276,6 +384,7 @@ Singleton {
         id: testProc
 
         property string pattern: ""
+        property int serial: 0
 
         stdout: StdioCollector {
             id: testOut
@@ -284,6 +393,8 @@ Singleton {
             id: testErr
         }
         onExited: (code, exitStatus) => {
+            if (testProc.serial !== root.testSerial)
+                return;
             const text = testOut.text + testErr.text;
             root.testResult = {
                 running: false,
@@ -296,12 +407,37 @@ Singleton {
 
     // ---- Prozesse ----
 
+    // before: Anzeigestatus vor dem optimistischen Umschalten,
+    // forProvider: fuer wen der Befehl lief (Fehler eines inzwischen
+    // abgewaehlten Anbieters setzen den neuen nicht zurueck)
     Process {
         id: connectProc
+
+        property string before: ""
+        property string forProvider: ""
+
+        stdout: StdioCollector {
+            id: connectOut
+        }
+        stderr: StdioCollector {
+            id: connectErr
+        }
+        onExited: (code, exitStatus) => root.finishSwitch(connectProc, connectOut.text + "\n" + connectErr.text, code)
     }
 
     Process {
         id: disconnectProc
+
+        property string before: ""
+        property string forProvider: ""
+
+        stdout: StdioCollector {
+            id: disconnectOut
+        }
+        stderr: StdioCollector {
+            id: disconnectErr
+        }
+        onExited: (code, exitStatus) => root.finishSwitch(disconnectProc, disconnectOut.text + "\n" + disconnectErr.text, code)
     }
 
     Process {
@@ -310,6 +446,10 @@ Singleton {
 
         property string status: ""
         property string _prevStatus: ""   // "" = noch nie gelesen -> keine Boot-Notification
+        // Fuer wen die laufende Abfrage gestartet wurde, und ob danach noch
+        // eine faellig ist (siehe refreshStatus)
+        property string forProvider: ""
+        property bool again: false
 
         // Notification nur bei echten Übergängen zwischen bekannten Zuständen
         onStatusChanged: {
@@ -321,6 +461,8 @@ Singleton {
                 console.log("VPN status changed:", now ? "connected" : "disconnected");
                 Quickshell.execDetached(["notify-send", "-a", "dynamic-island", root.providerName,
                                          now ? I18n.tr("Verbunden") : I18n.tr("Getrennt")]);
+                // Echter Wechsel (auch von aussen): alter Fehler ist erledigt
+                root.lastError = "";
             }
             _prevStatus = status;
         }
@@ -334,6 +476,13 @@ Singleton {
 
         // Die Sammler sind beim Exit komplett (so auch Clipboard/Idle)
         onExited: (code, exitStatus) => {
+            // Ausgabe eines anderen Anbieters bzw. veralteten Befehls: nicht
+            // auswerten, sondern gleich mit dem aktuellen neu fragen
+            if (statusProc.again || statusProc.forProvider !== root.provider) {
+                statusProc.again = false;
+                Qt.callLater(root.refreshStatus);
+                return;
+            }
             const def = root.current;
             statusProc.status = root.parseStatus(def, def.builtin ? collector.text : collector.text + "\n" + errCollector.text, code);
 
@@ -401,7 +550,7 @@ Singleton {
 
     Process {
         id: nordStatusProc
-        command: ["nordvpn", "status"]
+        command: ["timeout", "15", "nordvpn", "status"]
 
         stdout: StdioCollector {
             onStreamFinished: {
@@ -414,7 +563,7 @@ Singleton {
 
     Process {
         id: warpStatusProc
-        command: ["warp-cli", "status"]
+        command: ["timeout", "15", "warp-cli", "status"]
 
         stdout: StdioCollector {
             onStreamFinished: {
@@ -426,6 +575,7 @@ Singleton {
     }
 
     onProviderChanged: {
+        root.lastError = "";
         statusProc.status = "Unknown";
         statusProc._prevStatus = "";
         providerRefresh.restart();
