@@ -208,7 +208,7 @@ return {
 }
 ```
 
-Jeder Monitor bekommt seine eigenen Workspaces 1–10 (in der Leiste als 1–10).
+Jeder Monitor bekommt seine eigenen Workspaces 1–10 (in der Notch als 1–10).
 
 ### 2. Tastatur
 

@@ -82,7 +82,8 @@ Spalten fluchten.
   Neue Einstellung: Vorgabe im Adapter + meta-Eintrag mit `group`.
 - Überschriften nutzen `partTitle()` (Abschnittstitel), nicht `sectionTitle()` –
   Kategorie-Schlüssel wie `lock`/`battery` heißen genauso wie Abschnitte.
-- Notch-Einstellungen (inkl. Insel/Notch-Layout) stehen auf eigener Seite.
+- Notch-Einstellungen stehen auf eigener Seite; die Notch ist das einzige
+  Layout. `meta.requires` verweist nur auf andere Schluessel, nie auf ein Layout.
 - Schrift: Rubik (Vorgabe wie Caelestia, `appearance.font`). Texte nehmen immer
   `Config.font`, große Ziffern/Titel der Widgets `Config.displayFont` – keine
   Schriftnamen fest im QML (Ausnahme: Material Symbols, Monospace).
@@ -150,21 +151,12 @@ Spalten fluchten.
 
 ## Noch nicht nach diesem Stil geprüft
 
-- Plugin-Seiten und Plugin-Gruppen (z. B. Terminal-Looks-Editor, Desktop-Widgets
-  „Auf dem Desktop anordnen“ als Pille mit Symbol).
-- Editoren: VPN, Klänge, Sperrbildschirm-Anordnung, Desktop-Szene,
-  Schnelleinstellungen-Kacheleditor („Zurücksetzen“-Pille), Akkuverlauf
-  (Zeitraum-Chips 24 h/3 Tage/7 Tage/Alles), Tastenkürzel-Seite.
-- Stil-Chip-Reihen in Wallpaper- und Theme-Auswahl (je Symbol + Text);
-  ein Dropdown braucht dort eine Masken-Region in `Bar.qml`.
+- Plugin-Seiten (z. B. Terminal-Looks-Editor).
 - Helligkeit/Lautstärke-Regler (`LevelSlider`, `OsdSlider`): bei hohem Wert
   eine voll helle Pille.
-- Jede Editor-Datei hat eigene Kopien von Toggle/ActionButton/Chip – Kandidat
-  zum Zusammenlegen. Textfelder: `Field` (VpnEditor) und `KbField` könnten
-  `AccountField` nehmen.
-- `StylePreview.qml` (Vorschaubilder für Uhr-/Workspace-/Visualiser-Stil) hat
-  seit den Dropdowns keinen Verwender mehr.
-- Transparenz (`appearance.transparency`) wirkt ohne Blur hinter den Pillen.
+- Textfelder: `Field` (MonitorsEditor) und `KbField` könnten `AccountField`
+  nehmen.
+- Transparenz (`appearance.transparency`) wirkt ohne Blur hinter Karten und Notch.
 - Nie live geklickt: Dropdowns, ⋮-Menüs, Farben-Seite, Zurück-Pfeil.
 
 ## Passwortfelder / pkexec-Dialog (2026-11-21)
