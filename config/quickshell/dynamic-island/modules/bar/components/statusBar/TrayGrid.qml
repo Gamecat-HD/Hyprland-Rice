@@ -10,9 +10,8 @@ import "../wheel.js" as Wheel
 
 // Systemtray als Kachel-Reihe – fuer die Steuerung der Notch (ControlPanel).
 //
-// Jede App ist eine Kachel mit Symbol und Namen, alle in EINER Zeile, die
-// die Breite fuellt. Werden die Kacheln zu schmal fuer den Namen, zeigen sie
-// nur das Symbol; reicht auch das nicht, scrollt die Zeile seitlich:
+// Jede App ist eine Kachel mit ihrem Symbol (ohne Namen), alle in EINER
+// Zeile, die die Breite fuellt; reicht sie nicht, scrollt die Zeile seitlich:
 //   Linksklick     App oeffnen (activate)
 //   Rechtsklick    Menue (eigenes Popup, wie in der Leiste – kein Grab)
 //   Mittelklick    secondaryActivate
@@ -23,14 +22,14 @@ import "../wheel.js" as Wheel
 Item {
     id: root
 
-    property real spacing: 8
+    // Abstand wie im Kachelraster darunter
+    property real spacing: 10
     readonly property real tileHeight: 44
-    // Darunter nur noch das Symbol, und schmaler als minTile wird keine
-    readonly property real labelMinWidth: 96
+    // Schmaler wird keine Kachel
     readonly property real minTile: 44
 
     // Aktive zuerst, dann "braucht Aufmerksamkeit", passive zuletzt; sonst
-    // nach Namen
+    // nach Namen (gezeigt wird er nicht)
     readonly property var items: {
         const rank = item => item.status === Status.NeedsAttention ? 0
                            : item.status === Status.Active ? 1 : 2;
@@ -40,7 +39,6 @@ Item {
     readonly property int count: root.items.length
     readonly property real tileWidth: root.count === 0 ? 0
         : Math.max(root.minTile, (root.width - root.spacing * (root.count - 1)) / root.count)
-    readonly property bool compact: root.tileWidth < root.labelMinWidth
 
     property var currentMenu: null
 
@@ -123,38 +121,15 @@ Item {
                     ColorAnimation { duration: 120 }
                 }
 
-                Row {
-                    anchors {
-                        left: parent.left
-                        leftMargin: root.compact ? (tile.width - 20) / 2 : 14
-                        right: parent.right
-                        rightMargin: root.compact ? 0 : 12
-                        verticalCenter: parent.verticalCenter
-                    }
-                    spacing: 10
+                IconImage {
+                    anchors.centerIn: parent
+                    implicitSize: 20
                     opacity: tile.passive ? 0.55 : 1
+                    source: tile.modelData.icon
+                    scale: tileArea.containsMouse ? 1.1 : 1
 
-                    IconImage {
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitSize: 20
-                        source: tile.modelData.icon
-                        scale: tileArea.containsMouse ? 1.1 : 1
-
-                        Behavior on scale {
-                            NumberAnimation { duration: 140; easing.type: Easing.OutBack }
-                        }
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !root.compact
-                        width: parent.width - 30 - (tile.attention ? 14 : 0)
-                        text: root.nameOf(tile.modelData)
-                        elide: Text.ElideRight
-                        font.family: Config.font
-                        font.pixelSize: 12
-                        font.weight: Font.DemiBold
-                        color: tile.menuOpen ? Colors.primary : Colors.fgBackground
+                    Behavior on scale {
+                        NumberAnimation { duration: 140; easing.type: Easing.OutBack }
                     }
                 }
 
@@ -162,10 +137,9 @@ Item {
                 Rectangle {
                     anchors {
                         right: parent.right
-                        rightMargin: root.compact ? 6 : 14
-                        top: root.compact ? parent.top : undefined
+                        rightMargin: 6
+                        top: parent.top
                         topMargin: 7
-                        verticalCenter: root.compact ? undefined : parent.verticalCenter
                     }
                     visible: tile.attention
                     width: 7

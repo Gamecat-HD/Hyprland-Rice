@@ -3,12 +3,14 @@ import QtQuick
 
 import qs
 import qs.modules.services.config
+import qs.modules.widgets
 
 // Ablage "Verfuegbar" unter dem Raster (Modus "Bearbeiten"): die Kacheln,
 // die in keiner Reihe stehen (QuickLayout.hidden), als Chips.
 //   Chip antippen   blendet die Kachel ein (eigene Reihe hinten)
 //   Chip ziehen     legt sie an die gezogene Stelle (QuickEdit.place)
 //   Kachel hierher  blendet sie aus – die Flaeche faerbt sich dann rot
+// Leer bleibt die Flaeche ohne Symbol als Ziel stehen.
 Item {
     id: available
 
@@ -18,14 +20,11 @@ Item {
 
     implicitHeight: heading.height + 6 + tray.height
 
-    Text {
+    SectionLabel {
         id: heading
 
-        font.family: Config.font
+        inset: 0
         text: I18n.tr("Verfügbar")
-        color: Colors.fgSurfaceVariant
-        font.pixelSize: 11
-        font.weight: Font.DemiBold
     }
 
     Rectangle {
@@ -147,16 +146,6 @@ Item {
                     }
                 }
             }
-        }
-
-        // Nichts ausgeblendet: nur ein Symbol, die Flaeche bleibt als Ziel
-        Text {
-            anchors.centerIn: parent
-            visible: QuickLayout.hidden.length === 0
-            text: available.isTarget ? "visibility_off" : "check_circle"
-            color: Colors.alpha(Colors.fgSurfaceVariant, 0.55)
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 18
         }
     }
 }
