@@ -1,5 +1,10 @@
 # Stil des Einstellungsfensters (dynamic-island)
 
+> Die Regeln für **alle** Menüs (Notch, Launcher, Schnellsteuerung, Fenster,
+> Lock- und Desktop-Editor) stehen seit 2026-12-18 in [`menu-style.md`](menu-style.md).
+> Diese Datei beschreibt weiter, was nur das Einstellungsfenster betrifft. Bei
+> Widersprüchen gilt `menu-style.md`.
+
 Stand 2026-11-10, Commits debaace → 4887139. Vorbild ist die Einstellungs-App
 von Caelestia: ruhig, eine Spalte, wenige Bedienelemente. Diese Datei sammelt
 die Regeln aus dem Umbau, damit weitere Seiten (Plugin-Seiten, Editoren,
