@@ -56,8 +56,35 @@ Item {
     readonly property var subInfo: page.subPage !== "" ? Plugins.plugins.find(p => p.id === page.subPage) ?? null : null
     readonly property var subChildren: page.subPage !== "" ? Plugins.childrenOf(page.subPage) : []
     readonly property string subTitle: I18n.tr(page.subInfo?.components?.title ?? "Komponenten")
+    readonly property bool subParentOn: page.subInfo?.enabled ?? false
     // Plugin verschwunden (entfernt, Manifest kaputt) -> zurueck zur Uebersicht
     onSubInfoChanged: if (page.subPage !== "" && page.subInfo === null) page.subPage = ""
+
+    // Kopf des Fensters: im Untermenue der Titel der Komponenten-Seite,
+    // Zurueck eine Ebene zur Plugin-Uebersicht
+    function syncHeader(): void {
+        if (page.subPage !== "") {
+            SettingsState.pageTitleOverride = page.subTitle;
+            SettingsState.pageBack = () => page.openSub("");
+        } else if (SettingsState.pageBack !== null || SettingsState.pageTitleOverride !== "") {
+            SettingsState.clearPageHeader();
+        }
+    }
+
+    onSubPageChanged: page.syncHeader()
+    onSubTitleChanged: page.syncHeader()
+    Component.onDestruction: SettingsState.clearPageHeader()
+
+    // Das Fenster hat den Kopf zurueckgesetzt (Seite neu gewaehlt): dann
+    // auch hier wieder die Plugin-Uebersicht
+    Connections {
+        target: SettingsState
+
+        function onPageBackChanged(): void {
+            if (page.subPage !== "" && SettingsState.pageBack === null)
+                page.openSub("");
+        }
+    }
 
     function openSub(id: string): void {
         page.subPage = id;
@@ -397,12 +424,6 @@ Item {
                     }
                     spacing: 6
 
-                    IconButton {
-                        visible: page.subPage !== ""
-                        icon: "arrow_back"
-                        onClicked: page.openSub("")
-                    }
-
                     TextButton {
                         label: page.importOpen ? I18n.tr("Abbrechen") : I18n.tr("Importieren")
                         onClicked: page.importOpen = !page.importOpen
@@ -696,39 +717,6 @@ Item {
                 }
             }
 
-            // ---- Untermenue: Kopf ----
-            Column {
-                id: subHead
-
-                readonly property bool parentOn: page.subInfo?.enabled ?? false
-
-                x: 16
-                width: parent.width - 32
-                visible: page.subPage !== ""
-                topPadding: 4
-                spacing: 3
-
-                Text {
-                    width: parent.width
-                    font.family: Config.font
-                    text: I18n.tr(page.subInfo?.name ?? "") + " › " + page.subTitle
-                    color: Colors.fgSurface
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    width: parent.width
-                    font.family: Config.font
-                    visible: text !== ""
-                    text: I18n.tr(page.subInfo?.components?.desc ?? "")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 11
-                    wrapMode: Text.Wrap
-                }
-            }
-
             // ---- Die Plugins (bzw. im Untermenue die Komponenten) ----
             Rectangle {
                 width: parent.width
@@ -746,7 +734,7 @@ Item {
                     Item {
                         width: parent.width
                         height: 56
-                        visible: page.subPage !== "" && !subHead.parentOn
+                        visible: page.subPage !== "" && !page.subParentOn
 
                         RowLayout {
                             anchors {
@@ -792,7 +780,7 @@ Item {
                             required property int index
 
                             info: modelData
-                            divider: index > 0 || (page.subPage !== "" && !subHead.parentOn)
+                            divider: index > 0 || (page.subPage !== "" && !page.subParentOn)
                         }
                     }
                 }

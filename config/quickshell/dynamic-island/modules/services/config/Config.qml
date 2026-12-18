@@ -291,7 +291,6 @@ Singleton {
             title: "Warteschlange offen", desc: "Die ganze Spotify-Warteschlange zeigen statt nur vorigem und nächstem Titel",
             hidden: true
         },
-        "bar.batteryPulse": { title: "Akku-Ladeimpuls", group: "Anzeige", page: "battery", requires: "bar.battery" },
         // Schaltet die Benachrichtigungs-Seite der Notch (Notifications.qml)
         "notifications.dnd": { title: "Nicht stören", hidden: true },
         // Anbieter-Register (VpnEditor): eingebaute plus eigene aus vpn.custom
@@ -694,10 +693,10 @@ Singleton {
             const rows = parsed.quick?.rows;
             if (Array.isArray(rows) && JSON.stringify(rows) === JSON.stringify(root.quickRowsV1))
                 put("quick", "rows", root.quickRowsV1.filter(r => r !== "mic:4"));
-            // Insel-Layout und Pillen gibt es nicht mehr. Der Adapter kennt die
-            // Schluessel nicht, beim Schreiben fallen sie von selbst weg; hier
-            // nur, damit `raw` sie bis dahin nicht als Zeilen anbietet
-            const gone = { appearance: ["layout"], bar: ["workspaces", "stats", "tray", "settings", "media", "notifications"], notifications: ["peekSeconds"] };
+            // Insel-Layout, Pillen und Akku-Ring gibt es nicht mehr. Der Adapter
+            // kennt die Schluessel nicht, beim Schreiben fallen sie von selbst
+            // weg; hier nur, damit `raw` sie bis dahin nicht als Zeilen anbietet
+            const gone = { appearance: ["layout"], bar: ["batteryPulse", "workspaces", "stats", "tray", "settings", "media", "notifications"], notifications: ["peekSeconds"] };
             for (const section in gone) {
                 if (typeof parsed[section] !== "object" || parsed[section] === null)
                     continue;
@@ -875,7 +874,6 @@ Singleton {
             property JsonObject bar: JsonObject {
                 property int workspaceCount: 5
                 property bool battery: true
-                property bool batteryPulse: true
                 // "auto", "system" oder das Modell eines Geraets (Power.target)
                 property string batteryDevice: "auto"
             }

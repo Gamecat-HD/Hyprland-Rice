@@ -10,8 +10,8 @@ import "lookmodel.js" as LookModel
 // weniger Platz hat, skaliert (scale, transformOrigin TopLeft).
 //
 // Genutzt vom Looks-Editor (LooksPage.qml, mit Budget-Rahmen und rotem
-// Ueberlauf) und von der Sektion in der Wallpaper-Auswahl (Section.qml).
-// Plugin-Dateien sehen sich nicht als Typen, deshalb per Loader laden:
+// Ueberlauf). Plugin-Dateien sehen sich nicht als Typen, deshalb per Loader
+// laden:
 // `source: plugin.url("TerminalPreview.qml")`, Werte danach binden – darum
 // hier keine required-Eigenschaften.
 Item {
