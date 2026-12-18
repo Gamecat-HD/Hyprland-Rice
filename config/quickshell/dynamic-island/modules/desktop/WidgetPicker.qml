@@ -12,10 +12,9 @@ import qs.modules.services.desktop
 // und laedt sie nur, solange Scenes.adding.
 //
 // Kacheln je Typ (Symbol, Name; die Beschreibung aus Manifest `desc` zaehlt
-// nur fuer die Suche), getrennt in die Grundausstattung des Plugins `desktop`
-// und die Komponenten. Tippen filtert, Pfeile/Tab waehlen, Enter fuegt hinzu,
-// Esc schliesst (geht an die Buehne weiter). Schon vorhandene Widgets tragen
-// ihre Anzahl.
+// nur fuer die Suche) in einem Raster, ohne Kopf und ohne Ueberschriften.
+// Tippen filtert, Pfeile/Tab waehlen, Enter fuegt hinzu, Esc schliesst (geht
+// an die Buehne weiter).
 Rectangle {
     id: picker
 
@@ -32,7 +31,6 @@ Rectangle {
 
     // Maus ueber der Auswahl: Widgets darunter sperren (WidgetHost.blocked)
     readonly property bool hovered: pickerHover.hovered
-    readonly property bool here: picker.store.addAt !== null
 
     property string query: ""
     property int current: 0
@@ -65,17 +63,6 @@ Rectangle {
         // Deutscher Text und Uebersetzung: die Suche trifft in beiden Sprachen
         return picker.entries.filter(e => (e.title + " " + e.desc + " " + I18n.tr(e.title) + " " + I18n.tr(e.desc) + " " + e.plugin + " " + e.type).toLowerCase().includes(q));
     }
-    readonly property var builtins: picker.shown.filter(e => e.builtin)
-    readonly property var components: picker.shown.filter(e => !e.builtin)
-
-    // Wie oft jeder Typ schon in der Szene steht
-    readonly property var counts: {
-        const out = {};
-        for (const w of picker.store.widgets)
-            out[w.type] = (out[w.type] ?? 0) + 1;
-        return out;
-    }
-
     onQueryChanged: picker.current = 0
 
     // Erst nach dem Klick hinzufuegen: Qt 6 reicht denselben Klick danach
@@ -113,21 +100,12 @@ Rectangle {
         onWheel: wheel => wheel.accepted = true
     }
 
-    component Section: Text {
-        color: Colors.fgSurfaceVariant
-        font.family: Config.font
-        font.pixelSize: 12
-        font.weight: Font.DemiBold
-        topPadding: 4
-    }
-
     component Tile: Rectangle {
         id: tile
 
         required property var modelData
         readonly property int index: picker.shown.indexOf(tile.modelData)
         readonly property bool current: tile.index === picker.current
-        readonly property int count: picker.counts[tile.modelData.type] ?? 0
 
         width: picker.tileW
         height: 52
@@ -167,7 +145,7 @@ Rectangle {
                 left: badge.right
                 leftMargin: 10
                 right: parent.right
-                rightMargin: tile.count > 0 ? 34 : 12
+                rightMargin: 12
                 verticalCenter: parent.verticalCenter
             }
             text: I18n.tr(tile.modelData.title)
@@ -176,31 +154,6 @@ Rectangle {
             font.pixelSize: 12
             font.weight: Font.DemiBold
             elide: Text.ElideRight
-        }
-
-        // Schon in der Szene
-        Rectangle {
-            visible: tile.count > 0
-            anchors {
-                right: parent.right
-                rightMargin: 10
-                verticalCenter: parent.verticalCenter
-            }
-            width: countText.implicitWidth + 10
-            height: 16
-            radius: 8
-            color: Colors.alpha(Colors.fgSurface, 0.1)
-
-            Text {
-                id: countText
-
-                anchors.centerIn: parent
-                text: tile.count + "×"
-                color: Colors.fgSurfaceVariant
-                font.family: Config.font
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-            }
         }
 
         HoverHandler {
@@ -222,28 +175,6 @@ Rectangle {
         y: picker.pad
         width: picker.width - picker.pad * 2
         spacing: 10
-
-        // ---- Kopf ----
-        Item {
-            width: parent.width
-            height: 28
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: picker.here ? I18n.tr("Widget hier einfügen") : I18n.tr("Widget hinzufügen")
-                color: Colors.fgBackground
-                font.family: Config.font
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-
-            EditButton {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "close"
-                onClicked: picker.store.adding = false
-            }
-        }
 
         // ---- Suche ----
         Rectangle {
@@ -326,37 +257,13 @@ Rectangle {
             }
         }
 
-        // ---- Grundausstattung ----
-        Section {
-            visible: picker.builtins.length > 0
-            text: I18n.tr("Grundausstattung")
-        }
-
         Flow {
             width: parent.width
-            visible: picker.builtins.length > 0
+            visible: picker.shown.length > 0
             spacing: picker.gap
 
             Repeater {
-                model: picker.builtins
-
-                Tile {}
-            }
-        }
-
-        // ---- Komponenten ----
-        Section {
-            visible: picker.components.length > 0
-            text: I18n.tr("Komponenten")
-        }
-
-        Flow {
-            width: parent.width
-            visible: picker.components.length > 0
-            spacing: picker.gap
-
-            Repeater {
-                model: picker.components
+                model: picker.shown
 
                 Tile {}
             }

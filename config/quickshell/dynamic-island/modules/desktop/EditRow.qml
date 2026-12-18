@@ -10,12 +10,15 @@ Item {
     id: row
 
     property string label: ""
+    // Duenne Linie oben; bei einer einzelnen Zeile ohne Kopf abschalten
+    property bool separator: true
     default property alias content: slot.data
 
     width: parent?.width ?? 0
     height: 40
 
     Rectangle {
+        visible: row.separator
         width: parent.width
         height: 1
         color: Colors.alpha(Colors.outline, 0.15)
