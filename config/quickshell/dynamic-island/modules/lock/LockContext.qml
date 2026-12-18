@@ -34,12 +34,16 @@ Scope {
     property int shakes: 0
 
     readonly property bool busy: root.phase === "checking" || root.phase === "success"
+    // PAM stellt eine weitere Rueckfrage (2FA, abgelaufenes Passwort …):
+    // ihr Text steht als Meldung, die naechste Eingabe geht als Antwort raus
+    property bool awaitingResponse: false
 
     // Die Oberflaeche hat ihren Abgang gespielt -> Lock.qml gibt frei
     signal unlocked
 
     function reset(): void {
         pam.abort();
+        root.awaitingResponse = false;
         root.buffer = "";
         root.phase = "idle";
         root.message = "";
@@ -73,6 +77,9 @@ Scope {
             return;
         }
         failReset.stop();
+        // Bei einer offenen Rueckfrage bleibt ihr Text (und die Notch offen)
+        if (root.awaitingResponse)
+            return;
         root.message = "";
         root.phase = root.buffer.length > 0 ? "typing" : "idle";
     }
@@ -80,6 +87,11 @@ Scope {
     function clear(): void {
         if (root.busy)
             return;
+        // Escape bricht auch eine offene Rueckfrage ab – zurueck zum Passwort
+        if (root.awaitingResponse) {
+            root.awaitingResponse = false;
+            pam.abort();
+        }
         root.buffer = "";
         root.message = "";
         root.phase = "idle";
@@ -91,12 +103,22 @@ Scope {
         root.submittedLength = root.buffer.length;
         root.phase = "checking";
         root.message = "";
+        // Antwort auf eine offene Rueckfrage: dieselbe Unterhaltung weiter
+        if (root.awaitingResponse && pam.active && pam.responseRequired) {
+            root.awaitingResponse = false;
+            pam.respond(root.buffer);
+            root.buffer = "";
+            return;
+        }
+        root.awaitingResponse = false;
+        pam.lastMessage = "";
         if (!pam.start()) {
             root.fail(I18n.tr("Anmeldung nicht möglich"));
         }
     }
 
     function fail(text: string): void {
+        root.awaitingResponse = false;
         root.buffer = "";
         root.phase = "failed";
         root.message = text;
@@ -115,20 +137,36 @@ Scope {
 
         config: "hyprlock"
 
-        onResponseRequiredChanged: {
-            if (!responseRequired)
-                return;
-            respond(root.buffer);
-            root.buffer = "";
-        }
-
         // faillock meldet sich mit "The account is locked due to N failed
         // logins" (bzw. lokalisiert) – das soll stehen, statt "Falsches
         // Passwort". Die Rueckfrage selbst ("Passwort: ") ist keine Meldung.
         property string lastMessage: ""
-        onMessageChanged: lastMessage = message
+
+        // pamMessage kommt pro PAM-Nachricht, nachdem message/responseRequired
+        // gesetzt sind (messageChanged feuert davor und beim Abbruch mit "",
+        // responseRequiredChanged nicht bei zwei Rueckfragen hintereinander).
+        onPamMessage: {
+            if (!responseRequired) {
+                lastMessage = message;
+                return;
+            }
+            // Erste Rueckfrage: das getippte Passwort
+            if (root.buffer.length > 0) {
+                respond(root.buffer);
+                root.buffer = "";
+                return;
+            }
+            // Weitere Rueckfrage mit leerem Puffer: Text zeigen, auf Eingabe warten
+            root.awaitingResponse = true;
+            // PAM-Rueckfragen enden oft auf ": " ("Verification code: ") –
+            // der Doppelpunkt passt nicht zur Anzeige
+            const prompt = message.trim().replace(/[:：]\s*$/, "").trim();
+            root.message = prompt !== "" ? prompt : I18n.tr("Weitere Eingabe nötig");
+            root.phase = "typing";
+        }
 
         onCompleted: result => {
+            root.awaitingResponse = false;
             if (result === PamResult.Success) {
                 root.phase = "success";
                 root.message = "";

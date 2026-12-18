@@ -147,7 +147,9 @@ Item {
             visible: (shot.status === Image.Ready || wall.status === Image.Ready)
                      && (effect.blur > 0.002 || effect.brightness < -0.002 || effect.saturation > 0.002)
 
-            blurEnabled: Config.lock.blur
+            // Das Desktop-Foto wird immer unscharf gezeichnet (Datenschutz:
+            // offene Fenster nicht lesbar), lock.blur gilt nur fuers Wallpaper
+            blurEnabled: Config.lock.blur || (Config.lock.background === "desktop" && view.snapshot !== "")
             blurMax: 64
             blur: view.shown ? 0.7 : 0
             brightness: view.shown ? -0.16 : 0

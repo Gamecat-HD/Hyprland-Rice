@@ -49,6 +49,9 @@ Scope {
     function lock(): void {
         if (sessionLock.locked || root.capturing)
             return;
+        // Offener Anordnungs-Editor: speichern und schliessen, sonst laege
+        // sein Fenster neben der Sperre weiter offen
+        LockLayout.done();
         root.primaryName = Hyprland.focusedMonitor?.name ?? "";
         root.activeName = root.primaryName;
         root.leaving = false;

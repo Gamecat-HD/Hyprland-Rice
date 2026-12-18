@@ -53,8 +53,9 @@ Singleton {
     // Was gilt: beim Bearbeiten der Entwurf, sonst die Einstellung
     readonly property var layout: root.editing ? root.draft : root.stored
     readonly property var stored: root.plain(Config.lock.layout)
-    // Uhr/Karte weichen von der Vorgabe ab (Zuruecksetzen betrifft nur sie)
-    readonly property bool custom: root.names.some(n => root.layout[n] !== undefined)
+    // Weicht von der Vorgabe ab: Uhr/Karte verschoben/ausgeblendet oder
+    // Widgets liegen (Zuruecksetzen nimmt alles zurueck auf die Vorgabe)
+    readonly property bool custom: root.names.some(n => root.layout[n] !== undefined) || root.widgets.length > 0
 
     // ---- Aufloesen ----
 
@@ -317,9 +318,10 @@ Singleton {
         root.apply(root.withEntry(name, e));
     }
 
-    // Uhr und Karte auf die Vorgabe; Widgets bleiben
+    // Alles auf die Vorgabe: Uhr, Karte und Widgets (Strg+Z / Abbrechen
+    // holen es zurueck)
     function reset(): void {
-        root.apply(root.widgets.length > 0 ? { widgets: root.widgets } : {});
+        root.apply({});
     }
 
     function apply(next: var): void {

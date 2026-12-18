@@ -17,7 +17,8 @@ import qs.modules.services.media
 // Schritte), + / - aendern die Groesse, Entf loescht ein Widget bzw. blendet
 // Uhr/Karte aus und ein, Strg+Z / Strg+Umschalt+Z machen rueckgaengig / wieder
 // her, Esc schliesst erst die Auswahl, hebt dann die Markierung auf und
-// bricht zuletzt ab (davor: schliesst die Rueckfrage der Leiste), Enter ist Fertig. Rechtsklick auf freie Flaeche: Widget
+// bricht zuletzt ab – mit Verlauf erst nach Rueckfrage in der Leiste (davor:
+// schliesst eine offene Rueckfrage der Leiste), Enter ist Fertig. Rechtsklick auf freie Flaeche: Widget
 // an dieser Stelle hinzufuegen.
 Item {
     id: stage
@@ -88,10 +89,14 @@ Item {
         } else if (event.key === Qt.Key_Escape) {
             if (LockLayout.adding)
                 LockLayout.adding = false;
-            else if (bar.confirmReset)
+            else if (bar.confirming) {
                 bar.confirmReset = false;
-            else if (LockLayout.selected !== "")
+                bar.confirmDiscard = false;
+            } else if (LockLayout.selected !== "")
                 LockLayout.selected = "";
+            // Gibt es etwas zu verlieren, erst nachfragen (Leiste)
+            else if (LockLayout.canUndo)
+                bar.confirmDiscard = true;
             else
                 LockLayout.cancel();
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -156,6 +161,7 @@ Item {
                 if (stage.overUi || stage.onUi(x, y) || stage.handles.some(h => h.owns(x, y)))
                     return;
                 bar.confirmReset = false;
+                bar.confirmDiscard = false;
                 LockLayout.selected = "";
                 if (mouse.button === Qt.RightButton)
                     LockLayout.openPicker({ x: x / stage.width, y: y / stage.height });
@@ -288,7 +294,8 @@ Item {
             }
 
             name: wh.wid
-            title: I18n.tr(wh.info?.title ?? "Widget")
+            // Ohne Plugin: Platzhalter (LockWidget), loeschen per Entf/Optionsfeld
+            title: wh.info ? I18n.tr(wh.info.title ?? "Widget") : I18n.tr("Unbekanntes Widget")
             target: {
                 stage.handleRevision;
                 return preview.widgetItem(wh.wid);

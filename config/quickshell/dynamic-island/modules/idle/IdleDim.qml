@@ -37,6 +37,12 @@ Scope {
             property bool fadingIn: false
             property bool dimmed: false
 
+            // Neu geladen waehrend der Warnphase: gleich dunkel weitermachen
+            Component.onCompleted: {
+                win.fadingIn = Idle.warning;
+                win.dimmed = Idle.warning;
+            }
+
             Connections {
                 target: Idle
                 function onWarningChanged(): void {
