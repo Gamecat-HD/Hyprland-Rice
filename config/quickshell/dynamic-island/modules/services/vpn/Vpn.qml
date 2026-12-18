@@ -598,7 +598,12 @@ Singleton {
     }
 
     // Kachel geht auf: sofort frisch lesen, statt auf den naechsten Takt zu warten
-    onWatchingChanged: if (root.watching) root.refreshStatus()
+    // (bei fehlender CLI auch sofort neu pruefen, ob sie inzwischen installiert wurde)
+    onWatchingChanged: if (root.watching) {
+        if (root.toolsChecked && !root.available)
+            root.recheckTools();
+        root.refreshStatus();
+    }
 
     // Regelmäßiges Polling, falls sich außerhalb der Shell was ändert. Ohne
     // offene Kachel nur selten.
@@ -612,10 +617,10 @@ Singleton {
         }
     }
 
-    // Selten: nachinstallierte CLIs entdecken
+    // Selten: nachinstallierte CLIs entdecken (nur bei offener Anzeige)
     Timer {
         interval: 600000
-        running: true
+        running: root.watching
         repeat: true
         onTriggered: root.recheckTools()
     }

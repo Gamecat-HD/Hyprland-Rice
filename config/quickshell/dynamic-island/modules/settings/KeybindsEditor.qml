@@ -290,8 +290,14 @@ Item {
 
     readonly property bool formReady: newName.text.trim() !== "" && newExec.text.trim() !== ""
 
-    Component.onCompleted: HyprBinds.refresh()
-    onVisibleChanged: if (visible) HyprBinds.refresh()
+    Component.onCompleted: {
+        HyprBinds.refresh();
+        HyprBinds.ensureOrigins();
+    }
+    onVisibleChanged: if (visible) {
+        HyprBinds.refresh();
+        HyprBinds.ensureOrigins();
+    }
     Component.onDestruction: capture.cancel()
 
     // ---- Aufnahme ----

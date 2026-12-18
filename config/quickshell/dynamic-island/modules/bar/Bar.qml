@@ -11,6 +11,7 @@ import qs.modules.services.hypr
 import qs.modules.services.bluetooth
 import qs.modules.services.media
 import qs.modules.services.audio
+import qs.modules.services.idle
 import qs.modules.services.system
 import qs.modules.services.core
 
@@ -70,12 +71,19 @@ Variants {
         // Ein Binding je Leiste ging nicht – die Leiste des einen Monitors
         // ueberschrieb die des anderen.
         //
+        // Verdeckt: Monitor aus (DPMS) oder echtes Vollbild ueber der Top-Ebene
+        // (bei polkit-Abfrage liegt die Leiste auf Overlay und bleibt sichtbar)
+        readonly property bool covered: Idle.screensOff
+            || (!notch.authOpen && LauncherState.fullscreenScreens.includes(bar.modelData?.name ?? ""))
+
         // Visualiser (eigener Prozess): nur, solange etwas spielt UND jemand
-        // die Pegel zeigt – eingeklappte Notch (notch.showVisualizer, weicht
-        // ggf. dem Akku), Uebersicht oder Medien-Untermenue.
+        // die Pegel tatsaechlich sieht – eingeklappte Notch (nur wenn zu und
+        // nicht von Vollbild/DPMS verdeckt), Uebersicht mit Jetzt-laeuft oder
+        // Medien-Untermenue mit aktivem Ring.
         DemandRequest {
             demand: Cava.demand
-            active: Media.playing && (notch.showVisualizer || notch.wantsVisualizer)
+            active: !bar.covered && Media.playing
+                    && ((notch.showVisualizer && !notch.open) || notch.wantsVisualizer)
         }
 
         // Systemwerte: Uebersicht oder System-Untermenue
@@ -170,6 +178,7 @@ Variants {
             Notch {
                 id: notch
                 cardRadius: bar.cardRadius
+                covered: bar.covered
             }
         }
     }

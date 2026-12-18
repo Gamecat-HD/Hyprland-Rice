@@ -111,6 +111,8 @@ Item {
     // Pfadstueck zwischen zwei Laengen als SVG, die Luecke ausgespart:
     // Geraden als L, Boegen als A (Richtungsflag aus dem Vorzeichen)
     function buildPath(from: real, to: real): string {
+        if (!ring.visible)
+            return "";
         return ring.buildRun(from, Math.min(to, ring.gapFrom)) + " " + ring.buildRun(Math.max(from, ring.gapTo), to);
     }
 

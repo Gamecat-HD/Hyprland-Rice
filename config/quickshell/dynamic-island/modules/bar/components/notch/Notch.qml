@@ -25,6 +25,8 @@ Item {
     id: notch
 
     required property real cardRadius
+    // Leiste durch Vollbild-Fenster oder ausgeschalteten Monitor verdeckt (Bar.qml)
+    property bool covered: false
 
     readonly property bool containsMouse: hoverSensor.hovered
     readonly property alias clock: clock
@@ -99,7 +101,8 @@ Item {
     readonly property real panelBottom: collapsedHeight + clockDropMax + (showCalendar ? panel.outerHeight : 0)
     readonly property bool showNowPlaying: Media.available && Config.notch.nowPlaying
     readonly property bool showStats: Config.notch.stats
-    readonly property real overviewBottom: batteryGlance.visible ? batteryGlance.y + batteryGlance.height
+    readonly property bool showBatteries: Config.notch.batteries && batteryGlance.batteries.length > 0
+    readonly property real overviewBottom: showBatteries ? batteryGlance.y + batteryGlance.height
                                          : showStats ? systemGlance.y + systemGlance.height
                                          : showNowPlaying ? nowPlaying.y + nowPlaying.height
                                          : panelBottom
@@ -185,7 +188,8 @@ Item {
 
     // Was die Bar zentral einschaltet (Bar.qml): Visualiser, Systemwerte,
     // Medien-Position, Tastaturfokus fuers WLAN-Passwort in der Steuerung
-    readonly property bool wantsVisualizer: (overviewShown && Media.available) || mediaOpen
+    readonly property bool wantsVisualizer: (overviewShown && showNowPlaying)
+        || (mediaOpen && Media.available && Config.notch.mediaCover && Config.notch.mediaRing)
     readonly property bool wantsStats: (overviewShown && showStats) || systemOpen
     readonly property bool wantsMediaPosition: mediaOpen
     readonly property bool controlTyping: controlOpen && (controlView?.typing ?? false)
@@ -664,7 +668,7 @@ Item {
                 height: notch.mediaArtSize - 4
                 count: 5
                 barWidth: 3
-                active: Media.playing
+                active: Media.playing && !notch.covered
             }
         }
 
@@ -788,9 +792,9 @@ Item {
              : notch.showNowPlaying ? nowPlaying.y + nowPlaying.height + 8
              : notch.panelBottom + 8
             width: parent.width - 2 * notch.overviewInset
-            visible: Config.notch.batteries && batteries.length > 0
-            height: visible ? 30 : 0
-            opacity: notch.overviewShown ? 1 : 0
+            height: notch.showBatteries ? 30 : 0
+            opacity: notch.overviewShown && notch.showBatteries ? 1 : 0
+            visible: opacity > 0
             enabled: notch.overviewShown
 
             Fade on opacity {}
@@ -983,7 +987,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: !artEffect.visible
+                    visible: !(artLoader.item?.ready ?? false)
 
                     text: "music_note"
                     color: Colors.fgSurfaceVariant
@@ -992,39 +996,51 @@ Item {
                 }
             }
 
-            Image {
-                id: artImage
+            // Cover + Masken-Layer nur halten, solange Live-Activity sichtbar ist
+            Loader {
+                id: artLoader
 
                 anchors.fill: parent
-                source: Media.art
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                sourceSize.width: notch.mediaArtSize * 2
-                sourceSize.height: notch.mediaArtSize * 2
-                visible: false
-            }
+                active: mediaArt.visible
 
-            // Rundes Cover: `clip` schneidet nur rechteckig, deshalb die
-            // Rundung als Maske (dasselbe Muster wie der Kartengrund der
-            // Medien-Karte).
-            Rectangle {
-                id: artMask
+                sourceComponent: Item {
+                    readonly property bool ready: artImage.status === Image.Ready
 
-                anchors.fill: parent
-                radius: 6
-                color: "black"
-                layer.enabled: true
-                visible: false
-            }
+                    Image {
+                        id: artImage
 
-            MultiEffect {
-                id: artEffect
+                        anchors.fill: parent
+                        source: Media.art
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: notch.mediaArtSize * 2
+                        sourceSize.height: notch.mediaArtSize * 2
+                        visible: false
+                    }
 
-                anchors.fill: parent
-                source: artImage
-                maskEnabled: true
-                maskSource: artMask
-                visible: artImage.status === Image.Ready
+                    // Rundes Cover: `clip` schneidet nur rechteckig, deshalb die
+                    // Rundung als Maske (dasselbe Muster wie der Kartengrund der
+                    // Medien-Karte).
+                    Rectangle {
+                        id: artMask
+
+                        anchors.fill: parent
+                        radius: 6
+                        color: "black"
+                        layer.enabled: true
+                        visible: false
+                    }
+
+                    MultiEffect {
+                        id: artEffect
+
+                        anchors.fill: parent
+                        source: artImage
+                        maskEnabled: true
+                        maskSource: artMask
+                        visible: artImage.status === Image.Ready
+                    }
+                }
             }
         }
 
@@ -1032,6 +1048,7 @@ Item {
             id: panel
             transform: Translate { x: notch.slide }
 
+            currentDate: clock.date
             topOffset: notch.collapsedHeight + notch.clockDrop
             cardRadius: notch.cardRadius
             // Mausrad nur auf dem Streifen selbst – sonst blaettert das Rad
@@ -1058,11 +1075,12 @@ Item {
             id: launcher
 
             open: notch.appsOpen
+            keepAlive: 30000
 
             sourceComponent: LauncherPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: true
+                active: launcher.open
             }
         }
 
@@ -1094,11 +1112,12 @@ Item {
             id: powerMenu
 
             open: notch.powerOpen
+            keepAlive: 30000
 
             sourceComponent: PowerPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: true
+                active: powerMenu.open
             }
         }
 
@@ -1211,11 +1230,12 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.mediaOpen
+            keepAlive: 30000
 
             sourceComponent: MediaViewPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: true
+                active: mediaView.open
             }
         }
 
@@ -1224,11 +1244,12 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.controlOpen
+            keepAlive: 30000
 
             sourceComponent: ControlPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: true
+                active: controlLoader.open
             }
         }
 
@@ -1237,11 +1258,12 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.notificationsOpen
+            keepAlive: 30000
 
             sourceComponent: NotificationsPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: true
+                active: notificationsView.open
             }
         }
 
@@ -1250,11 +1272,12 @@ Item {
             transform: Translate { x: notch.slide }
 
             open: notch.systemOpen
+            keepAlive: 30000
 
             sourceComponent: SystemPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
-                active: true
+                active: systemView.open
             }
         }
 
@@ -1304,17 +1327,21 @@ Item {
     // Akku-Ring (notch.batteryStyle "ring"): entlang der Kante bis in die
     // Schultern, Batterie unten in der Mitte. Steht hier neben den Schultern
     // und nicht in der Karte – die schneidet alles ausserhalb ab. Nur
-    // eingeklappt.
-    NotchBatteryRing {
+    // eingeklappt und nur gebaut, solange der Ring ueberhaupt aktiv/sichtbar ist.
+    Loader {
         anchors.fill: pill
         opacity: notch.batteryRingShown && !notch.open ? 1 : 0
         visible: opacity > 0
-        percent: Power.percent
-        charging: Power.charging
-        bottomRadius: pill.radius
-        shoulder: notch.shoulder
+        active: notch.batteryRingShown && (!notch.open || opacity > 0)
 
         Fade on opacity {}
+
+        sourceComponent: NotchBatteryRing {
+            percent: Power.percent
+            charging: Power.charging
+            bottomRadius: pill.radius
+            shoulder: notch.shoulder
+        }
     }
 
     // Reiner Hover-Sensor fuer das Auf-/Zuklappen.
