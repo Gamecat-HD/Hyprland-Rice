@@ -7,9 +7,10 @@ import qs.modules.services.bluetooth
 import qs.modules.services.config
 import qs.modules.services.core
 import qs.modules.settings.connect
+import qs.modules.widgets
 
 // Bluetooth-Auswahl der Settings-Karte: ein Klick verbindet bzw. koppelt.
-// Alles Seltenere (Audioprofil, umbenennen, Adapter, ...) steht auf der Seite
+// Gesucht wird, solange die Ansicht offen ist. Alles Seltenere (Audioprofil, umbenennen, Adapter, ...) steht auf der Seite
 // Bluetooth im Einstellungsfenster.
 Item {
     id: panel
@@ -19,7 +20,8 @@ Item {
 
     // Settings.qml haengt den Tastaturfokus hieran (typingPin)
     readonly property bool pairingInputOpen: panel.active && BluetoothService.pairingInputRequired
-    readonly property real listHeight: 268
+    // Setzt Settings.qml (eine Hoehe fuer alle Unteransichten)
+    required property real listHeight
 
     implicitHeight: header.height + 6 + panel.listHeight
 
@@ -30,13 +32,32 @@ Item {
         active: panel.active || panel.visible
     }
 
+    Component.onCompleted: if (panel.active) Qt.callLater(panel.activeChanged)
+
     onActiveChanged: {
         list.contentY = 0;
-        if (active)
+        if (active) {
+            panel.syncDiscovery();
             return;
+        }
         BluetoothService.setDiscovering(false);
         if (BluetoothService.pairingDevice)
             BluetoothService.cancelPairing();
+    }
+
+    // Suchen, solange die Ansicht offen und Bluetooth an ist (setDiscovering
+    // schaltet den Adapter sonst selbst ein)
+    function syncDiscovery(): void {
+        if (panel.active && BluetoothService.enabled && !BluetoothService.discovering)
+            BluetoothService.setDiscovering(true);
+    }
+
+    Connections {
+        target: BluetoothService
+
+        function onEnabledChanged(): void {
+            panel.syncDiscovery();
+        }
     }
 
     PanelHeader {
@@ -46,9 +67,7 @@ Item {
         title: "Bluetooth"
         page: "bluetooth"
         checked: BluetoothService.enabled
-        searching: BluetoothService.discovering
         onBack: panel.closed()
-        onSearch: BluetoothService.setDiscovering(!BluetoothService.discovering)
         onToggled: BluetoothService.setEnabled(!BluetoothService.enabled)
     }
 
@@ -76,14 +95,11 @@ Item {
             last: index === list.count - 1
         }
 
-        Text {
+        EmptyText {
             anchors.centerIn: parent
-            visible: list.count === 0 && !pairing.visible
+            shown: list.count === 0 && !pairing.visible
             text: !BluetoothService.enabled ? I18n.tr("Bluetooth ist aus")
                 : BluetoothService.discovering ? I18n.tr("Suche nach Geräten…") : I18n.tr("Keine Geräte gefunden")
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 12
         }
     }
 

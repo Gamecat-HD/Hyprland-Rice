@@ -10,7 +10,7 @@ import qs.modules.services.config
 // Der exklusive TapHandler frisst jede Eingabe, damit die Kachel nicht
 // schaltet (ReleaseWithinBounds greift beim Druecken exklusiv – Handler
 // darunter bekommen den Punkt nicht mehr, Items auch nicht; dasselbe
-// Prinzip wie die MiniButtons der Kacheln). Dazu:
+// Prinzip wie die Symbolknoepfe der Kacheln, IconButton). Dazu:
 //   antippen            waehlt (Akzent-Ring)
 //   ziehen              umsortieren (Geist + Markierung, siehe QuickEdit)
 //   Griff rechts ziehen Breite in Spalten (nur bei gewaehlter Kachel)
