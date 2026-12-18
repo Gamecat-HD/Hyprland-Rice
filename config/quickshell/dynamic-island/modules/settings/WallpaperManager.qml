@@ -24,7 +24,10 @@ import qs
 // Ein geoeffneter Ordner steht im Kopf des Fensters: sein Name ist der
 // Seitentitel (SettingsState.pageTitleOverride), der Zurueck-Pfeil geht eine
 // Ebene hoch (SettingsState.pageBack). Eine eigene Pfadzeile gibt es nicht;
-// die Ordner-Aktionen (Terminal-Look, Umbenennen, Oeffnen) liegen im ⋮.
+// die Ordner-Aktionen (Hinzufuegen, Terminal-Look, Umbenennen, Oeffnen)
+// liegen im ⋮. Die Uebersicht hat ein eigenes ⋮ fuer den Wallpaper-Ordner
+// selbst. "Hinzufuegen…" kopiert Bilder aus einer Dateiauswahl in den
+// offenen Ordner (WallManager.importInto).
 //
 // Am gewaehlten Bild: eine Leiste unten mit "Setzen" und ⋮ (Verschieben,
 // Stil, Terminal-Look, Papierkorb); Rechtsklick oeffnet dieselben Aktionen.
@@ -277,9 +280,30 @@ Item {
         return out;
     }
 
+    // Bilder von der Platte in einen Ordner kopieren ("" = oberste Ebene);
+    // Dateiauswahl und Kopieren macht WallManager
+    function importEntry(f: string): var {
+        return { text: I18n.tr("Hinzufügen…"), icon: "add_photo_alternate", enabled: !WallManager.picking,
+                 action: () => { page.closeAll(); WallManager.importInto(f); } };
+    }
+
+    function openInFileManager(f: string): void {
+        Quickshell.execDetached(["xdg-open", Wallpapers.wallsDir + (f === "" ? "" : "/" + f)]);
+        // Das Fenster laege sonst ueber dem Dateimanager
+        SettingsState.close();
+    }
+
+    // ⋮ der Ordner-Uebersicht: Import in den Wallpaper-Ordner selbst
+    function overviewEntries(): var {
+        return [
+            page.importEntry(""),
+            { text: I18n.tr("Ordner öffnen"), icon: "folder_open", action: () => page.openInFileManager("") }
+        ];
+    }
+
     // ⋮ im Kopf eines Ordners
     function folderEntries(anchor: Item): var {
-        const out = [];
+        const out = [page.importEntry(page.folder)];
         if (page.terminalOn && page.folder !== "")
             out.push({ text: I18n.tr("Terminal-Look"), icon: "terminal", action: () => page.openBelow("ordnerlook", anchor) });
         if (page.folder !== "")
@@ -287,11 +311,7 @@ Item {
                 page.closeAll();
                 page.renameOpen = true;
             } });
-        out.push({ text: I18n.tr("Ordner öffnen"), icon: "folder_open", action: () => {
-            Quickshell.execDetached(["xdg-open", Wallpapers.wallsDir + (page.folder === "" ? "" : "/" + page.folder)]);
-            // Das Fenster laege sonst ueber dem Dateimanager
-            SettingsState.close();
-        } });
+        out.push({ text: I18n.tr("Ordner öffnen"), icon: "folder_open", action: () => page.openInFileManager(page.folder) });
         return out;
     }
 
@@ -464,6 +484,25 @@ Item {
         }
     }
 
+    // Laeuft gerade etwas? (Kopf des Ordners und der Uebersicht)
+    component BusySpinner: Text {
+        visible: page.busy
+        rightPadding: 6
+        text: "progress_activity"
+        color: Colors.primary
+        font.family: "Material Symbols Outlined"
+        font.pixelSize: 15
+
+        // Nur solange etwas laeuft – nicht endlos
+        RotationAnimation on rotation {
+            running: page.busy
+            from: 0
+            to: 360
+            loops: Animation.Infinite
+            duration: Appearance.morphDuration * 3
+        }
+    }
+
     // ================= Kopf =================
     // Nur im geoeffneten Ordner (Name und Zurueck stehen im Fenstertitel):
     // rechts das ⋮ des Ordners, beim Umbenennen das Feld
@@ -511,24 +550,8 @@ Item {
             spacing: 2
             visible: !page.renameOpen
 
-            // Laeuft gerade etwas?
-            Text {
+            BusySpinner {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: page.busy
-                rightPadding: 6
-                text: "progress_activity"
-                color: Colors.primary
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 15
-
-                // Nur solange etwas laeuft – nicht endlos
-                RotationAnimation on rotation {
-                    running: page.busy
-                    from: 0
-                    to: 360
-                    loops: Animation.Infinite
-                    duration: Appearance.morphDuration * 3
-                }
             }
 
             SettingsMenuButton {
@@ -591,7 +614,8 @@ Item {
     }
 
     // ================= Ueberschrift der Ordner =================
-    // Nur in der Ordner-Uebersicht: Ueberschrift des Rasters, rechts neu einlesen
+    // Nur in der Ordner-Uebersicht: Ueberschrift des Rasters, rechts neu
+    // einlesen und das ⋮ des Wallpaper-Ordners (Hinzufuegen, Oeffnen)
     Item {
         id: topBar
 
@@ -619,14 +643,30 @@ Item {
             font.weight: Font.DemiBold
         }
 
-        IconButton {
+        Row {
             anchors {
                 right: parent.right
                 verticalCenter: parent.verticalCenter
             }
-            icon: "refresh"
-            enabled: !Wallpapers.loading
-            onClicked: Wallpapers.reload()
+            spacing: 2
+
+            BusySpinner {
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "refresh"
+                enabled: !Wallpapers.loading
+                onClicked: Wallpapers.reload()
+            }
+
+            SettingsMenuButton {
+                id: overviewMenu
+
+                anchors.verticalCenter: parent.verticalCenter
+                entries: page.overviewEntries()
+            }
         }
     }
 
