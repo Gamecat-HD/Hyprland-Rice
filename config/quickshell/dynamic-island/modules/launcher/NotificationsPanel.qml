@@ -6,123 +6,66 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.notifications
 import qs.modules.bar.components.notifications
+import qs.modules.widgets
+import qs.modules.settings
+import qs.modules.settings.system
 
-// Untermenue "Benachrichtigungen" der Notch: die gruppierte Liste der
-// Benachrichtigungs-Pille, dazu Nicht-stoeren und Alle-loeschen.
+// Untermenue "Benachrichtigungen" der Notch: die gruppierte Liste, dazu
+// Nicht-stoeren und Alle-loeschen.
 // Aufruf: SUPER+N, IPC `launcher notifications`, Blaettern.
 ViewPanel {
     id: root
 
     readonly property real maxListHeight: 440
-    // Ohne Werkzeugleiste bleibt sie nur fuer "Keine Nachrichten" stehen
+    // Schalterzeile fuer "Nicht stoeren" (Config.notch.notifTools)
     readonly property bool tools: Config.notch.notifTools
-    readonly property real toolbarHeight: root.tools || Notifications.count === 0 ? 32 : 0
+    readonly property real toolbarHeight: root.tools ? 34 : 0
     // Die Liste waechst mit ihrem echten Inhalt (auch aufgeklappte Gruppen)
     // bis maxListHeight, danach scrollt sie. Hier geht das mit
     // list.contentHeight, weil die Hoehe der Liste ihre Inhaltshoehe nicht
-    // beeinflusst.
-    // Leer keine Liste – die Werkzeugleiste sagt schon "Keine Nachrichten".
-    readonly property real listHeight: Notifications.count === 0 ? 0
-        : Math.min(root.maxListHeight, Math.max(54, list.contentHeight))
+    // beeinflusst. Leer bleibt ihr Platz fuer den mittigen Leertext.
+    readonly property real listHeight: Math.min(root.maxListHeight,
+        Math.max(54, list.contentHeight))
 
     title: I18n.tr("Benachrichtigungen")
-    icon: "notifications"
     contentWidth: 380
     contentHeight: root.toolbarHeight + root.listHeight
     maxContentHeight: root.toolbarHeight + root.maxListHeight
 
-    component ToolChip: Item {
-        id: chip
-
-        required property string icon
-        required property string label
-        property bool on: false
-        signal clicked()
-
-        implicitWidth: chipRow.implicitWidth + 18
-        implicitHeight: 24
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: chip.on ? Colors.alpha(Colors.primary, 0.2)
-                 : chipHover.hovered ? Colors.alpha(Colors.fgBackground, 0.12)
-                 : Colors.alpha(Colors.fgBackground, 0.06)
-        }
-
-        Row {
-            id: chipRow
-
-            anchors.centerIn: parent
-            spacing: 5
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: chip.icon
-                color: chip.on ? Colors.primary : Colors.fgSurfaceVariant
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 13
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: chip.label
-                color: chip.on ? Colors.primary : Colors.fgSurfaceVariant
-                font.family: Config.font
-                font.pixelSize: 11
-                font.weight: Font.Medium
-            }
-        }
-
-        HoverHandler {
-            id: chipHover
-
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            onTapped: chip.clicked()
-        }
-    }
-
-    // ---- Werkzeugleiste ----
+    // ---- Schalterzeile ----
     Item {
         width: parent.width
         height: root.toolbarHeight
         visible: height > 0
 
-        Text {
+        Row {
             anchors.verticalCenter: parent.verticalCenter
             x: 2
-            // Kein Zaehler – die Liste darunter zeigt sie ja
-            visible: Notifications.count === 0
-            text: I18n.tr("Keine Nachrichten")
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 11
+            spacing: 10
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Nicht stören")
+                color: Colors.fgSurface
+                font.family: Config.font
+                font.pixelSize: 13
+            }
+
+            SettingsSwitch {
+                anchors.verticalCenter: parent.verticalCenter
+                checked: Notifications.dnd
+                onToggled: Notifications.toggleDnd()
+            }
         }
 
-        Row {
+        TextButton {
             anchors {
                 right: parent.right
                 verticalCenter: parent.verticalCenter
             }
-            visible: root.tools
-            spacing: 6
-
-            ToolChip {
-                icon: Notifications.dnd ? "notifications_off" : "notifications_active"
-                label: I18n.tr("Nicht stören")
-                on: Notifications.dnd
-                onClicked: Notifications.toggleDnd()
-            }
-
-            ToolChip {
-                visible: Notifications.count > 0
-                icon: "clear_all"
-                label: I18n.tr("Alle löschen")
-                onClicked: Notifications.clear()
-            }
+            label: I18n.tr("Alle löschen")
+            visible: Notifications.count > 0
+            onClicked: Notifications.clear()
         }
     }
 
@@ -192,5 +135,12 @@ ViewPanel {
             width: ListView.view.width
         }
 
+    }
+
+    EmptyText {
+        anchors.centerIn: list
+        width: list.width
+        text: I18n.tr("Keine Benachrichtigungen")
+        shown: Notifications.count === 0
     }
 }
