@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
+import qs
 import qs.modules.services.config
 
 // Gemeinsamer Zustand des Launchers. Die Notch (im Bar-Fenster) schaltet ihn
@@ -118,6 +119,7 @@ Singleton {
         // Fenster vorne geht nichts auf, egal woher der Wunsch kommt
         if (root.fullscreenOn(target)) {
             console.log("Launcher:", mode, "nicht geöffnet –", target?.name ?? "", "zeigt ein Vollbild-Fenster");
+            root.blockedHint();
             return;
         }
         root.mode = mode;
@@ -212,15 +214,19 @@ Singleton {
         root.toggle(root.focusedScreen());
     }
 
-    // Das Power-Menue und die Tastenkuerzel halten den Tastaturfokus
-    // exklusiv, und der blockiert Klicks auf dem anderen Monitor. Wechselt
-    // der Fokus dorthin, gehen sie deshalb zu.
+    // Diese Ansichten halten den Tastaturfokus exklusiv (Bar.qml), und der
+    // blockiert Klicks auf dem anderen Monitor. Wechselt der Monitor-Fokus
+    // dorthin (Zeiger rueber, Tastenkuerzel), gehen sie deshalb zu. Tippen
+    // allein wechselt den Monitor nicht. Die Untermenues (media, control …)
+    // haben nur OnDemand und bleiben offen.
+    readonly property var exclusiveModes: ["apps", "wallpaper", "theme", "power", "keys", "clipboard", "plugin"]
+
     Connections {
         target: Hyprland
 
         function onFocusedMonitorChanged(): void {
             const name = Hyprland.focusedMonitor?.name ?? "";
-            if (root.open && (root.mode === "power" || root.mode === "keys" || root.mode === "clipboard" || root.mode === "plugin") && name && name !== root.screen?.name)
+            if (root.open && root.exclusiveModes.includes(root.mode) && name && name !== root.screen?.name)
                 root.close();
         }
     }
@@ -254,6 +260,27 @@ Singleton {
 
     function fullscreenOn(target: ShellScreen): bool {
         return root.blockOnFullscreen && !!target && root.fullscreenScreens.includes(target.name);
+    }
+
+    // Adressen der Vollbild-Fenster aus der letzten Abfrage (sortiert, mit
+    // Komma verbunden; leer = kein Vollbild)
+    property string fullscreenWindows: ""
+    // Vollbild-Fenster, zu denen der Hinweis schon kam
+    property string hintedFor: ""
+
+    // Vollbild-Phase vorbei: beim naechsten Vollbild darf der Hinweis wieder
+    onFullscreenWindowsChanged: if (root.fullscreenWindows === "") root.hintedFor = ""
+
+    // Kurzer Hinweis statt stillem Verwerfen. Hoechstens einmal, solange
+    // dieselben Vollbild-Fenster vorne liegen: im Spiel feuert das
+    // SUPER-Kuerzel oft ungewollt (siehe oben), das soll nicht nerven.
+    function blockedHint(): void {
+        const key = root.fullscreenWindows;
+        if (key !== "" && key === root.hintedFor)
+            return;
+        root.hintedFor = key;
+        Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-u", "low", "-t", "2500",
+            "-i", "dialog-information", I18n.tr("Vollbild aktiv – Menü bleibt zu")]);
     }
 
     // Wartende Wünsche: { screen: Monitorname, run: Funktion }
@@ -292,18 +319,23 @@ Singleton {
     // Workspace. Hyprlands Modus: 0 normal, 1 maximiert, 2 Vollbild (3 beides);
     // maximierte Fenster sind Alltag und sperren nicht. fullscreenClient
     // zählt mit (Fake-Fullscreen: das Spiel glaubt sich im Vollbild).
+    // Ergebnis: { screens: Monitornamen, windows: Adressen der Vollbild-Fenster }
     function blockedFrom(monitors: var, clients: var): var {
         const out = [];
+        const windows = [];
         for (const m of monitors) {
             // Über den Namen: seit Hyprland 0.57 fehlt "id" bei Spezial-Workspaces
             const special = m.specialWorkspace?.name ?? "";
             const ws = special !== "" ? special : (m.activeWorkspace?.name ?? "");
-            const hit = clients.some(c => (c.workspace?.name ?? "") === ws && c.mapped !== false && !c.hidden
+            const hits = clients.filter(c => (c.workspace?.name ?? "") === ws && c.mapped !== false && !c.hidden
                 && Math.max(c.fullscreen ?? 0, c.fullscreenClient ?? 0) >= 2);
-            if (hit)
+            if (hits.length > 0) {
                 out.push(m.name);
+                for (const c of hits)
+                    windows.push(String(c.address ?? ""));
+            }
         }
-        return out;
+        return { screens: out, windows: windows.sort() };
     }
 
     Process {
@@ -319,22 +351,27 @@ Singleton {
 
             onStreamFinished: {
                 let blocked = [];
+                let windows = [];
                 try {
                     const parts = probeCollector.text.split("\u001e");
-                    blocked = root.blockedFrom(JSON.parse(parts[0]), JSON.parse(parts[1]));
+                    const found = root.blockedFrom(JSON.parse(parts[0]), JSON.parse(parts[1]));
+                    blocked = found.screens;
+                    windows = found.windows;
                 } catch (e) {
                     // hyprctl nicht greifbar – im Zweifel nichts sperren
                     console.log("Launcher: Vollbild-Abfrage gescheitert:", e);
                 }
                 if (JSON.stringify(blocked) !== JSON.stringify(root.fullscreenScreens))
                     root.fullscreenScreens = blocked;
+                root.fullscreenWindows = windows.join(",");
 
                 const runs = root.pendingRuns;
                 root.pendingRuns = [];
                 for (const r of runs) {
-                    if (root.blockOnFullscreen && blocked.includes(r.screen))
+                    if (root.blockOnFullscreen && blocked.includes(r.screen)) {
                         console.log("Launcher: Anfrage verworfen –", r.screen, "zeigt ein Vollbild-Fenster");
-                    else
+                        root.blockedHint();
+                    } else
                         r.run();
                 }
 

@@ -83,6 +83,6 @@ Singleton {
             return root.all;
 
         // Deutscher Text und Uebersetzung: die Suche trifft in beiden Sprachen
-        return root.all.filter(action => `${action.name} ${action.desc} ${I18n.tr(action.name)} ${I18n.tr(action.desc)}`.toLowerCase().includes(query));
+        return root.all.filter(action => `${action.name} ${action.desc ?? ""} ${I18n.tr(action.name)} ${I18n.tr(action.desc ?? "")}`.toLowerCase().includes(query));
     }
 }

@@ -36,6 +36,8 @@ Singleton {
 
     // Nach copy/copyPin, damit die Oberflaeche schliessen kann
     signal copied
+    // Jeder Fehlschlag, auch wenn lastError schon denselben Text hatte
+    signal failed(string op)
 
     function refresh(): void {
         root.run("list", []);
@@ -127,6 +129,7 @@ Singleton {
         if (!r.ok) {
             root.lastError = r.error ?? "";
             console.warn("clipboard:", op, root.lastError);
+            root.failed(op);
             if (op === "delete" || op === "unpin")
                 root.refresh();
             return;

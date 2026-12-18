@@ -22,7 +22,7 @@ import qs.modules.launcher.clipboard
 // Nur Suchen und Ausfuehren – belegt, an/aus, eigene Kuerzel macht die
 // Einstellungsseite Tastenkürzel (KeybindsEditor) mit Tastatur-Vorschau:
 // "Bearbeiten" (oder Strg+E) schliesst die Notch und oeffnet sie.
-// Aufruf: SUPER+K, `>tasten`.
+// Aufruf: SUPER+K, IPC `launcher keys`.
 Item {
     id: panel
 

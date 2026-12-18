@@ -9,7 +9,7 @@ import qs.modules.bar.components.notifications
 
 // Untermenue "Benachrichtigungen" der Notch: die gruppierte Liste der
 // Benachrichtigungs-Pille, dazu Nicht-stoeren und Alle-loeschen.
-// Aufruf: SUPER+N, `>benachrichtigungen`, Blaettern.
+// Aufruf: SUPER+N, IPC `launcher notifications`, Blaettern.
 ViewPanel {
     id: root
 

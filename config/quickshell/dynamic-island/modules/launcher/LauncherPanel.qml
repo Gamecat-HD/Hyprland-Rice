@@ -251,6 +251,7 @@ Item {
             Keys.onUpPressed: panel.move(-1)
             Keys.onDownPressed: panel.move(1)
             Keys.onTabPressed: panel.move(1)
+            Keys.onBacktabPressed: panel.move(-1)
             Keys.onReturnPressed: panel.activate(list.currentIndex)
             Keys.onEnterPressed: panel.activate(list.currentIndex)
 
@@ -386,6 +387,29 @@ Item {
                 easing.type: Easing.OutCubic
             }
 
+            // Maus-Hover markiert nur bei echter Zeigerbewegung. Baut sich die
+            // Liste beim Tippen neu auf, meldet die Zeile unter dem ruhenden
+            // Zeiger sonst "entered" – und Enter startete die falsche App.
+            HoverHandler {
+                id: pointer
+
+                property point last: Qt.point(-1, -1)
+
+                onPointChanged: {
+                    const p = pointer.point.scenePosition;
+                    if (!pointer.hovered || (p.x === pointer.last.x && p.y === pointer.last.y))
+                        return;
+                    const first = pointer.last.x < 0;
+                    pointer.last = p;
+                    if (first)
+                        return;
+                    const c = list.mapToItem(list.contentItem, pointer.point.position);
+                    const index = list.indexAt(c.x, c.y);
+                    if (index >= 0)
+                        list.currentIndex = index;
+                }
+            }
+
             // modelData deklariert ResultItem selbst – hier nochmal `required`
             // zu schreiben würde es verschatten, dann bleibt es in der Basis
             // uninitialisiert und der Delegat stirbt.
@@ -397,7 +421,7 @@ Item {
                 selected: list.currentIndex === index
 
                 onActivated: panel.activate(index)
-                onHovered: list.currentIndex = index
+                // Hover-Auswahl macht der HoverHandler der Liste (nur bei Bewegung)
                 onFavoriteToggled: panel.toggleFavorite(index)
             }
         }

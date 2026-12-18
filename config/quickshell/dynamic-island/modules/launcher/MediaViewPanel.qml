@@ -8,7 +8,7 @@ import qs.modules.bar.components.mediaPlayer
 
 // Untermenue "Medien" der Notch: dieselbe Ansicht wie die aufgeklappte
 // Medien-Pille – Player-Auswahl oben, Cover mit Visualiser-Ring, Titel,
-// Fortschritt, Transport. Aufruf: SUPER+M, `>medien`, Blaettern.
+// Fortschritt, Transport. Aufruf: `>medien`, IPC `launcher media`, Blaettern.
 ViewPanel {
     id: root
 

@@ -12,7 +12,7 @@ import qs.modules.services.network
 // Settings-Karte (WLAN, Bluetooth, VPN, Audio-Geraete, Helligkeit ...).
 // Beides sind eigene, eingebettete Instanzen (`embedded: true`) – die Pillen
 // der Leiste bleiben fuer das Insel-Layout unangetastet.
-// Aufruf: SUPER+A, `>steuerung`, Blaettern.
+// Aufruf: SUPER+A, IPC `launcher control`, Blaettern.
 ViewPanel {
     id: root
 

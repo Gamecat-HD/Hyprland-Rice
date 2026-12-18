@@ -16,7 +16,7 @@ import qs.modules.launcher.clipboard
 // Zeile (nur beim Ueberfahren/Markieren) Anheften und Loeschen, dasselbe im
 // Rechtsklick-Menue; Tab klappt den ganzen Text eines Eintrags auf.
 // "Verlauf leeren" rechts im Kopf fragt mit einem zweiten Klick nach.
-// Aufruf: SUPER+V, `>zwischenablage`.
+// Aufruf: SUPER+V, IPC `launcher clipboard`.
 Item {
     id: panel
 
@@ -130,11 +130,18 @@ Item {
                 LauncherState.close();
         }
 
-        // Kopieren fehlgeschlagen – nicht auf den Rueckruf warten
-        function onLastErrorChanged(): void {
-            if (Clipboard.lastError !== "")
+        // Kopieren fehlgeschlagen – jedes Mal, auch bei gleichem Fehlertext
+        function onFailed(op: string): void {
+            if (op === "copy" || op === "copy-pin")
                 panel.copying = false;
         }
+    }
+
+    // Notbremse: kommt gar kein Rueckruf (Helfer startet nicht), Liste wieder freigeben
+    Timer {
+        running: panel.copying
+        interval: 5000
+        onTriggered: panel.copying = false
     }
 
     Timer {
@@ -335,6 +342,19 @@ Item {
             }
             spacing: 6
 
+            // Fehler des Dienstes auch bei gefuellter Liste (leer steht er unten)
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, 260)
+                text: Clipboard.lastError
+                visible: Clipboard.lastError !== "" && panel.rows.length > 0 && !panel.wipeArmed
+                color: Colors.error
+                font.family: Config.font
+                font.pixelSize: 12
+                elide: Text.ElideRight
+                rightPadding: 4
+            }
+
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: I18n.tr("Verlauf leeren?")
@@ -445,6 +465,29 @@ Item {
                 easing.type: Easing.OutCubic
             }
 
+            // Hover markiert nur bei echter Zeigerbewegung – beim Tippen baut
+            // sich die Liste neu auf, die Zeile unter dem ruhenden Zeiger soll
+            // die Auswahl dann nicht an sich ziehen (siehe LauncherPanel)
+            HoverHandler {
+                id: pointer
+
+                property point last: Qt.point(-1, -1)
+
+                onPointChanged: {
+                    const p = pointer.point.scenePosition;
+                    if (!pointer.hovered || (p.x === pointer.last.x && p.y === pointer.last.y))
+                        return;
+                    const first = pointer.last.x < 0;
+                    pointer.last = p;
+                    if (first || panel.menuIndex >= 0)
+                        return;
+                    const c = list.mapToItem(list.contentItem, pointer.point.position);
+                    const index = list.indexAt(c.x, c.y);
+                    if (index >= 0)
+                        panel.current = index;
+                }
+            }
+
             delegate: ClipRow {
                 width: ListView.view.width
                 selected: panel.current === index
@@ -453,7 +496,6 @@ Item {
                 truncated: expanded && panel.expandedTruncated
 
                 onActivated: panel.copyRow(modelData)
-                onHovered: if (panel.menuIndex < 0) panel.current = index
                 onPinToggled: panel.togglePinRow(modelData)
                 onRemoved: panel.removeRow(modelData)
                 onContextRequested: (x, y) => {

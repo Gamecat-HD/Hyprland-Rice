@@ -7,7 +7,7 @@ import qs.modules.bar.components.stats
 
 // Untermenue "System" der Notch: dieselbe Karte wie die System-Pille.
 // SystemStats misst, solange die Ansicht offen ist (Binding in Bar.qml).
-// Aufruf: SUPER+I, `>system`, Blaettern.
+// Aufruf: SUPER+I, IPC `launcher system`, Blaettern.
 ViewPanel {
     id: root
 

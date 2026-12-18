@@ -20,16 +20,17 @@ Item {
     readonly property alias maxOuterHeight: panel.outerHeight
 
     // `danger`: markiert in der Fehlerfarbe statt in der Akzentfarbe
+    // `confirm`: braucht einen zweiten Druck (beendet die Sitzung)
     readonly property var actions: [
         { label: "Sperren", icon: "lock",
           command: [Quickshell.env("HOME") + "/.config/dynamic-island/scripts/lock.sh"] },
-        { label: "Abmelden", icon: "logout",
+        { label: "Abmelden", icon: "logout", confirm: true,
           command: [Quickshell.env("HOME") + "/.config/dynamic-island/scripts/session-exit.sh", "logout"] },
         { label: "Standby", icon: "bedtime",
           command: ["systemctl", "suspend"] },
-        { label: "Neustart", icon: "restart_alt", danger: true,
+        { label: "Neustart", icon: "restart_alt", danger: true, confirm: true,
           command: [Quickshell.env("HOME") + "/.config/dynamic-island/scripts/session-exit.sh", "reboot"] },
-        { label: "Ausschalten", icon: "power_settings_new", danger: true,
+        { label: "Ausschalten", icon: "power_settings_new", danger: true, confirm: true,
           command: [Quickshell.env("HOME") + "/.config/dynamic-island/scripts/session-exit.sh", "poweroff"] }
     ]
 
@@ -49,6 +50,23 @@ Item {
     // damit nie zwei Kacheln gleichzeitig leuchten. Startet auf "Sperren",
     // damit ein versehentliches Enter nichts Endgueltiges ausloest.
     property int current: 0
+    // Aktion mit `confirm`, die auf den zweiten Druck wartet (-1 = keine)
+    property int armed: -1
+    // Letzte Zeigerposition: Hover zaehlt nur bei echter Bewegung, nicht wenn
+    // die Karte unter dem ruhenden Zeiger aufgeht
+    property point lastPointer: Qt.point(-1, -1)
+
+    // Andere Auswahl = Bestaetigung verfaellt
+    onCurrentChanged: panel.armed = -1
+    // Offene Bestaetigung verfaellt nach 5 s von selbst
+    onArmedChanged: if (panel.armed >= 0) disarm.restart(); else disarm.stop()
+
+    Timer {
+        id: disarm
+
+        interval: 5000
+        onTriggered: panel.armed = -1
+    }
 
     // Per LazyPanel entsteht die Ansicht bereits aktiv – dann gibt es kein
     // Wechsel-Signal, die Startarbeit (Fokus, Suchfeld) wird nachgeholt
@@ -57,6 +75,9 @@ Item {
     onActiveChanged: {
         if (active) {
             panel.current = 0;
+            panel.armed = -1;
+            // Zeigerbewegung bei geschlossener Karte zaehlt nicht als Hover
+            panel.lastPointer = Qt.point(-1, -1);
             panel.forceActiveFocus();
         }
     }
@@ -66,16 +87,33 @@ Item {
         panel.current = ((panel.current + dir) % n + n) % n;
     }
 
-    Keys.onEscapePressed: LauncherState.close()
+    // Escape nimmt erst eine offene Bestaetigung zurueck, dann schliesst es
+    Keys.onEscapePressed: {
+        if (panel.armed >= 0)
+            panel.armed = -1;
+        else
+            LauncherState.close();
+    }
     Keys.onLeftPressed: panel.move(-1)
     Keys.onRightPressed: panel.move(1)
     Keys.onUpPressed: panel.move(-1)
     Keys.onDownPressed: panel.move(1)
     Keys.onTabPressed: panel.move(1)
     Keys.onBacktabPressed: panel.move(-1)
-    Keys.onReturnPressed: panel.run(panel.actions[panel.current].command)
-    Keys.onEnterPressed: panel.run(panel.actions[panel.current].command)
-    Keys.onSpacePressed: panel.run(panel.actions[panel.current].command)
+    Keys.onReturnPressed: panel.trigger(panel.current)
+    Keys.onEnterPressed: panel.trigger(panel.current)
+    Keys.onSpacePressed: panel.trigger(panel.current)
+
+    // Sitzungsende braucht einen zweiten Druck auf dieselbe Kachel
+    function trigger(index: int): void {
+        const action = panel.actions[index];
+        if (action.confirm && panel.armed !== index) {
+            panel.current = index;
+            panel.armed = index;
+            return;
+        }
+        panel.run(action.command);
+    }
 
     function run(command: var): void {
         LauncherState.close();
@@ -155,18 +193,33 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             font.family: Config.font
-                            text: I18n.tr(action.modelData.label)
-                            color: action.hovered ? Colors.fgSurface : Colors.fgSurfaceVariant
+                            // Wartet die Kachel auf den zweiten Druck, steht der
+                            // Hinweis statt des Namens da (keine Zusatzzeile, die
+                            // Kachel bleibt unter dem Zeiger ruhig)
+                            readonly property bool armed: panel.armed === action.index
+                            text: armed ? I18n.tr("Nochmal drücken") : I18n.tr(action.modelData.label)
+                            color: armed ? action.hue : action.hovered ? Colors.fgSurface : Colors.fgSurfaceVariant
                             font.pixelSize: 12
+                            font.weight: armed ? Font.DemiBold : Font.Normal
                         }
                     }
 
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        onContainsMouseChanged: if (containsMouse) panel.current = action.index
+                        // Nur echte Zeigerbewegung markiert – nicht das Aufgehen
+                        // der Karte unter dem ruhenden Zeiger
+                        onPositionChanged: mouse => {
+                            const p = mapToItem(panel, mouse.x, mouse.y);
+                            if (p.x === panel.lastPointer.x && p.y === panel.lastPointer.y)
+                                return;
+                            const first = panel.lastPointer.x < 0;
+                            panel.lastPointer = p;
+                            if (!first)
+                                panel.current = action.index;
+                        }
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: panel.run(action.modelData.command)
+                        onClicked: panel.trigger(action.index)
                     }
                 }
             }
