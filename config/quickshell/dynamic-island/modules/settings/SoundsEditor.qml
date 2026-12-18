@@ -4,6 +4,8 @@ import QtQuick
 import qs
 import qs.modules.services.config
 import qs.modules.services.sounds
+import qs.modules.widgets
+import qs.modules.settings.system
 
 // Block unter "Klänge > Eigene Klänge" (Config.meta editor "sounds"): je
 // Klang eine Zeile zum Probehoeren, eine eigene Datei waehlen (oder aus dem
@@ -62,44 +64,30 @@ Column {
             }
 
             // Abspielen
-            Rectangle {
+            IconButton {
                 id: playButton
 
-                anchors.left: parent.left
-                anchors.leftMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                height: 28
-                radius: 14
-                color: playHover.hovered ? Colors.alpha(Colors.primary, 0.22) : Colors.alpha(Colors.primary, 0.12)
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "play_arrow"
-                    color: Colors.primary
-                    font.family: "Material Symbols Outlined"
-                    font.pixelSize: 17
+                anchors {
+                    left: parent.left
+                    leftMargin: 4
+                    verticalCenter: parent.verticalCenter
                 }
-
-                HoverHandler {
-                    id: playHover
-
-                    cursorShape: Qt.PointingHandCursor
-                }
-
-                TapHandler {
-                    onTapped: Sounds.playNow(row.name)
-                }
+                icon: "play_arrow"
+                iconSize: 17
+                iconColor: Colors.primary
+                baseColor: Colors.alpha(Colors.primary, 0.12)
+                hoverColor: Colors.alpha(Colors.primary, 0.22)
+                onClicked: Sounds.playNow(row.name)
             }
 
             Text {
                 anchors.left: playButton.right
-                anchors.leftMargin: 10
+                anchors.leftMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: I18n.tr(row.modelData.title)
-                color: Colors.fgBackground
+                color: Colors.fgSurface
                 font.family: Config.font
-                font.pixelSize: 11
+                font.pixelSize: 13
             }
 
             Row {
@@ -108,61 +96,18 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
 
-                // Eigene Datei: Kennzeichen + zuruecksetzen
-                Rectangle {
+                // Eigene Datei: zuruecksetzen auf den eingebauten Klang
+                IconButton {
                     visible: row.own && !row.busy
-                    width: 28
-                    height: 28
-                    radius: 14
-                    color: resetHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1) : "transparent"
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "restart_alt"
-                        color: Colors.fgSurfaceVariant
-                        font.family: "Material Symbols Outlined"
-                        font.pixelSize: 16
-                    }
-
-                    HoverHandler {
-                        id: resetHover
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        onTapped: Sounds.reset(row.name)
-                    }
+                    icon: "restart_alt"
+                    onClicked: Sounds.reset(row.name)
                 }
 
-                Rectangle {
-                    width: fileLabel.implicitWidth + 24
-                    height: 28
-                    radius: 14
-                    color: row.own ? Colors.alpha(Colors.primary, fileHover.hovered ? 0.28 : 0.18)
-                                   : Colors.alpha(Colors.fgSurface, fileHover.hovered ? 0.1 : 0.06)
-
-                    Text {
-                        id: fileLabel
-
-                        anchors.centerIn: parent
-                        text: row.busy ? "…" : row.own ? I18n.tr("Eigener Klang") : I18n.tr("Datei wählen")
-                        color: row.own ? Colors.primary : Colors.fgSurfaceVariant
-                        font.family: Config.font
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
-                    }
-
-                    HoverHandler {
-                        id: fileHover
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        enabled: Sounds.busyName === ""
-                        onTapped: Sounds.choose(row.name)
-                    }
+                TextButton {
+                    label: row.busy ? "…" : row.own ? I18n.tr("Eigener Klang") : I18n.tr("Datei wählen")
+                    tonal: row.own
+                    enabled: Sounds.busyName === ""
+                    onClicked: Sounds.choose(row.name)
                 }
             }
         }
@@ -176,7 +121,7 @@ Column {
         text: Sounds.lastError
         color: Colors.error
         font.family: Config.font
-        font.pixelSize: 10
+        font.pixelSize: 11
         wrapMode: Text.Wrap
     }
 }

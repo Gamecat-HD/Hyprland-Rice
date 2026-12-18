@@ -9,6 +9,7 @@ import qs.modules.services.network
 import qs.modules.settings.account
 import qs.modules.settings.connect
 import qs.modules.settings.system
+import qs.modules.widgets
 
 // Einstellungsseite Netzwerk (Config.meta editor "network"): WLAN an/aus,
 // bestehende Verbindungen samt Adressen, Netze in Reichweite, gespeicherte
@@ -180,17 +181,16 @@ Item {
             }
 
             // Neu suchen, rechts neben der Ueberschrift
-            Text {
+            IconButton {
                 id: rescan
 
                 anchors {
                     right: parent.right
-                    rightMargin: 6
+                    top: parent.top
+                    topMargin: -5
                 }
-                text: "refresh"
-                color: rescanArea.containsMouse ? Colors.fgSurface : Colors.fgSurfaceVariant
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 18
+                icon: "refresh"
+                onClicked: Network.refresh(true)
 
                 RotationAnimator {
                     target: rescan
@@ -200,16 +200,6 @@ Item {
                     duration: 900
                     loops: Animation.Infinite
                     onRunningChanged: if (!running) rescan.rotation = 0
-                }
-
-                MouseArea {
-                    id: rescanArea
-
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Network.refresh(true)
                 }
             }
         }
