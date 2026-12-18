@@ -71,6 +71,8 @@ Item {
     onXChanged: settle.restart()
     onYChanged: settle.restart()
     onProgramChanged: settle.restart()
+    onColorChanged: settle.restart()
+    onAccentChanged: settle.restart()
     Component.onCompleted: settle.restart()
 
     readonly property bool wanted: !root.editing && root.visible && root.geometry !== "" && root.screenName !== ""

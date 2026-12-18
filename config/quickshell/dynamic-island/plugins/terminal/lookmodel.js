@@ -276,6 +276,19 @@ function getPath(obj, path) {
 
 // ---- Palette ----
 
+// Warum eine Umbenennung nicht geht: "" | "empty" | "invalid" | "taken"
+function renameError(look, from, to) {
+    if (from === to || !(from in look.palette))
+        return "";
+    if (to === "")
+        return "empty";
+    if (to in look.palette)
+        return "taken";
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(to))
+        return "invalid";
+    return "";
+}
+
 // Farbe umbenennen: auch alle Verweise (<@alt>, "@alt" in Farbfeldern)
 function renamePalette(look, from, to) {
     if (from === to || !(from in look.palette) || to in look.palette || !/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(to))
@@ -412,7 +425,7 @@ function cellWidth(text) {
 }
 
 function resolveColor(color, palette, fallback) {
-    if (!color)
+    if (!color || color === "default")
         return fallback ?? "";
     if (color[0] === "@")
         return (palette || {})[color.slice(1)] ?? fallback ?? "";

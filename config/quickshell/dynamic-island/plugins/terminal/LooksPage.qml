@@ -331,6 +331,7 @@ Item {
         page.pending = null;
         page.ask = "";
         page.look = JSON.parse(page.savedJson);
+        previewTimer.restart();
         if (next)
             next();
     }
@@ -362,6 +363,14 @@ Item {
         const id = page.cleanId(page.newName);
         if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id))
             return;
+        // Wie openLook: ungespeicherte Aenderungen erst klaeren; das Popover
+        // schliessen, damit die Rueckfrage-Leiste nicht darunter liegt
+        if (page.dirty) {
+            page.menu = "";
+            page.pending = () => page.createLook();
+            page.ask = "switch";
+            return;
+        }
         const args = [id, "--from", page.newFrom || "miku"];
         if (page.newTitle.trim() !== "")
             args.push("--title", page.newTitle.trim());
@@ -652,9 +661,20 @@ Item {
     function finishRename(): void {
         const from = page.renaming;
         const to = page.renameText.trim();
-        page.renaming = "";
-        if (from === "" || to === "" || to === from)
+        if (from === "" || to === "" || to === from) {
+            page.renaming = "";
             return;
+        }
+        const problem = page.look ? LookModel.renameError(page.look, from, to) : "";
+        if (problem === "taken") {
+            page.error = I18n.tr("Palettenname „%1“ ist schon vergeben").arg(to);
+            return;
+        }
+        if (problem !== "") {
+            page.error = I18n.tr("Ungültiger Palettenname „%1“: Buchstabe zuerst, höchstens 32 Zeichen (Buchstaben, Ziffern, _ -)").arg(to);
+            return;
+        }
+        page.renaming = "";
         const next = LookModel.renamePalette(page.look, from, to);
         if (next !== page.look)
             page.setLook(next);
@@ -1129,6 +1149,8 @@ Item {
         property bool mono: false
         property string placeholder: ""
         property bool number: false
+        // Wert bei Fokusbeginn: Escape stellt ihn wieder her
+        property string focusValue: ""
         signal edited(string text)
         signal finished()
         signal accepted()
@@ -1171,8 +1193,9 @@ Item {
             onTextEdited: field.edited(text)
             onEditingFinished: field.finished()
             onAccepted: field.accepted()
+            onActiveFocusChanged: if (activeFocus) field.focusValue = field.value
             Keys.onEscapePressed: event => {
-                input.text = field.value;
+                input.text = field.focusValue;
                 field.edited(input.text);
                 focus = false;
                 event.accepted = true;
@@ -1912,7 +1935,20 @@ Item {
 
                     width: parent.width
                     visible: page.editTab === "display"
+                    // Eigene Datei: die Regler wirken nicht, gesperrt lassen
+                    enabled: !page.rawOn
                     spacing: 2
+
+                    Text {
+                        width: parent.width
+                        visible: page.rawOn
+                        font.family: Config.font
+                        text: I18n.tr("Eigene Datei – Darstellung wird ignoriert")
+                        color: Colors.fgSurfaceVariant
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        bottomPadding: 6
+                    }
 
                     Text {
                         font.family: Config.font
