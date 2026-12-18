@@ -13,7 +13,7 @@ import qs.modules.services.clipboard
 // Aufgeklappt (Tab) steht unter einem Texteintrag der ganze Text.
 //
 // modelData: { key, section: "pin"|"hist", kind: "text"|"image", id,
-//              pinKey, text, full, pinned, path, w, h, size }
+//              pinKey, text, full, pinned, path, w, h }
 Rectangle {
     id: row
 
@@ -29,15 +29,13 @@ Rectangle {
     signal hovered
     signal pinToggled
     signal removed
-    // Rechtsklick, Position in Zeilen-Koordinaten
-    signal contextRequested(real x, real y)
 
     readonly property bool isPin: row.modelData.section === "pin"
     readonly property bool isImage: row.modelData.kind === "image"
     // Nur an der markierten Zeile – Zeigerbewegung markiert (ClipboardPanel)
     readonly property bool showTools: row.selected
     readonly property real leftInset: 16
-    readonly property real toolsWidth: 60
+    readonly property real toolsWidth: 72
 
     // ---- Bildvorschau ----
     // Verlauf: verkleinertes PNG vom Dienst (leer, bis es fertig ist).
@@ -120,36 +118,14 @@ Rectangle {
         ColorAnimation { duration: Appearance.fadeDuration }
     }
 
-    // Markierung an der linken Kante wie in der Trefferliste
-    Rectangle {
-        anchors {
-            left: parent.left
-            leftMargin: 4
-            verticalCenter: head.verticalCenter
-        }
-        width: 3
-        height: 22
-        radius: 1.5
-        color: Colors.primary
-        opacity: row.selected ? 1 : 0
-
-        Fade on opacity {}
-    }
-
     MouseArea {
         id: mouse
 
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onEntered: row.hovered()
-        onClicked: event => {
-            if (event.button === Qt.RightButton)
-                row.contextRequested(event.x, event.y);
-            else
-                row.activated();
-        }
+        onClicked: row.activated()
 
         // Nur die Waagerechte: senkrecht scrollt weiter die Liste. Uebernimmt
         // erst nach ein paar px, ein Klick kopiert also wie gehabt
@@ -253,29 +229,6 @@ Rectangle {
                 Fade on opacity {}
             }
         }
-
-        // Masse und Groesse als leise Meta-Angabe neben dem Bild
-        Text {
-            anchors {
-                left: preview.right
-                leftMargin: 12
-                right: parent.right
-                verticalCenter: parent.verticalCenter
-            }
-            visible: row.isImage
-            text: {
-                const parts = [];
-                if (row.srcW > 0 && row.srcH > 0)
-                    parts.push(Math.round(row.srcW) + " × " + Math.round(row.srcH));
-                if (row.modelData.size)
-                    parts.push(row.modelData.size);
-                return parts.join("  ·  ");
-            }
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 11
-            elide: Text.ElideRight
-        }
     }
 
     // ---- Ganzer Text (aufgeklappt) ----
@@ -306,18 +259,18 @@ Rectangle {
             right: parent.right
             rightMargin: 6
             top: parent.top
-            topMargin: 6
+            topMargin: 3
         }
         spacing: 2
 
-        ClipIconButton {
+        IconButton {
             shown: row.showTools
-            on: row.modelData.pinned
+            active: row.modelData.pinned
             icon: row.modelData.pinned ? "keep_off" : "keep"
             onClicked: row.pinToggled()
         }
 
-        ClipIconButton {
+        IconButton {
             shown: row.showTools && !row.isPin
             icon: "close"
             danger: true

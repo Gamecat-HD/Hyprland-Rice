@@ -6,7 +6,7 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.hypr
 import qs.modules.settings
-import qs.modules.launcher.clipboard
+import qs.modules.widgets
 
 // Tastenkuerzel-Uebersicht der Notch. Gleiche Schnittstelle wie PowerPanel
 // (topOffset, cardRadius, inset, active -> outerWidth/outerHeight).
@@ -33,7 +33,7 @@ Item {
 
     readonly property real outerWidth: implicitWidth + inset * 2
     readonly property real outerHeight: implicitHeight + inset
-    readonly property real maxOuterHeight: searchRow.height + 1 + panel.maxBodyHeight + inset
+    readonly property real maxOuterHeight: searchRow.height + panel.maxBodyHeight + inset
 
     readonly property int columnCount: 3
     readonly property real padding: 18
@@ -46,7 +46,7 @@ Item {
     // Bis knapp unter den Bildschirmrand – 760 fest schnitt auf 1440p die letzten Zeilen ab
     readonly property real maxBodyHeight: Math.max(400, (panel.QsWindow.window?.screen?.height ?? 1020) - 260)
 
-    readonly property string query: search.text.trim().toLowerCase()
+    readonly property string query: searchRow.text.trim().toLowerCase()
 
     // Zur Einstellungsseite: erst die Notch zu, sonst liegt sie ueber dem Fenster
     function openEditor(): void {
@@ -184,7 +184,7 @@ Item {
     }
 
     implicitWidth: 1080
-    implicitHeight: searchRow.height + 1 + body.height
+    implicitHeight: searchRow.height + body.height
 
     anchors {
         left: parent.left
@@ -209,10 +209,10 @@ Item {
 
     onActiveChanged: {
         if (active) {
-            search.text = "";
+            searchRow.text = "";
             flick.contentY = 0;
             HyprBinds.refresh();
-            search.forceActiveFocus();
+            searchRow.forceActiveFocus();
         }
     }
 
@@ -233,7 +233,7 @@ Item {
     }
 
     // ---- Suchzeile ----
-    Item {
+    SearchRow {
         id: searchRow
 
         anchors {
@@ -241,92 +241,31 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 50
+        icon: "keyboard"
+        placeholder: I18n.tr("Tastenkürzel suchen…")
 
-        Text {
-            id: searchIcon
-
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                verticalCenter: parent.verticalCenter
-            }
-            text: "keyboard"
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 20
-            color: Colors.primary
-        }
-
-        TextInput {
-            id: search
-
-            anchors {
-                left: searchIcon.right
-                leftMargin: 12
-                right: tools.left
-                rightMargin: 12
-                verticalCenter: parent.verticalCenter
-            }
-            color: Colors.fgSurface
-            font.family: Config.font
-            font.pixelSize: 14
-            selectionColor: Colors.alpha(Colors.primary, 0.35)
-            selectedTextColor: Colors.fgSurface
-            clip: true
-
-            Keys.onEscapePressed: LauncherState.close()
-            Keys.onReturnPressed: panel.run(panel.selected)
-            Keys.onEnterPressed: panel.run(panel.selected)
-            Keys.onUpPressed: panel.move(-1)
-            Keys.onDownPressed: panel.move(1)
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_PageUp) {
-                    panel.scrollBy(-flick.height * 0.8);
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_PageDown) {
-                    panel.scrollBy(flick.height * 0.8);
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
-                    panel.openEditor();
-                    event.accepted = true;
-                }
-            }
-
-            Text {
-                anchors.fill: parent
-                visible: search.text === ""
-                text: I18n.tr("Tastenkürzel durchsuchen")
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-                font: search.font
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+        onEscapePressed: LauncherState.close()
+        onSubmitted: panel.run(panel.selected)
+        onUpPressed: panel.move(-1)
+        onDownPressed: panel.move(1)
+        onKeyPressed: event => {
+            if (event.key === Qt.Key_PageUp) {
+                panel.scrollBy(-flick.height * 0.8);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_PageDown) {
+                panel.scrollBy(flick.height * 0.8);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
+                panel.openEditor();
+                event.accepted = true;
             }
         }
 
         // Bearbeiten (Strg+E): oeffnet die Einstellungsseite
-        ClipIconButton {
-            id: tools
-
-            anchors {
-                right: parent.right
-                rightMargin: 14
-                verticalCenter: parent.verticalCenter
-            }
+        IconButton {
             icon: "edit"
             onClicked: panel.openEditor()
         }
-    }
-
-    Rectangle {
-        id: separator
-
-        anchors {
-            top: searchRow.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: 1
-        color: Colors.alpha(Colors.outline, 0.35)
     }
 
     // ---- Gruppen ----
@@ -334,7 +273,7 @@ Item {
         id: body
 
         anchors {
-            top: separator.bottom
+            top: searchRow.bottom
             left: parent.left
             right: parent.right
         }
@@ -425,15 +364,12 @@ Item {
             }
         }
 
-        Text {
+        EmptyText {
             id: emptyHint
 
             anchors.centerIn: parent
-            visible: panel.filtered.length === 0
+            shown: panel.filtered.length === 0
             text: HyprBinds.loaded ? I18n.tr("Keine Treffer") : I18n.tr("Lese Tastenkürzel…")
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 12
         }
     }
 
