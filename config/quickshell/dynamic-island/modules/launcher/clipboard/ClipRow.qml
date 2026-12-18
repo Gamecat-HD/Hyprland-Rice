@@ -34,7 +34,8 @@ Rectangle {
 
     readonly property bool isPin: row.modelData.section === "pin"
     readonly property bool isImage: row.modelData.kind === "image"
-    readonly property bool showTools: row.selected || mouse.containsMouse
+    // Nur an der markierten Zeile – Zeigerbewegung markiert (ClipboardPanel)
+    readonly property bool showTools: row.selected
     readonly property real leftInset: 16
     readonly property real toolsWidth: 60
 
@@ -112,9 +113,8 @@ Rectangle {
                   : row.showBody ? Math.max(36, body.implicitHeight + 20)
                   : 36
     radius: 10
-    color: row.selected ? Colors.alpha(Colors.primary, 0.14)
-         : mouse.containsMouse ? Colors.alpha(Colors.fgSurface, 0.06)
-         : "transparent"
+    // Kein eigener Hover-Ton: nie mehr als eine Zeile hervorgehoben
+    color: row.selected ? Colors.alpha(Colors.primary, 0.14) : "transparent"
 
     Behavior on color {
         ColorAnimation { duration: Appearance.fadeDuration }

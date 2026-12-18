@@ -32,7 +32,10 @@ Singleton {
     // { "<id>": "<pfad>" } fertige Vorschaubilder
     property var thumbs: ({})
     property bool loaded: false
+    // Deutscher Text (Schluessel fuer I18n.tr) bzw. rohe Meldung eines Werkzeugs
     property string lastError: ""
+    // Operation, deren Fehler gerade in lastError steht
+    property string errorOp: ""
 
     // Nach copy/copyPin, damit die Oberflaeche schliessen kann
     signal copied
@@ -128,13 +131,19 @@ Singleton {
         const r = root.parse(text);
         if (!r.ok) {
             root.lastError = r.error ?? "";
+            root.errorOp = op;
             console.warn("clipboard:", op, root.lastError);
             root.failed(op);
-            if (op === "delete" || op === "unpin")
+            // Eintrag weg (extern geloescht, verdraengt) oder Liste veraltet:
+            // neu laden, damit er aus der Liste verschwindet
+            if (op !== "list" && op !== "full")
                 root.refresh();
             return;
         }
-        root.lastError = "";
+        // Das Nachladen nach einem Fehler loescht dessen Meldung nicht – sie
+        // bleibt stehen, bis die naechste Aktion klappt oder die Liste neu aufgeht
+        if (op !== "list" || root.errorOp === "list")
+            root.lastError = "";
         if (op === "list") {
             root.entries = r.entries ?? [];
             root.pins = r.pins ?? [];
@@ -214,8 +223,10 @@ Singleton {
     Connections {
         target: root.demand
         function onActiveChanged(): void {
-            if (root.demand.active)
+            if (root.demand.active) {
+                root.lastError = "";
                 root.refresh();
+            }
         }
     }
 }

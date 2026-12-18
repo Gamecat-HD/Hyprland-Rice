@@ -19,7 +19,7 @@ Item {
     readonly property real outerHeight: implicitHeight + inset
     readonly property alias maxOuterHeight: panel.outerHeight
 
-    // `danger`: markiert in der Fehlerfarbe statt in der Akzentfarbe
+    // `danger`: im Zustand "Nochmal druecken" rot mit Rahmen statt Akzentfarbe
     // `confirm`: braucht einen zweiten Druck (beendet die Sitzung)
     readonly property var actions: [
         { label: "Sperren", icon: "lock",
@@ -52,14 +52,23 @@ Item {
     property int current: 0
     // Aktion mit `confirm`, die auf den zweiten Druck wartet (-1 = keine)
     property int armed: -1
-    // Letzte Zeigerposition: Hover zaehlt nur bei echter Bewegung, nicht wenn
-    // die Karte unter dem ruhenden Zeiger aufgeht
+    // Letzte Zeigerposition (Fensterkoordinaten): Hover zaehlt nur bei echter
+    // Bewegung, nicht wenn die Karte unter dem ruhenden Zeiger aufgeht
     property point lastPointer: Qt.point(-1, -1)
 
     // Andere Auswahl = Bestaetigung verfaellt
     onCurrentChanged: panel.armed = -1
     // Offene Bestaetigung verfaellt nach 5 s von selbst
     onArmedChanged: if (panel.armed >= 0) disarm.restart(); else disarm.stop()
+
+    // Waehrend die Karte aufgeht, liefert Qt synthetische Hover-Ereignisse
+    // (der Zeiger ruht, die Kacheln wandern unter ihm durch). Die zaehlen nie
+    // als Bewegung; danach markiert schon das erste Ereignis.
+    Timer {
+        id: settle
+
+        interval: Appearance.morphDuration + 80
+    }
 
     Timer {
         id: disarm
@@ -78,6 +87,7 @@ Item {
             panel.armed = -1;
             // Zeigerbewegung bei geschlossener Karte zaehlt nicht als Hover
             panel.lastPointer = Qt.point(-1, -1);
+            settle.restart();
             panel.forceActiveFocus();
         }
     }
@@ -148,7 +158,12 @@ Item {
                     required property int index
 
                     readonly property bool hovered: panel.current === action.index
-                    readonly property color hue: action.modelData.danger ? Colors.error : Colors.primary
+                    // Wartet auf den zweiten Druck
+                    readonly property bool armed: panel.armed === action.index
+                    // Rot erst im bestaetigungspflichtigen Zustand – bloss
+                    // markiert sieht jede Kachel gleich aus
+                    readonly property bool danger: action.armed && action.modelData.danger === true
+                    readonly property color hue: action.danger ? Colors.error : Colors.primary
                     readonly property real outer: Math.min(panel.cardRadius - 4, 16)
 
                     width: (actionArea.width - 20 - 2 * (panel.actions.length - 1)) / panel.actions.length
@@ -158,6 +173,8 @@ Item {
                     topRightRadius: action.index === panel.actions.length - 1 ? action.outer : 6
                     bottomRightRadius: action.index === panel.actions.length - 1 ? action.outer : 6
                     color: action.hovered ? Colors.alpha(action.hue, 0.18) : Colors.alpha(Colors.fgSurface, 0.04)
+                    border.width: action.danger ? 1.5 : 0
+                    border.color: Colors.error
 
                     Behavior on color {
                         ColorAnimation { duration: 130 }
@@ -181,7 +198,7 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 text: action.modelData.icon
-                                color: action.hovered ? (action.modelData.danger ? Colors.fgError : Colors.fgPrimary)
+                                color: action.hovered ? (action.danger ? Colors.fgError : Colors.fgPrimary)
                                                       : Colors.fgSurfaceVariant
                                 font.family: "Material Symbols Outlined"
                                 // Kein FILL-Umschalten: gefuellt rendern bedtime/lock
@@ -196,26 +213,36 @@ Item {
                             // Wartet die Kachel auf den zweiten Druck, steht der
                             // Hinweis statt des Namens da (keine Zusatzzeile, die
                             // Kachel bleibt unter dem Zeiger ruhig)
-                            readonly property bool armed: panel.armed === action.index
-                            text: armed ? I18n.tr("Nochmal drücken") : I18n.tr(action.modelData.label)
-                            color: armed ? action.hue : action.hovered ? Colors.fgSurface : Colors.fgSurfaceVariant
+                            text: action.armed ? I18n.tr("Nochmal drücken") : I18n.tr(action.modelData.label)
+                            color: action.armed ? action.hue : action.hovered ? Colors.fgSurface : Colors.fgSurfaceVariant
                             font.pixelSize: 12
-                            font.weight: armed ? Font.DemiBold : Font.Normal
+                            font.weight: action.armed ? Font.DemiBold : Font.Normal
                         }
                     }
 
                     MouseArea {
+                        id: tile
+
                         anchors.fill: parent
                         hoverEnabled: true
                         // Nur echte Zeigerbewegung markiert – nicht das Aufgehen
-                        // der Karte unter dem ruhenden Zeiger
-                        onPositionChanged: mouse => {
-                            const p = mapToItem(panel, mouse.x, mouse.y);
+                        // der Karte unter dem ruhenden Zeiger. Verglichen wird in
+                        // Fensterkoordinaten: beim Aufklappen wandert die Karte,
+                        // die Position relativ zum Panel aendert sich dann auch
+                        // ohne Bewegung (nach einem Klick kamen so mehrere
+                        // verschiedene Punkte an, die Kachel darunter wurde markiert).
+                        // Springt der Zeiger von aussen in die Kachel, meldet die
+                        // MouseArea nur `entered`, kein positionChanged – beides zaehlt
+                        onPositionChanged: mouse => tile.pointerAt(mouse.x, mouse.y)
+                        onEntered: tile.pointerAt(tile.mouseX, tile.mouseY)
+
+                        function pointerAt(x: real, y: real): void {
+                            const p = tile.mapToItem(null, x, y);
                             if (p.x === panel.lastPointer.x && p.y === panel.lastPointer.y)
                                 return;
                             const first = panel.lastPointer.x < 0;
                             panel.lastPointer = p;
-                            if (!first)
+                            if (!first || !settle.running)
                                 panel.current = action.index;
                         }
                         cursorShape: Qt.PointingHandCursor

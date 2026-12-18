@@ -79,11 +79,54 @@ Item {
         if (active) {
             search.text = "";
             panel.favoritesOnly = false;
+            // Immer beim besten Treffer anfangen, auch wenn die Suche schon leer war
+            panel.current = panel.results.length > 0 ? 0 : -1;
+            panel.selectedKey = panel.hitKey(panel.results[panel.current]);
+            // Zeigerposition von vor dem Schliessen zaehlt nicht
+            pointer.last = Qt.point(-1, -1);
+            settle.restart();
             search.forceActiveFocus();
         }
     }
 
-    onResultsChanged: list.currentIndex = results.length > 0 ? 0 : -1
+    // Kennung eines Treffers, um ihn in einer neu berechneten Liste wiederzufinden
+    function hitKey(hit: var): string {
+        return hit ? `${hit.kind}:${hit.id ?? hit.name}` : "";
+    }
+
+    // Markierte Zeile. Eigene Property statt ListView.currentIndex: die
+    // ListView setzt ihren Index bei jedem neuen Modell selbst auf 0.
+    property int current: -1
+    // Suche (Text, Favoritenfilter) geaendert -> zurueck auf den besten Treffer.
+    // Liest Quickshell nur die Desktop-Eintraege neu ein (passiert bei jeder
+    // neuen Datei in ~ oder /, liefert jedes Mal ein neues Array), bleibt die
+    // gewaehlte Zeile gewaehlt.
+    property string selectedKey: ""
+    property string lastSearch: ""
+
+    onCurrentChanged: panel.selectedKey = panel.hitKey(panel.results[panel.current])
+
+    onResultsChanged: {
+        const searchNow = `${panel.favoritesOnly}|${search.text}`;
+        let index = -1;
+        if (searchNow === panel.lastSearch && panel.selectedKey !== "")
+            index = panel.results.findIndex(hit => panel.hitKey(hit) === panel.selectedKey);
+        panel.lastSearch = searchNow;
+        panel.current = index >= 0 ? index : panel.results.length > 0 ? 0 : -1;
+        // Gleicher Index, anderer Treffer: onCurrentChanged kommt dann nicht
+        panel.selectedKey = panel.hitKey(panel.results[panel.current]);
+        // Liste wurde neu aufgebaut: synthetisches Hover unter dem ruhenden
+        // Zeiger darf die Auswahl nicht an sich ziehen
+        settle.restart();
+    }
+
+    // Kurz nach dem Oeffnen bzw. Neuaufbau der Liste merkt sich der Hover nur
+    // die Zeigerposition (siehe HoverHandler unten)
+    Timer {
+        id: settle
+
+        interval: Appearance.morphDuration + 80
+    }
 
     // ---- Quellen ----
     // Einfaches Scoring: Namenstreffer schlagen Beschreibungstreffer, 0 fliegt raus
@@ -134,7 +177,9 @@ Item {
         const hits = LauncherActions.search(panel.actionQuery).map(action => ({
             kind: "action",
             name: I18n.tr(action.name),
-            desc: I18n.tr(action.desc),
+            // Ohne `desc` leer – I18n.tr ist auf string getypt und machte
+            // aus undefined sonst den Text "undefined"
+            desc: action.desc ? I18n.tr(action.desc) : "",
             icon: action.icon,
             action
         }));
@@ -195,8 +240,8 @@ Item {
         const count = panel.results.length;
         if (count === 0)
             return;
-        list.currentIndex = (list.currentIndex + delta + count) % count;
-        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+        panel.current = (panel.current + delta + count) % count;
+        list.positionViewAtIndex(panel.current, ListView.Contain);
     }
 
     function toggleFavorite(index: int): void {
@@ -252,8 +297,8 @@ Item {
             Keys.onDownPressed: panel.move(1)
             Keys.onTabPressed: panel.move(1)
             Keys.onBacktabPressed: panel.move(-1)
-            Keys.onReturnPressed: panel.activate(list.currentIndex)
-            Keys.onEnterPressed: panel.activate(list.currentIndex)
+            Keys.onReturnPressed: panel.activate(panel.current)
+            Keys.onEnterPressed: panel.activate(panel.current)
 
             Text {
                 anchors.fill: parent
@@ -390,23 +435,30 @@ Item {
             // Maus-Hover markiert nur bei echter Zeigerbewegung. Baut sich die
             // Liste beim Tippen neu auf, meldet die Zeile unter dem ruhenden
             // Zeiger sonst "entered" – und Enter startete die falsche App.
+            // Das erste Ereignis kurz nach dem Oeffnen/Neuaufbau (`settle`) ist
+            // so ein synthetisches und merkt nur die Position; spaeter zaehlt
+            // schon das erste.
             HoverHandler {
                 id: pointer
 
                 property point last: Qt.point(-1, -1)
 
-                onPointChanged: {
+                // Beim Sprung von aussen kann `hovered` erst nach der Position kommen
+                onHoveredChanged: pointer.track()
+                onPointChanged: pointer.track()
+
+                function track(): void {
                     const p = pointer.point.scenePosition;
                     if (!pointer.hovered || (p.x === pointer.last.x && p.y === pointer.last.y))
                         return;
                     const first = pointer.last.x < 0;
                     pointer.last = p;
-                    if (first)
+                    if (first && settle.running)
                         return;
                     const c = list.mapToItem(list.contentItem, pointer.point.position);
                     const index = list.indexAt(c.x, c.y);
                     if (index >= 0)
-                        list.currentIndex = index;
+                        panel.current = index;
                 }
             }
 
@@ -418,7 +470,7 @@ Item {
 
                 width: ListView.view.width
                 position: index
-                selected: list.currentIndex === index
+                selected: panel.current === index
 
                 onActivated: panel.activate(index)
                 // Hover-Auswahl macht der HoverHandler der Liste (nur bei Bewegung)

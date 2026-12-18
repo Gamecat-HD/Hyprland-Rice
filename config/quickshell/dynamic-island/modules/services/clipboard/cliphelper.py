@@ -36,6 +36,11 @@ STATE = Path(os.environ.get("DYNAMIC_ISLAND_CLIP_STATE")
              or Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "dynamic-island" / "clipboard")
 PINS_FILE = STATE / "pins.json"
 
+# Fehlertexte sind deutsch und dienen der Oberflaeche als I18n-Schluessel
+GONE = "Eintrag nicht mehr vorhanden"
+# So meldet cliphist eine noch nicht angelegte Datenbank (nichts gespeichert)
+NO_DB = "please store something first"
+
 FULL_LIMIT = 20000          # Zeichen fuer "full"
 THUMB_EDGE = 640            # laengste Kante der Vorschaubilder
 BINARY = re.compile(r"^\[\[ binary data (?P<size>.+?) (?P<fmt>\w+) (?P<w>\d+)x(?P<h>\d+) \]\]$")
@@ -57,11 +62,20 @@ def cliphist(*args: str, data: bytes | None = None) -> bytes:
     return res.stdout
 
 
+def listing() -> list[str]:
+    """Zeilen von `cliphist list`; ohne Datenbank ist der Verlauf leer."""
+    try:
+        return cliphist("list").decode(errors="replace").splitlines()
+    except RuntimeError as e:
+        if NO_DB in str(e):
+            return []
+        raise
+
+
 def history() -> list[tuple[str, str]]:
     """[(id, Vorschau)] neueste zuerst."""
-    lines = cliphist("list").decode(errors="replace").splitlines()
     rows = []
-    for line in lines:
+    for line in listing():
         cid, _, preview = line.partition("\t")
         if cid.isdigit():
             rows.append((cid, preview))
@@ -69,7 +83,7 @@ def history() -> list[tuple[str, str]]:
 
 
 def line_for(cid: str) -> str | None:
-    for line in cliphist("list").decode(errors="replace").splitlines():
+    for line in listing():
         if line.split("\t", 1)[0] == cid:
             return line
     return None
@@ -78,7 +92,13 @@ def line_for(cid: str) -> str | None:
 def decode(cid: str) -> bytes:
     if not cid.isdigit():
         raise ValueError("ungueltige ID")
-    return cliphist("decode", cid)
+    try:
+        return cliphist("decode", cid)
+    except RuntimeError as e:
+        # "id N not found" bzw. ohne Datenbank: der Eintrag ist weg
+        if "not found" in str(e) or NO_DB in str(e):
+            raise RuntimeError(GONE) from None
+        raise
 
 
 def describe(cid: str, preview: str) -> dict:
@@ -187,7 +207,7 @@ def op_copy(args):
 def op_delete(args):
     line = line_for(args[0])
     if line is None:
-        fail("Eintrag nicht mehr im Verlauf")
+        fail(GONE)
     cliphist("delete", data=(line + "\n").encode())
     thumb_path(args[0]).unlink(missing_ok=True)
     out(id=args[0])
@@ -205,7 +225,7 @@ def op_pin(args):
     cid = args[0]
     line = line_for(cid)
     if line is None:
-        fail("Eintrag nicht mehr im Verlauf")
+        fail(GONE)
     preview = line.split("\t", 1)[1] if "\t" in line else ""
     info = describe(cid, preview)
     pins = load_pins()
@@ -235,7 +255,7 @@ def find_pin(key: str) -> tuple[list[dict], dict]:
     for p in pins:
         if p["key"] == key:
             return pins, p
-    fail("Angehefteter Eintrag fehlt")
+    fail(GONE)
 
 
 def op_copy_pin(args):

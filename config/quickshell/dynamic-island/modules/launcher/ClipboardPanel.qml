@@ -104,6 +104,9 @@ Item {
             search.text = "";
             panel.current = 0;
             list.contentY = 0;
+            // Zeigerposition von vor dem Schliessen zaehlt nicht
+            pointer.last = Qt.point(-1, -1);
+            settle.restart();
             search.forceActiveFocus();
         } else {
             panel.closeMenu();
@@ -115,6 +118,7 @@ Item {
 
     onQueryChanged: panel.select(0)
     onRowsChanged: {
+        settle.restart();
         if (panel.current >= panel.rows.length)
             panel.select(Math.max(0, panel.rows.length - 1));
         if (panel.menuIndex >= panel.rows.length)
@@ -142,6 +146,14 @@ Item {
         running: panel.copying
         interval: 5000
         onTriggered: panel.copying = false
+    }
+
+    // Kurz nach dem Oeffnen bzw. Neuaufbau der Liste merkt sich der Hover nur
+    // die Zeigerposition (siehe HoverHandler unten)
+    Timer {
+        id: settle
+
+        interval: Appearance.morphDuration + 80
     }
 
     Timer {
@@ -346,7 +358,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, 260)
-                text: Clipboard.lastError
+                text: I18n.tr(Clipboard.lastError)
                 visible: Clipboard.lastError !== "" && panel.rows.length > 0 && !panel.wipeArmed
                 color: Colors.error
                 font.family: Config.font
@@ -467,19 +479,24 @@ Item {
 
             // Hover markiert nur bei echter Zeigerbewegung – beim Tippen baut
             // sich die Liste neu auf, die Zeile unter dem ruhenden Zeiger soll
-            // die Auswahl dann nicht an sich ziehen (siehe LauncherPanel)
+            // die Auswahl dann nicht an sich ziehen (siehe LauncherPanel).
+            // Das erste Ereignis zaehlt nur ausserhalb von `settle`.
             HoverHandler {
                 id: pointer
 
                 property point last: Qt.point(-1, -1)
 
-                onPointChanged: {
+                // Beim Sprung von aussen kann `hovered` erst nach der Position kommen
+                onHoveredChanged: pointer.track()
+                onPointChanged: pointer.track()
+
+                function track(): void {
                     const p = pointer.point.scenePosition;
                     if (!pointer.hovered || (p.x === pointer.last.x && p.y === pointer.last.y))
                         return;
                     const first = pointer.last.x < 0;
                     pointer.last = p;
-                    if (first || panel.menuIndex >= 0)
+                    if ((first && settle.running) || panel.menuIndex >= 0)
                         return;
                     const c = list.mapToItem(list.contentItem, pointer.point.position);
                     const index = list.indexAt(c.x, c.y);
@@ -510,10 +527,10 @@ Item {
 
             anchors.centerIn: parent
             visible: panel.rows.length === 0
-            text: Clipboard.lastError !== "" ? Clipboard.lastError
+            text: Clipboard.lastError !== "" ? I18n.tr(Clipboard.lastError)
                 : !Clipboard.loaded ? ""
                 : panel.query !== "" ? I18n.tr("Keine Treffer")
-                : I18n.tr("Keine Einträge")
+                : I18n.tr("Verlauf ist leer")
             color: Clipboard.lastError !== "" ? Colors.error : Colors.fgSurfaceVariant
             font.family: Config.font
             font.pixelSize: 12
