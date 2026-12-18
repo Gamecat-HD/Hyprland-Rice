@@ -41,6 +41,8 @@ Singleton {
     property var devices: []
     property bool loading: false
     property double loadedAt: 0
+    // Nicht lesbare Dateien in /var/lib/upower (root:root 0640)
+    property int unreadable: 0
 
     // Welches Geraet die Akku-Seite zeigen soll (Klick auf einen Chip in der
     // Uebersicht) – als Modellname, die Seite sucht es in `aliases`
@@ -72,11 +74,14 @@ Singleton {
 
     function parse(text: string): var {
         const byKey = {};
+        // Modellname -> Geraet: eigene Dateien (Key = Modell) mit den
+        // upowerd-Dateien (Key = Seriennummer) desselben Modells zusammenfuehren
+        const byModel = {};
         let current = null;
 
         for (const raw of text.split("\n")) {
             const line = raw.trim();
-            if (line === "")
+            if (line === "" || line.startsWith("UNREADABLE "))
                 continue;
             if (line.startsWith("#")) {
                 const stem = line.slice(1).replace(/^history-charge-/, "").replace(/\.dat$/, "");
@@ -86,9 +91,35 @@ Singleton {
                     continue;
                 }
                 const parts = root.splitName(stem);
-                const key = parts.serial !== "" ? parts.serial : parts.model;
-                current = byKey[key] ?? (byKey[key] = { key, serial: parts.serial, models: [], raw: [] });
-                current.models.push(parts.model);
+                let d = null;
+                if (parts.serial !== "") {
+                    d = byKey[parts.serial] ?? null;
+                    if (!d) {
+                        // Eigene Datei ohne Seriennummer zum selben Modell
+                        const own = byModel[parts.model] ?? null;
+                        if (own && own.serial === "") {
+                            d = own;
+                            delete byKey[d.key];
+                            d.key = parts.serial;
+                            d.serial = parts.serial;
+                            byKey[d.key] = d;
+                        }
+                    }
+                    if (!d) {
+                        d = { key: parts.serial, serial: parts.serial, models: [], raw: [] };
+                        byKey[d.key] = d;
+                    }
+                } else {
+                    d = byKey[parts.model] ?? byModel[parts.model] ?? null;
+                    if (!d) {
+                        d = { key: parts.model, serial: "", models: [], raw: [] };
+                        byKey[d.key] = d;
+                    }
+                }
+                if (!d.models.includes(parts.model))
+                    d.models.push(parts.model);
+                byModel[parts.model] = d;
+                current = d;
                 continue;
             }
             if (!current)
@@ -215,17 +246,21 @@ Singleton {
         id: reader
 
         command: ["sh", "-c",
-            'for d in "$@"; do'
+            'n=0; for d in "$@"; do'
             + '  cd "$d" 2>/dev/null || continue;'
             + '  for f in history-charge-*.dat; do'
-            + '    [ -r "$f" ] || continue;'
+            + '    [ -e "$f" ] || continue;'
+            + '    [ -r "$f" ] || { n=$((n + 1)); continue; };'
             + '    echo "#$f"; cat "$f"; echo;'
             + '  done;'
-            + ' done', "sh", root.dir, root.ownDir]
+            + ' done;'
+            + ' echo "UNREADABLE $n"', "sh", root.dir, root.ownDir]
         onRunningChanged: root.loading = running
 
         stdout: StdioCollector {
             onStreamFinished: {
+                const m = /^UNREADABLE (\d+)$/m.exec(text);
+                root.unreadable = m ? Number(m[1]) : 0;
                 root.devices = root.parse(text);
                 root.loadedAt = Date.now() / 1000;
             }

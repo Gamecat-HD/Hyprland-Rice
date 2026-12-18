@@ -32,6 +32,8 @@ Singleton {
     property string lastError: ""
     // Zuletzt erfolgreich: fuer kurze Rueckmeldungen in der Seite
     property string lastDone: ""
+    // Hinweis zur letzten Aktion (z. B. Login-Bildschirm nicht aktualisiert)
+    property string lastWarning: ""
 
     function refresh(): void {
         root.run(["info"]);
@@ -41,6 +43,8 @@ Singleton {
         if (root.busy !== "")
             return;
         root.lastError = "";
+        root.lastDone = "";
+        root.lastWarning = "";
         root.busy = "face";
         pickProc.running = true;
     }
@@ -49,6 +53,8 @@ Singleton {
         if (root.busy !== "" || name.trim() === "" || name.trim() === root.name)
             return;
         root.lastError = "";
+        root.lastDone = "";
+        root.lastWarning = "";
         root.busy = "name";
         root.run(["name", name.trim()]);
     }
@@ -57,6 +63,8 @@ Singleton {
         if (root.busy !== "" || password === "")
             return;
         root.lastError = "";
+        root.lastDone = "";
+        root.lastWarning = "";
         root.busy = "password";
         pwProc.secret = password;
         pwProc.running = true;
@@ -99,6 +107,8 @@ Singleton {
         }
         if (r.ok && op !== "info")
             root.lastDone = op;
+        if (op === "face")
+            root.lastWarning = r.ok ? (r.warning ?? "") : "";
         if (op !== "info")
             root.busy = "";
     }

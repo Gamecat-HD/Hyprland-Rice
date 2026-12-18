@@ -47,7 +47,11 @@ Column {
             Accounts.refresh();
     }
 
-    Component.onCompleted: Accounts.lastDone = ""
+    // Bei Erstellung mit visible:true feuert onVisibleChanged nicht
+    Component.onCompleted: {
+        Accounts.lastDone = "";
+        Accounts.refresh();
+    }
 
     Connections {
         target: Accounts

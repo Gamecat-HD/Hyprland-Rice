@@ -77,20 +77,6 @@ Column {
         return root.liveFor(device)?.model || device?.name || "";
     }
 
-    function iconFor(device: var): string {
-        const live = root.liveFor(device);
-        if (live)
-            return Power.deviceIcon(live);
-        const n = (device?.name ?? "").toLowerCase();
-        return n.includes("keyboard") ? "keyboard"
-             : n.includes("mouse") || n.includes("g502") || n.includes("g pro") ? "mouse"
-             : n.includes("controller") || n.includes("gamepad") ? "sports_esports"
-             : n.includes("ups") ? "power"
-             : n.includes("headset") || n.includes("buds") || n.includes("arctis") ? "headphones"
-             : n.includes("phone") || n.includes("poco") || n.includes("pixel") ? "smartphone"
-             : "battery_full";
-    }
-
     // Zeitachse
     readonly property double lastSeen: root.device ? root.device.points[root.device.points.length - 1].t : 0
     readonly property double from: root.rangeHours > 0 ? root.now - root.rangeHours * 3600
@@ -172,6 +158,19 @@ Column {
         }
         maxWidth: 380
         onPicked: k => root.selectedKey = k
+    }
+
+    // Einige upowerd-Dateien gehoeren root und sind nur fuer root lesbar
+    Text {
+        visible: BatteryHistory.unreadable > 0
+        width: root.width
+        text: BatteryHistory.unreadable === 1
+              ? I18n.tr("1 Gerät ohne Leserecht – in /var/lib/upower nur als root lesbar")
+              : I18n.tr("%1 Geräte ohne Leserecht – in /var/lib/upower nur als root lesbar").arg(BatteryHistory.unreadable)
+        color: Colors.fgSurfaceVariant
+        font.family: Config.font
+        font.pixelSize: 11
+        wrapMode: Text.Wrap
     }
 
     // ---- Kopf: Stand jetzt + Zeitraum ----
@@ -418,6 +417,7 @@ Column {
             Connections {
                 target: root
                 function onFromChanged() { plot.requestPaint(); }
+                function onToChanged() { plot.requestPaint(); }
             }
 
             onPaint: {
