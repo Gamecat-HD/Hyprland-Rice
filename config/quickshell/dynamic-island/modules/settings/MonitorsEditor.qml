@@ -45,12 +45,23 @@ Item {
     // Ausgeschaltete Monitore fehlen in der Anordnung – dann braucht es den Waehler im Kopf
     readonly property bool needsPicker: editor.monitors.some(m => editor.effective(m).disabled)
 
-    // Nach dem Behalten/Zuruecksetzen ist alles im gemeldeten Stand
+    // Nach dem Behalten/Zuruecksetzen ist der angewendete Stand wieder der
+    // gemeldete – nur die betroffenen Outputs aus `pending` nehmen; offene
+    // Aenderungen an anderen Monitoren bleiben erhalten
     Connections {
         target: Monitors
 
         function onAppliedChanged(): void {
-            editor.pending = {};
+            if (Monitors.appliedKeys.length === 0) {
+                editor.pending = {};
+                return;
+            }
+            const next = Object.assign({}, editor.pending);
+            for (const m of editor.monitors) {
+                if (Monitors.appliedKeys.includes(m.key))
+                    delete next[m.name];
+            }
+            editor.pending = next;
         }
     }
 
@@ -757,11 +768,11 @@ Item {
                         width: implicitWidth
                         options: (editor.selected?.resolutions ?? []).map(r => r.label)
                         current: editor.current
-                                 ? (editor.selected.resolutions.find(r => r.w === editor.current.w && r.h === editor.current.h)?.label
+                                 ? ((editor.selected?.resolutions ?? []).find(r => r.w === editor.current.w && r.h === editor.current.h)?.label
                                     ?? `${editor.current.w}x${editor.current.h}`)
                                  : undefined
                         onPicked: v => {
-                            const r = editor.selected.resolutions.find(x => x.label === v);
+                            const r = (editor.selected?.resolutions ?? []).find(x => x.label === v);
                             if (!r)
                                 return;
                             // Rate behalten, wenn die Aufloesung sie bietet, sonst die hoechste
@@ -775,7 +786,7 @@ Item {
                     id: rateField
 
                     readonly property var rates: {
-                        const r = editor.selected?.resolutions.find(x => x.w === editor.current?.w && x.h === editor.current?.h);
+                        const r = (editor.selected?.resolutions ?? []).find(x => x.w === editor.current?.w && x.h === editor.current?.h);
                         return r ? r.rates : (editor.current ? [editor.current.hz] : []);
                     }
 

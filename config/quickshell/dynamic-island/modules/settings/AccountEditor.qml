@@ -59,10 +59,18 @@ Item {
 
     // Beim Oeffnen frisch lesen (Name koennte anderswo geaendert sein)
     onVisibleChanged: {
-        if (visible)
+        if (visible) {
+            User.lastDone = "";
             User.refresh();
-        else
+        } else {
             editor.logoutAsk = false;
+        }
+    }
+
+    // Bei Erstellung mit visible:true feuert onVisibleChanged nicht
+    Component.onCompleted: {
+        User.lastDone = "";
+        User.refresh();
     }
 
     Connections {
@@ -488,6 +496,19 @@ Item {
             leftPadding: 4
             text: User.lastError
             color: Colors.error
+            font.family: Config.font
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
+        }
+
+        // Hinweis der letzten Aktion (z. B. Bild gesetzt, aber Login-Bildschirm
+        // liess sich nicht aktualisieren)
+        Text {
+            width: parent.width
+            visible: User.lastWarning !== ""
+            leftPadding: 4
+            text: User.lastWarning
+            color: Colors.fgSurfaceVariant
             font.family: Config.font
             font.pixelSize: 11
             wrapMode: Text.Wrap

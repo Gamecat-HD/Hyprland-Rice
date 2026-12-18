@@ -21,6 +21,9 @@ Column {
             Accounts.refresh();
     }
 
+    // Bei Erstellung mit visible:true feuert onVisibleChanged nicht
+    Component.onCompleted: Accounts.refresh()
+
     function subText(u: var): string {
         if (u.user === Accounts.settingUp)
             return I18n.tr("Wird eingerichtet …");

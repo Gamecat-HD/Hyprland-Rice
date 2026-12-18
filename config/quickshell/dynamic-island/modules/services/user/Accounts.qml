@@ -82,6 +82,7 @@ Singleton {
 
     function run(args: var, secret: string): void {
         root.lastError = "";
+        root.lastDone = "";
         root.busy = args[0];
         writer.secret = secret;
         writer.command = root.command(args);

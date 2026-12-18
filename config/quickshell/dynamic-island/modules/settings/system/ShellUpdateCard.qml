@@ -23,7 +23,8 @@ SectionCard {
                                  || (ShellUpdate.checkState === "error" && !card.updating && !ShellUpdate.updateDone)
     readonly property int behind: ShellUpdate.behind
     readonly property bool hasList: card.behind > 0 && ShellUpdate.incoming.length > 0
-    readonly property bool hasError: ShellUpdate.updateError !== "" && (ShellUpdate.updateFailed || ShellUpdate.buildWarned) && !card.updating
+    readonly property bool hasError: (ShellUpdate.updateError !== "" || ShellUpdate.buildWarned)
+                                     && (ShellUpdate.updateFailed || ShellUpdate.buildWarned) && !card.updating
 
     readonly property string statusText: {
         if (card.updating) {
@@ -238,6 +239,7 @@ SectionCard {
 
             Text {
                 width: parent.width
+                visible: text !== ""
                 text: ShellUpdate.updateError
                 color: Colors.error
                 font.family: Config.font

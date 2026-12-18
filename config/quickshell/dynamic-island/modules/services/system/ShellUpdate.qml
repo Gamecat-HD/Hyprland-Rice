@@ -302,7 +302,10 @@ Singleton {
         let warned = false;
         let pulled = 0;
         let start = 0;
-        const errors = [];
+        // E-Zeilen je Schritt: ein spaeterer STEP (z. B. restart) darf die
+        // Build-Fehler nicht mehr ueberschreiben
+        let byStep = {};
+        const order = [];
 
         for (const raw of text.split("\n")) {
             const line = raw.replace(/\r$/, "");
@@ -310,9 +313,30 @@ Singleton {
             const key = i < 0 ? line : line.slice(0, i);
             const val = i < 0 ? "" : line.slice(i + 1);
             switch (key) {
-            case "START": start = (Number(val) || 0) * 1000; break;
-            case "STEP": step = val.trim(); errors.length = 0; break;
-            case "E": errors.push(val); break;
+            case "START":
+                start = (Number(val) || 0) * 1000;
+                step = "";
+                done = false;
+                failed = false;
+                warned = false;
+                pulled = 0;
+                byStep = {};
+                order.length = 0;
+                break;
+            case "STEP":
+                step = val.trim();
+                if (byStep[step] === undefined) {
+                    byStep[step] = [];
+                    order.push(step);
+                }
+                break;
+            case "E":
+                if (byStep[step] === undefined) {
+                    byStep[step] = [];
+                    order.push(step);
+                }
+                byStep[step].push(val);
+                break;
             case "WARN": warned = true; break;
             case "FAIL": failed = true; break;
             case "PULLED": pulled = Number(val.split(" ")[2]) || 0; break;
@@ -322,6 +346,10 @@ Singleton {
 
         if (start === 0)
             return;
+        const errors = [];
+        for (const s of order)
+            for (const e of byStep[s])
+                errors.push(e);
         const age = Date.now() - start;
         // Ein alter Lauf interessiert nicht mehr; ein Lauf ohne Abschluss
         // ist nach einer Viertelstunde abgebrochen

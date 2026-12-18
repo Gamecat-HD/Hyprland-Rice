@@ -68,6 +68,8 @@ Singleton {
     // Zaehlt jede abgeschlossene Anwendung hoch (Editor verwirft dann seine
     // ausstehenden Aenderungen)
     property int applied: 0
+    // Outputs (Schluessel), die die letzte abgeschlossene Anwendung betraf
+    property var appliedKeys: []
 
     // ---- Lesen ------------------------------------------------------------
 
@@ -369,9 +371,15 @@ Singleton {
             else
                 next[k] = { mode: "preferred", position: "auto", scale: "auto", workspaces: ws };
         }
+        const keys = [];
+        for (const s of root.pendingSpecs)
+            keys.push(s.output);
+        for (const k of root.pendingResets)
+            keys.push(k);
         root.pendingSpecs = [];
         root.pendingResets = [];
         root.previousSpecs = [];
+        root.appliedKeys = keys;
         root.commit(next);
         root.applied++;
         refreshDelay.restart();
@@ -495,6 +503,8 @@ Singleton {
                 if (!root.rulesWritable)
                     root.lastError = t === "nolua" ? I18n.tr("Kein lua gefunden – Monitore werden nicht gespeichert")
                                                    : I18n.tr("monitors.lua ist fehlerhaft – Monitore werden nicht gespeichert");
+                else
+                    root.lastError = "";
                 root.rulesLoaded = true;
                 // Regelwerte (vrr) und Schluessel haengen an den Monitoren
                 root.refresh();
