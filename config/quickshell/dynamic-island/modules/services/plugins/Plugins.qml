@@ -50,6 +50,9 @@ Singleton {
     // { format, enabled: { id: bool }, settings: { id: { key: value } } }
     property var state: ({ format: 1, enabled: {}, settings: {} })
     property bool stateLoaded: false
+    // Leer = alles gut. Sonst die Fehlermeldung zu plugins.json (kaputtes
+    // JSON, keine Leserechte); solange gesetzt, schreibt commit() nichts
+    property string stateError: ""
 
     // Alle gefundenen Plugins (PluginHost), nach Name sortiert
     readonly property var hosts: {
@@ -513,18 +516,31 @@ Singleton {
         };
     }
 
-    function commit(next: var): void {
+    // false = nicht geschrieben (Datei kaputt oder noch nicht gelesen)
+    function commit(next: var): bool {
+        // Ohne gueltig gelesene Datei waere `state` nur der leere Startzustand
+        // (oder ein veralteter) – Schreiben wuerde alle Plugin-Werte loeschen
+        if (!root.stateLoaded || root.stateError !== "") {
+            console.warn(`Plugins: ${root.statePath} nicht geschrieben – Datei ist nicht lesbar (${root.stateError || "noch nicht geladen"}). Erst die Datei reparieren.`);
+            return false;
+        }
         root.state = next;
         saveGuard.restart();
         stateFile.setText(JSON.stringify(next, null, 2) + "\n");
+        return true;
     }
 
     function readState(): void {
         let parsed;
         try {
             parsed = JSON.parse(stateFile.text() || "{}");
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+                throw new Error("kein JSON-Objekt");
         } catch (e) {
-            // Halb geschrieben – beim naechsten Signal wieder
+            // Kaputt oder halb geschrieben: alten Zustand behalten, Schreiben
+            // sperren, bis ein Lesen wieder klappt (naechstes Watcher-Signal)
+            root.stateError = String(e?.message ?? e);
+            console.warn(`Plugins: ${root.statePath} unlesbar (${root.stateError}) – Schreiben gesperrt, bis die Datei wieder gueltig ist`);
             return;
         }
         root.state = {
@@ -532,6 +548,7 @@ Singleton {
             enabled: parsed.enabled ?? {},
             settings: parsed.settings ?? {}
         };
+        root.stateError = "";
         root.stateLoaded = true;
     }
 
@@ -551,7 +568,17 @@ Singleton {
         blockLoading: true
         printErrors: false
         onLoaded: if (!saveGuard.running) root.readState()
-        onLoadFailed: root.stateLoaded = true
+        // Fehlt die Datei, ist der leere Zustand richtig; jeder andere Fehler
+        // (z. B. keine Leserechte) sperrt das Schreiben wie eine kaputte Datei
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) {
+                root.stateError = "";
+                root.stateLoaded = true;
+            } else {
+                root.stateError = `FileViewError ${error}`;
+                console.warn(`Plugins: ${root.statePath} nicht lesbar (${root.stateError}) – Schreiben gesperrt`);
+            }
+        }
         onFileChanged: if (!saveGuard.running) reload()
     }
 
