@@ -32,8 +32,29 @@ Column {
     property string fStatus: ""
     property string fRegex: ""
 
-    readonly property bool canSave: editor.fName.trim() !== "" && editor.fConnect.trim() !== ""
+    // Fehlermeldung eines ungueltigen Regex, "" = in Ordnung. Ein kaputter
+    // Regex passte nie – speichern liesse den Anbieter ewig "getrennt" zeigen
+    readonly property string regexError: Vpn.regexError(editor.fRegex)
+    readonly property bool canSave: editor.fName.trim() !== "" && editor.fConnect.trim() !== "" && editor.regexError === ""
     readonly property bool canTest: editor.fStatus.trim() !== "" && !(Vpn.testResult?.running ?? false)
+
+    // Ein altes Testergebnis gehoert zu den alten Feldern – beim Tippen weg
+    onFStatusChanged: if (editor.formOpen) Vpn.clearTest()
+    onFRegexChanged: if (editor.formOpen) Vpn.clearTest()
+
+    // "Eigenen Anbieter hinzufügen…" aus dem Kachel-Menue (Vpn.requestAdd):
+    // Formular gleich offen – beim Entstehen und, falls die Karte schon
+    // offen ist, bei einer neuen Anforderung
+    Component.onCompleted: if (Vpn.takeAddRequest()) editor.openForm("", null)
+
+    Connections {
+        target: Vpn
+
+        function onAddRequestedAtChanged(): void {
+            if (Vpn.addRequestedAt > 0 && Vpn.takeAddRequest())
+                editor.openForm("", null);
+        }
+    }
 
     readonly property var icons: ["vpn_key", "shield", "lock", "public", "wifi_lock", "security", "dns", "travel_explore"]
 
@@ -303,6 +324,21 @@ Column {
         }
     }
 
+    // Letzter Fehlschlag beim Verbinden/Trennen des gewaehlten Anbieters
+    // (Ausgabe des Befehls, siehe Vpn.lastError)
+    Text {
+        width: editor.width
+        leftPadding: 8
+        visible: Vpn.lastError !== ""
+        text: Vpn.providerName + ": " + Vpn.lastError
+        color: Colors.error
+        font.family: "monospace"
+        font.pixelSize: 10
+        wrapMode: Text.WrapAnywhere
+        maximumLineCount: 4
+        elide: Text.ElideRight
+    }
+
     // ================= Hinzufuegen + Vorlagen =================
 
     Flow {
@@ -495,6 +531,18 @@ Column {
                     placeholder: I18n.tr("Regex, leer = Exit-Code 0")
                     onEdited: text => editor.fRegex = text
                 }
+            }
+
+            // Ungueltiger Regex: Meldung der JS-Engine, eingerueckt unter dem Feld
+            Text {
+                width: parent.width
+                leftPadding: 120
+                visible: editor.regexError !== ""
+                text: editor.regexError
+                color: Colors.error
+                font.family: Config.font
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
             }
 
             // Probelauf des Status-Befehls

@@ -72,6 +72,15 @@ Singleton {
 
         command: ["systemd-inhibit", "--what=idle:sleep", "--who=dynamic-island",
                   "--mode=block", "sleep", "infinity"]
+
+        // Endet der Inhibitor von selbst (abgeschossen, logind verweigert),
+        // ist No-Sleep auch wirklich aus – sonst zeigte die Kachel "an"
+        onRunningChanged: {
+            if (!running && root.noSleep) {
+                root.noSleep = false;
+                root.sleepRemaining = 0;
+            }
+        }
     }
 
     // Countdown: bei Ablauf No-Sleep sauber abschalten (ohne Dauer keiner)

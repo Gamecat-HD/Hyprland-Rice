@@ -49,7 +49,7 @@ Item {
         id: header
 
         width: parent.width
-        title: "WLAN"
+        title: I18n.tr("WLAN")
         page: "network"
         checked: Network.radioOn
         searching: Network.scanning
