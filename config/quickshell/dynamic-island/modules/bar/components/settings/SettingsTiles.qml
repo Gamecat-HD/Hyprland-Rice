@@ -16,6 +16,7 @@ import qs.modules.services.vpn
 
 import qs.modules.launcher
 import qs.modules.settings
+import qs.modules.widgets
 import qs.modules.bar.components.settings.edit
 
 import qs
@@ -104,7 +105,7 @@ ColumnLayout {
         }
     }
 
-    // Der Pfeil auf der Wi-Fi-Pille fuehrt in die Netzliste; die Karte
+    // Der Pfeil auf der WLAN-Pille fuehrt in die Netzliste; die Karte
     // (Settings.qml) schaltet daraufhin ihre Ansicht um.
     signal openWifi()
     signal openBluetooth()
@@ -120,12 +121,19 @@ ColumnLayout {
         : WifiStatus.connecting ? (WifiStatus.connectingSsid !== ""
                                    ? I18n.tr("Verbinde mit %1…").arg(WifiStatus.connectingSsid) : I18n.tr("Verbinde…"))
         : !WifiStatus.connected ? I18n.tr("Getrennt")
-        : WifiStatus.ssid + " · " + WifiStatus.signal + "%"
-    // wifiStatus endet mit dem Signal-Zusatz (siehe Wi-Fi-Kachel)
-    readonly property bool wifiShowsSignal: WifiStatus.loaded && WifiStatus.radioOn
-        && !WifiStatus.connecting && WifiStatus.connected
+        : WifiStatus.ssid
 
     readonly property bool btOn: BluetoothService.enabled
+    // Unterzeile der Bluetooth-Kachel: ein Name oder ein Wort, kein Akku
+    // dahinter (der steht in der Uebersicht)
+    readonly property string btStatus: {
+        if (!root.btOn)
+            return I18n.tr("Aus");
+        const list = BluetoothService.connectedDevices;
+        return list.length === 1 ? BluetoothService.deviceName(list[0])
+             : list.length > 1 ? BluetoothService.summary
+             : I18n.tr("An");
+    }
 
     readonly property bool gameMode: SessionModes.gameMode
     readonly property bool noSleep: SessionModes.noSleep
@@ -260,8 +268,6 @@ ColumnLayout {
         // Schmale Zelle (eine Rasterspalte): nur das Symbol, mittig; Texte,
         // Pfeile und Zusatzknoepfe sind dann weg – wie im Android-Tray
         readonly property bool compact: width < 150
-        // Platz der Unterzeile (fuer Kacheln, die ihren Text danach kuerzen)
-        readonly property real subtitleWidth: subtitleLabel.width
 
         // Android-Tray: aktiv = die ganze Kachel in der Akzentfarbe, inaktiv
         // = neutrale Flaeche. Alles darauf (Texte, Pfeile, Knoepfe) nimmt die
@@ -331,8 +337,6 @@ ColumnLayout {
                 }
 
                 Text {
-                    id: subtitleLabel
-
                     font.family: Config.font
                     text: tile.subtitle
                     color: tile.fgDim
@@ -356,55 +360,27 @@ ColumnLayout {
         }
     }
 
-    // Kleiner Knopf auf einer Kachel. Wi-Fi und Bluetooth bauen sich ihren
-    // Pfeil noch von Hand; hier lohnt das Bauteil, weil zwei nebeneinander
-    // stehen und beide gleich aussehen sollen.
-    component MiniButton: Rectangle {
-        id: mini
-        // Kachel-Menue darueber (root.menuOver, vom Loader bzw. Verwender gesetzt)
-        property bool blocked: false
+    // Knopf auf einer Kachel (Pfeil in die Liste bzw. ins Menue): der
+    // gemeinsame Symbolknopf, 34 px, in den Farben der Kachel darunter
+    component TileButton: IconButton {
+        id: tileButton
 
-        property string icon
-        // Farben der Kachel, auf der der Knopf sitzt (tile.controlColor usw.)
-        property color bg: Colors.alpha(Colors.fgSurface, 0.1)
-        property color bgHover: Colors.alpha(Colors.fgSurface, 0.18)
-        property color fg: Colors.fgBackground
-        signal tapped()
+        // Die Kachel, auf der der Knopf sitzt (Farben, schmale Form)
+        required property Tile tile
+        // Menue der Kachel offen: Flaeche bleibt im Hover-Ton
+        property bool open: false
 
-        implicitWidth: 34
-        implicitHeight: 34
-        radius: height / 2
-        opacity: enabled ? 1 : 0.4
-        color: miniHover.hovered ? mini.bgHover : mini.bg
-
-        Behavior on color {
-            ColorAnimation { duration: 120 }
+        anchors {
+            right: parent.right
+            rightMargin: 8
+            verticalCenter: parent.verticalCenter
         }
-
-        Behavior on opacity {
-            NumberAnimation { duration: 140 }
-        }
-
-        Text {
-            anchors.centerIn: parent
-
-            text: mini.icon
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 18
-            color: mini.fg
-        }
-
-        HoverHandler {
-            id: miniHover
-
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            enabled: !mini.blocked
-            gesturePolicy: TapHandler.ReleaseWithinBounds   // exklusiv: kein Kachel-Toggle
-            onTapped: mini.tapped()
-        }
+        size: 34
+        visible: !tileButton.tile.compact
+        iconColor: tileButton.tile.fg
+        baseColor: tileButton.open ? tileButton.tile.controlHover : tileButton.tile.controlColor
+        hoverColor: tileButton.tile.controlHover
+        blocked: root.menuOver
     }
 
     component CircleToggle: Rectangle {
@@ -462,21 +438,10 @@ ColumnLayout {
             trailing: 38
 
             icon: !root.wifiOn ? "wifi_off" : WifiStatus.connecting ? WifiStatus.icon : "wifi"
-            title: "Wi-Fi"
-            // Passt "SSID · 80%" nicht, nur die (gekuerzte) SSID – sonst bliebe
-            // vom Zusatz nur "· …" stehen
-            subtitle: root.wifiShowsSignal && wifiFull.advanceWidth > wifiTile.subtitleWidth
-                      ? WifiStatus.ssid : root.wifiStatus
+            title: I18n.tr("WLAN")
+            subtitle: root.wifiStatus
             active: root.wifiOn
             onToggled: root.toggleWifi()
-
-            TextMetrics {
-                id: wifiFull
-
-                font.family: Config.font
-                font.pixelSize: 11
-                text: root.wifiStatus
-            }
 
             // Links schaltet den Funk, rechts fuehrt der Pfeil in die Liste
             // (dasselbe Muster wie bei der No-Sleep-Pille)
@@ -490,40 +455,10 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
-                anchors {
-                    right: parent.right
-                    rightMargin: 8
-                    verticalCenter: parent.verticalCenter
-                }
-                visible: !wifiTile.compact
-                width: 34
-                height: 34
-                radius: height / 2
-                color: wifiMore.containsMouse ? wifiTile.controlHover
-                                              : wifiTile.controlColor
-
-                Behavior on color {
-                    ColorAnimation { duration: 120 }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-
-                    text: "chevron_right"
-                    font.family: "Material Symbols Outlined"
-                    font.pixelSize: 18
-                    color: wifiTile.fg
-                }
-
-                MouseArea {
-                    id: wifiMore
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.openWifi()
-                }
+            TileButton {
+                tile: wifiTile
+                icon: "chevron_right"
+                onClicked: root.openWifi()
             }
         }
     }
@@ -538,8 +473,7 @@ ColumnLayout {
             trailing: 38
             icon: root.btOn ? "bluetooth" : "bluetooth_disabled"
             title: "Bluetooth"
-            subtitle: !root.btOn ? I18n.tr("Aus")
-                      : BluetoothService.summary || I18n.tr("An")
+            subtitle: root.btStatus
             active: root.btOn
             onToggled: root.toggleBt()
 
@@ -553,35 +487,10 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
-                anchors {
-                    right: parent.right
-                    rightMargin: 8
-                    verticalCenter: parent.verticalCenter
-                }
-                visible: !bluetoothTile.compact
-                width: 34
-                height: 34
-                radius: 17
-                color: bluetoothMore.containsMouse ? bluetoothTile.controlHover
-                                                    : bluetoothTile.controlColor
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "chevron_right"
-                    font.family: "Material Symbols Outlined"
-                    font.pixelSize: 18
-                    color: bluetoothTile.fg
-                }
-
-                MouseArea {
-                    id: bluetoothMore
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.openBluetooth()
-                }
+            TileButton {
+                tile: bluetoothTile
+                icon: "chevron_right"
+                onClicked: root.openBluetooth()
             }
         }
     }
@@ -612,8 +521,11 @@ ColumnLayout {
         Tile {
             id: vpnTile
 
+            // Anbieterwahl nur, wenn es mehr als einen gibt
+            readonly property bool choosable: Vpn.providers.length > 1
+
             tapEnabled: false
-            trailing: 38
+            trailing: vpnTile.choosable ? 38 : 0
             // Waehrend des Schaltens der Stand davor (kein optimistisches
             // "Verbunden"), gedimmt bis der Befehl fertig ist
             readonly property bool wasConnected: Vpn.switching !== "" ? Vpn.switching === "disconnect" : Vpn.connected
@@ -629,25 +541,17 @@ ColumnLayout {
                 id: vpnTap
 
                 onTapped: {
-                    if (vpnTile.compact || vpnTap.point.position.x < vpnTile.width - 46)
+                    if (vpnTile.compact || !vpnTile.choosable || vpnTap.point.position.x < vpnTile.width - 46)
                         Vpn.toggle();
                 }
             }
 
-            MiniButton {
-
-                blocked: root.menuOver
-                anchors {
-                    right: parent.right
-                    rightMargin: 8
-                    verticalCenter: parent.verticalCenter
-                }
-                visible: !vpnTile.compact
-                bg: root.vpnMenuOpen ? vpnTile.controlHover : vpnTile.controlColor
-                bgHover: vpnTile.controlHover
-                fg: vpnTile.fg
+            TileButton {
+                tile: vpnTile
+                visible: !vpnTile.compact && vpnTile.choosable
+                open: root.vpnMenuOpen
                 icon: root.vpnMenuOpen ? "expand_less" : "expand_more"
-                onTapped: root.toggleMenu("vpn")
+                onClicked: root.toggleMenu("vpn")
             }
 
             TileMenu {
@@ -673,16 +577,7 @@ ColumnLayout {
                     icon: p.icon,
                     current: Vpn.provider === p.id,
                     action: () => Vpn.selectProvider(p.id)
-                })).concat([
-                    { separator: true },
-                    // Vpn.requestAdd: der VpnEditor klappt beim Entstehen gleich das
-                    // Formular auf ({ add: true } erreicht ihn ueber pageArgs nicht,
-                    // die gehen nur an Plugin-Seiten)
-                    { text: I18n.tr("Eigenen Anbieter hinzufügen…"), icon: "add", action: () => {
-                        Vpn.requestAdd();
-                        SettingsState.openPage("vpn", { add: true });
-                    } }
-                ])
+                }))
                 onHoveredChanged: root.vpnMenuHovered = hovered
                 onPicked: root.vpnMenuOpen = false
             }
@@ -700,9 +595,9 @@ ColumnLayout {
 
             icon: "coffee"
             title: "No Sleep"
+            // -1 (nichts gewaehlt) und 0 bedeuten beide: laeuft ohne Ende
             subtitle: !root.noSleep ? I18n.tr("Aus")
-                     : root.sleepDurationSec === -1 ? I18n.tr("Aktiv (unbegrenzt)")
-                     : root.sleepDurationSec === 0 ? I18n.tr("Unendlich")
+                     : root.sleepDurationSec <= 0 ? I18n.tr("Unbegrenzt")
                      : I18n.tr("Noch %1").arg(root.fmtRemaining(root.sleepRemaining))
             active: root.noSleep
             onToggled: root.toggleNoSleep()
@@ -718,20 +613,11 @@ ColumnLayout {
                 }
             }
 
-            MiniButton {
-
-                blocked: root.menuOver
-                anchors {
-                    right: parent.right
-                    rightMargin: 8
-                    verticalCenter: parent.verticalCenter
-                }
-                visible: !noSleepTile.compact
-                bg: root.sleepMenuOpen ? noSleepTile.controlHover : noSleepTile.controlColor
-                bgHover: noSleepTile.controlHover
-                fg: noSleepTile.fg
+            TileButton {
+                tile: noSleepTile
+                open: root.sleepMenuOpen
                 icon: root.sleepMenuOpen ? "expand_less" : "expand_more"
-                onTapped: root.toggleMenu("sleep")
+                onClicked: root.toggleMenu("sleep")
             }
 
             // Das Menue haengt unter dem Pfeil und ragt aus der Karte heraus –
@@ -758,20 +644,14 @@ ColumnLayout {
                     { sec: 1800, text: "30 min" },
                     { sec: 3600, text: "1 h" },
                     { sec: 14400, text: "4 h" },
-                    { sec: 0, text: I18n.tr("Unendlich") }
+                    { sec: 0, text: I18n.tr("Unbegrenzt") }
                 ].map(d => ({
                     text: d.text,
-                    // Haken nur, solange No-Sleep laeuft – sonst ist keine Dauer aktiv
-                    current: root.noSleep && root.sleepDurationSec === d.sec,
+                    // Haken nur, solange No-Sleep laeuft – sonst ist keine Dauer
+                    // aktiv. Ohne Wahl (-1) laeuft es unbegrenzt. Beenden: die Kachel
+                    current: root.noSleep && Math.max(0, root.sleepDurationSec) === d.sec,
                     action: () => SessionModes.pickDuration(d.sec)
-                })).concat(root.noSleep ? [
-                    // Laeuft No Sleep, laesst es sich hier auch beenden
-                    { separator: true },
-                    { text: I18n.tr("Aus"), action: () => {
-                        if (SessionModes.noSleep)
-                            SessionModes.toggleNoSleep();
-                    } }
-                ] : [])
+                }))
                 onHoveredChanged: root.sleepMenuHovered = hovered
                 onPicked: root.sleepMenuOpen = false
             }
@@ -805,10 +685,8 @@ ColumnLayout {
 
             icon: Recorder.active ? "stop_circle" : "screen_record"
             title: I18n.tr("Aufnahme")
-            subtitle: Recorder.active
-                      ? I18n.tr("Läuft · %1").arg(Recorder.elapsedLabel)
-                      : I18n.tr(Recorder.sound ? "%1 · mit Ton" : "%1 · ohne Ton")
-                        .arg(I18n.tr(Recorder.region ? "Bereich" : "Vollbild"))
+            // Modus und Ton zeigen die Knoepfe rechts; Unterzeile nur beim Aufnehmen
+            subtitle: Recorder.active ? I18n.tr("Läuft %1").arg(Recorder.elapsedLabel) : ""
             active: Recorder.active
             accent: Colors.record
             onAccent: Colors.fgRecord
@@ -837,28 +715,28 @@ ColumnLayout {
                 visible: !recordTile.compact
                 spacing: 6
 
-                MiniButton {
-
+                IconButton {
+                    size: 34
                     blocked: root.menuOver
-                    bg: recordTile.controlColor
-                    bgHover: recordTile.controlHover
-                    fg: recordTile.fg
+                    iconColor: recordTile.fg
+                    baseColor: recordTile.controlColor
+                    hoverColor: recordTile.controlHover
                     // Vollbild = fokussierter Monitor, Bereich = Rahmen mit slurp
                     enabled: !Recorder.active
                     icon: Recorder.region ? "screenshot_region" : "fullscreen"
-                    onTapped: Recorder.region = !Recorder.region
+                    onClicked: Recorder.region = !Recorder.region
                 }
 
-                MiniButton {
-
+                IconButton {
+                    size: 34
                     blocked: root.menuOver
-                    bg: recordTile.controlColor
-                    bgHover: recordTile.controlHover
-                    fg: recordTile.fg
+                    iconColor: recordTile.fg
+                    baseColor: recordTile.controlColor
+                    hoverColor: recordTile.controlHover
                     // Desktop-Ton (default_output), nicht das Mikrofon
                     enabled: !Recorder.active
                     icon: Recorder.sound ? "volume_up" : "volume_off"
-                    onTapped: Recorder.sound = !Recorder.sound
+                    onClicked: Recorder.sound = !Recorder.sound
                 }
             }
         }
@@ -925,34 +803,8 @@ ColumnLayout {
             active: usable && Power.profile !== PowerProfile.Balanced
             tapEnabled: usable
             opacity: usable ? 1 : 0.45
-            trailing: usable ? 38 : 0
+            // Kein Pfeil: die ganze Kachel oeffnet das Menue
             onToggled: root.toggleMenu("power")
-
-            // Pfeil als Hinweis aufs Dropdown – die ganze Kachel oeffnet es
-            Rectangle {
-                anchors {
-                    right: parent.right
-                    rightMargin: 8
-                    verticalCenter: parent.verticalCenter
-                }
-                visible: !powerTile.compact && powerTile.usable
-                width: 34
-                height: 34
-                radius: 17
-                color: root.powerMenuOpen ? powerTile.controlHover : powerTile.controlColor
-
-                Behavior on color {
-                    ColorAnimation { duration: 140 }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: root.powerMenuOpen ? "expand_less" : "expand_more"
-                    font.family: "Material Symbols Outlined"
-                    font.pixelSize: 18
-                    color: powerTile.fg
-                }
-            }
 
             TileMenu {
                 id: powerMenuPanel
@@ -1000,17 +852,6 @@ ColumnLayout {
     // Kachel-Menues ragen aus der Karte heraus: Qt soll die Kacheln bei Klicks
     // ausserhalb nicht ueberspringen (siehe OverhangGuard)
     OverhangGuard {}
-
-    // ---------- Bearbeiten: Zuruecksetzen / Entfernen ----------
-    Loader {
-        Layout.fillWidth: true
-        active: root.editable
-        visible: active && root.edit.editing
-
-        sourceComponent: EditHeader {
-            edit: root.edit
-        }
-    }
 
     // ---------- Die Reihen aus QuickLayout.rows ----------
     // Im Bearbeitungsmodus bekommt das Raster einen Rahmen (frame); im Modus

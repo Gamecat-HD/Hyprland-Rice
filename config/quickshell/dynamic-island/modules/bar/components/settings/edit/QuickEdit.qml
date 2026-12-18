@@ -57,13 +57,6 @@ QtObject {
         edit.selectedId = edit.selectedId === id ? "" : id;
     }
 
-    function removeSelected(): void {
-        if (edit.selectedId === "")
-            return;
-        QuickLayout.hide(edit.selectedId);
-        edit.selectedId = "";
-    }
-
     // Breite, die der Platz gerade zeigt: beim Ziehen am Griff die Vorschau
     function previewSpan(id: string, span: int): int {
         return edit.resizeId === id ? edit.resizeSpan : span;

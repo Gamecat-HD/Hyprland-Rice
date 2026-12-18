@@ -5,20 +5,24 @@ import Quickshell.Services.Pipewire
 import qs.modules.services.audio
 import qs
 import qs.modules.services.config
+import qs.modules.widgets
 
-// Eigene Settings-Ansicht fuer PipeWire-Ausgabe- und Eingabegeraete.
+// Ton-Ansicht der Steuerung: Ausgabe- und Eingabegeraete von PipeWire, der
+// Mikrofon-Pegel und – nur mit quick.appVolumes – die Lautstaerke je App.
+// Die Lautstaerke selbst stellt die Kachel, hier steht sie nicht noch einmal.
 Item {
     id: panel
 
     property bool active: false
     readonly property real rowHeight: 48
-    readonly property real listHeight: 268
+    // Setzt Settings.qml (eine Hoehe fuer alle Unteransichten)
+    required property real listHeight
 
     signal closed()
 
     implicitHeight: header.height + 6 + listWrapper.height
 
-    Item {
+    PanelHeader {
         id: header
 
         anchors {
@@ -26,50 +30,9 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 36
-
-        Rectangle {
-            id: backButton
-
-            anchors {
-                left: parent.left
-                verticalCenter: parent.verticalCenter
-            }
-            width: 30
-            height: 30
-            radius: 15
-            color: backArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.1) : "transparent"
-
-            Text {
-                anchors.centerIn: parent
-                text: "chevron_left"
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 20
-                color: Colors.fgBackground
-            }
-
-            MouseArea {
-                id: backArea
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: panel.closed()
-            }
-        }
-
-        Text {
-            font.family: Config.font
-            anchors {
-                left: backButton.right
-                leftMargin: 6
-                verticalCenter: parent.verticalCenter
-            }
-            text: "Audio"
-            color: Colors.fgBackground
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
-        }
+        title: I18n.tr("Ton")
+        switchable: false
+        onBack: panel.closed()
     }
 
     Item {
@@ -107,27 +70,11 @@ Item {
                 id: devices
 
                 width: deviceList.width
-                spacing: 4
+                spacing: 2
 
-                Text {
-                    font.family: Config.font
-                    text: I18n.tr("Ausgabe")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    leftPadding: 10
-                    height: 22
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                // Pegel des gewaehlten Ausgabegeraets
-                LevelRow {
+                SectionLabel {
                     width: devices.width
-                    node: Audio.sink
-                    label: I18n.tr("Lautstärke")
-                    icon: "volume_up"
-                    mutedIcon: "volume_off"
-                    accent: Colors.primary
+                    text: I18n.tr("Ausgabe")
                 }
 
                 Repeater {
@@ -141,27 +88,16 @@ Item {
                     }
                 }
 
-                Text {
-                    font.family: Config.font
+                EmptyText {
                     width: devices.width
-                    height: Audio.sinks.length === 0 ? 36 : 0
-                    visible: height > 0
+                    height: 36
+                    shown: Audio.sinks.length === 0
                     text: I18n.tr("Kein Ausgabegerät gefunden")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 11
-                    leftPadding: 10
-                    verticalAlignment: Text.AlignVCenter
                 }
 
-                Text {
-                    font.family: Config.font
+                SectionLabel {
+                    width: devices.width
                     text: I18n.tr("Eingabe")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    leftPadding: 10
-                    height: 26
-                    verticalAlignment: Text.AlignBottom
                 }
 
                 // Pegel des gewaehlten Eingabegeraets (Mikrofon)
@@ -185,33 +121,22 @@ Item {
                     }
                 }
 
-                Text {
-                    font.family: Config.font
+                EmptyText {
                     width: devices.width
-                    height: Audio.sources.length === 0 ? 36 : 0
-                    visible: height > 0
+                    height: 36
+                    shown: Audio.sources.length === 0
                     text: I18n.tr("Kein Eingabegerät gefunden")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 11
-                    leftPadding: 10
-                    verticalAlignment: Text.AlignVCenter
                 }
 
-                // ---- Lautstaerke je App ----
-                Text {
-                    font.family: Config.font
-                    visible: Audio.streams.length > 0
+                // ---- Lautstaerke je App (quick.appVolumes) ----
+                SectionLabel {
+                    width: devices.width
+                    visible: Config.quick.appVolumes && Audio.streams.length > 0
                     text: I18n.tr("Apps")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    leftPadding: 10
-                    height: 26
-                    verticalAlignment: Text.AlignBottom
                 }
 
                 Repeater {
-                    model: Audio.streams
+                    model: Config.quick.appVolumes ? Audio.streams : []
 
                     LevelRow {
                         required property PwNode modelData
@@ -247,7 +172,7 @@ Item {
         visible: level.node !== null
 
         // Stummschalten
-        Rectangle {
+        IconButton {
             id: muteButton
 
             anchors {
@@ -255,27 +180,9 @@ Item {
                 leftMargin: 4
                 verticalCenter: parent.verticalCenter
             }
-            width: 30
-            height: 30
-            radius: 15
-            color: muteArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.12) : "transparent"
-
-            Text {
-                anchors.centerIn: parent
-                text: level.muted ? level.mutedIcon : level.icon
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 17
-                color: level.muted ? Colors.error : level.accent
-            }
-
-            MouseArea {
-                id: muteArea
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: Audio.toggleNodeMute(level.node)
-            }
+            icon: level.muted ? level.mutedIcon : level.icon
+            iconColor: level.muted ? Colors.error : level.accent
+            onClicked: Audio.toggleNodeMute(level.node)
         }
 
         Text {
@@ -307,7 +214,7 @@ Item {
             horizontalAlignment: Text.AlignRight
             text: `${Math.round(level.value * 100)} %`
             font.family: Config.font
-            font.pixelSize: 10
+            font.pixelSize: 11
             color: Colors.fgSurfaceVariant
         }
 
@@ -359,6 +266,8 @@ Item {
         }
     }
 
+    // Ein Geraet: Symbol, Name, beim gewaehlten Haken rechts und Text in
+    // primary (docs/menu-style.md 3.4, "Gewaehlte Option")
     component DeviceRow: Rectangle {
         id: row
 
@@ -370,81 +279,54 @@ Item {
 
         height: panel.rowHeight
         radius: 14
-        color: selected ? Colors.alpha(Colors.primary, 0.16)
-                        : rowArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.08)
-                                                : "transparent"
-        border.width: selected ? 1 : 0
-        border.color: Colors.alpha(Colors.primary, 0.45)
+        color: rowArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.04) : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: 120 }
         }
 
-        Rectangle {
+        Text {
+            id: rowIcon
+
             anchors {
                 left: parent.left
-                leftMargin: 8
+                leftMargin: 14
                 verticalCenter: parent.verticalCenter
             }
-            width: 32
-            height: 32
-            radius: 16
-            color: row.selected ? Colors.primary : Colors.alpha(Colors.fgSurface, 0.12)
-
-            Text {
-                anchors.centerIn: parent
-                text: row.icon
-                color: row.selected ? Colors.fgPrimary : Colors.fgSurfaceVariant
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 17
-            }
+            text: row.icon
+            color: Colors.fgSurfaceVariant
+            font.family: "Material Symbols Outlined"
+            font.pixelSize: 18
         }
 
         Text {
             font.family: Config.font
             anchors {
                 left: parent.left
-                leftMargin: 50
-                right: radioButton.left
+                leftMargin: 44
+                right: check.left
                 rightMargin: 8
                 verticalCenter: parent.verticalCenter
             }
             text: Audio.deviceLabel(row.modelData)
-            color: Colors.fgBackground
+            color: row.selected ? Colors.primary : Colors.fgBackground
             font.pixelSize: 12
             elide: Text.ElideRight
         }
 
-        Rectangle {
-            id: radioButton
+        Text {
+            id: check
 
             anchors {
                 right: parent.right
                 rightMargin: 12
                 verticalCenter: parent.verticalCenter
             }
-            width: 18
-            height: 18
-            radius: 9
-            color: "transparent"
-            border.width: 2
-            border.color: row.selected ? Colors.primary : Colors.fgSurfaceVariant
-
-            Behavior on border.color {
-                ColorAnimation { duration: 120 }
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: row.selected ? 10 : 0
-                height: width
-                radius: width / 2
-                color: Colors.primary
-
-                Behavior on width {
-                    NumberAnimation { duration: 140; easing.type: Easing.OutBack }
-                }
-            }
+            text: "check"
+            opacity: row.selected ? 1 : 0
+            color: Colors.primary
+            font.family: "Material Symbols Outlined"
+            font.pixelSize: 18
         }
 
         MouseArea {

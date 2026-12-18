@@ -30,10 +30,12 @@ Surface {
     readonly property Item audio: audioLoader.item
 
     readonly property real expandedWidth: 520
+    // Feste Listenhoehe aller Unteransichten (WLAN, Bluetooth, Ton)
+    readonly property real listHeight: 268
 
     // Groesster Fall der WLAN-Ansicht – so viel reserviert die Steuerung
     // (ControlPanel.maxContentHeight), sonst schneidet sie die Liste ab.
-    readonly property real maxHeight: 10 + 36 + 6 + 268 + 26 + 10
+    readonly property real maxHeight: 10 + 36 + 6 + settings.listHeight + 26 + 10
 
     // Platz, den ein offenes Dropdown UNTER der Karte braucht – die Notch
     // clippt ihren Inhalt, die Ansicht muss dafuer wachsen. Nur der Teil, der
@@ -67,7 +69,7 @@ Surface {
 
     Morph on height {}
 
-    // Der Kachel-Inhalt der Karte (Wi-Fi, Bluetooth, VPN,
+    // Der Kachel-Inhalt der Karte (WLAN, Bluetooth, VPN,
     // No-Sleep + Game-/DND-Kreise), fuellt die Karte komplett – oben beginnt
     // direkt die erste Reihe, kein Whitespace.
     SettingsTiles {
@@ -129,6 +131,7 @@ Surface {
         visible: opacity > 0
 
         sourceComponent: WifiPanel {
+            listHeight: settings.listHeight
             active: settings.wifiOpen
 
             onClosed: settings.wifiOpen = false
@@ -152,6 +155,7 @@ Surface {
         visible: opacity > 0
 
         sourceComponent: BluetoothPanel {
+            listHeight: settings.listHeight
             active: settings.bluetoothOpen
 
             onClosed: settings.bluetoothOpen = false
@@ -175,6 +179,7 @@ Surface {
         visible: opacity > 0
 
         sourceComponent: AudioPanel {
+            listHeight: settings.listHeight
             active: settings.audioOpen
 
             onClosed: settings.audioOpen = false

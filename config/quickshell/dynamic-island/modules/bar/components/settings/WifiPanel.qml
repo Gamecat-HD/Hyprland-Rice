@@ -7,6 +7,7 @@ import qs.modules.services.config
 import qs.modules.services.core
 import qs.modules.services.network
 import qs.modules.settings.connect
+import qs.modules.widgets
 
 // WLAN-Auswahl der Settings-Karte: ein Klick verbindet, unbekannte Netze
 // fragen nach dem Passwort. Alles Seltenere (Passwort aendern, vergessen,
@@ -20,11 +21,11 @@ Item {
     // Netz mit offenem Passwortfeld (SSID oder "")
     property string passwordSsid: ""
 
-    // Feste Hoehe statt "so hoch wie der Inhalt": waehrend des ersten Scans
-    // ist die Liste leer, die Karte waere winzig – und wer die Maus dorthin
-    // bewegt, wo die Liste gleich auftaucht, waere schon draussen und haette
-    // sie wieder zugeklappt.
-    readonly property real listHeight: 268
+    // Feste Hoehe statt "so hoch wie der Inhalt" (setzt Settings.qml): waehrend
+    // des ersten Scans ist die Liste leer, die Karte waere winzig – und wer die
+    // Maus dorthin bewegt, wo die Liste gleich auftaucht, waere schon draussen
+    // und haette sie wieder zugeklappt.
+    required property real listHeight
 
     implicitHeight: header.height + 6 + (statusText.visible ? statusText.height + 6 : 0) + panel.listHeight
 
@@ -52,9 +53,7 @@ Item {
         title: I18n.tr("WLAN")
         page: "network"
         checked: Network.radioOn
-        searching: Network.scanning
         onBack: panel.closed()
-        onSearch: Network.refresh(true)
         onToggled: Network.setRadio(!Network.radioOn)
     }
 
@@ -107,13 +106,10 @@ Item {
             onImplicitHeightChanged: if (row.expanded) list.positionViewAtIndex(row.index, ListView.Contain)
         }
 
-        Text {
+        EmptyText {
             anchors.centerIn: parent
-            visible: list.count === 0
+            shown: list.count === 0
             text: !Network.radioOn ? I18n.tr("WLAN ist aus") : Network.loaded ? I18n.tr("Keine Netze gefunden") : I18n.tr("Suche…")
-            color: Colors.fgSurfaceVariant
-            font.family: Config.font
-            font.pixelSize: 12
         }
     }
 }

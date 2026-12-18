@@ -3,6 +3,7 @@ import QtQuick
 
 import qs
 import qs.modules.services.config
+import qs.modules.widgets
 
 // Regler-Kachel im Android-Stil: die ganze Kachel ist die Spur. Von links
 // fuellt sie sich in der Akzentfarbe, darueber liegen Symbol, Titel und
@@ -11,7 +12,7 @@ import qs.modules.services.config
 //
 //   Ziehen / Klicken   setzt den Wert (Signal `adjusted`)
 //   Mausrad            5 % rauf oder runter
-//   Pfeil rechts       `detailsRequested` (z.B. Audio-Panel), wenn
+//   Pfeil rechts       `detailsRequested` (z.B. Ton-Ansicht), wenn
 //                      detailsAvailable
 //   Symbol links       `iconClicked` (z.B. stummschalten), wenn
 //                      iconClickable – die Zone setzt dann keinen Wert
@@ -233,41 +234,22 @@ Rectangle {
         }
     }
 
-    // ---- Pfeil zu den Details (Audio-Panel) ----
-    Rectangle {
+    // ---- Pfeil zu den Details (Ton-Ansicht) ----
+    IconButton {
+        // Liegt der Pfeil schon auf der Fuellung, Knopf in der Vordergrundfarbe
+        readonly property bool onFill: root.fillWidth > root.width - 44
+
         anchors {
             right: parent.right
             rightMargin: 10
             verticalCenter: parent.verticalCenter
         }
-        width: 34
-        height: 34
-        radius: 17
+        size: 34
         visible: root.detailsAvailable
-        // Liegt der Pfeil schon auf der Fuellung, Knopf in der Vordergrundfarbe
-        readonly property bool onFill: root.fillWidth > root.width - 44
-        color: detailsArea.containsMouse ? Colors.alpha(onFill ? root.foreground : Colors.fgSurface, 0.3)
-                                         : Colors.alpha(onFill ? root.foreground : Colors.fgSurface, 0.14)
-
-        Behavior on color {
-            ColorAnimation { duration: 120 }
-        }
-
-        Text {
-            anchors.centerIn: parent
-            text: "chevron_right"
-            color: parent.onFill ? root.foreground : Colors.fgBackground
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 18
-        }
-
-        MouseArea {
-            id: detailsArea
-
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.detailsRequested()
-        }
+        icon: "chevron_right"
+        iconColor: onFill ? root.foreground : Colors.fgBackground
+        baseColor: Colors.alpha(onFill ? root.foreground : Colors.fgSurface, 0.14)
+        hoverColor: Colors.alpha(onFill ? root.foreground : Colors.fgSurface, 0.3)
+        onClicked: root.detailsRequested()
     }
 }

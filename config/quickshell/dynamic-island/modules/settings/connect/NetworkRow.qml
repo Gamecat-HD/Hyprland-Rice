@@ -44,8 +44,10 @@ DeviceRow {
             return "";
         const parts = [row.active ? I18n.tr("Verbunden") : row.saved ? I18n.tr("Gespeichert")
                      : row.secured ? I18n.tr("Gesichert") : I18n.tr("Offen")];
-        parts.push(row.reachable ? `${row.net.signal} %` : I18n.tr("nicht in Reichweite"));
+        // Die Steuerung zeigt nur den Zustand, die Staerke zeigt das Symbol;
+        // Signal in Prozent, Band und Sicherheit stehen im Fenster
         if (!row.tile) {
+            parts.push(row.reachable ? `${row.net.signal} %` : I18n.tr("nicht in Reichweite"));
             parts.push(row.net.band, row.net.security);
             if (row.net.duplicate)
                 parts.push(I18n.tr("%1 Profile").arg(row.net.profiles.length));

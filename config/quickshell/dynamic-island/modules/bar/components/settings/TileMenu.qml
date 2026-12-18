@@ -4,12 +4,11 @@ import QtQuick
 import qs
 import qs.modules.services.config
 
-// Aufklappliste einer Kachel (VPN-Anbieter, No-Sleep-Dauer, Energieprofil,
-// Aufnahme). Optik wie SettingsMenu, aber ein gewoehnliches Item: das Menue
+// Aufklappliste einer Kachel (VPN-Anbieter, No-Sleep-Dauer, Energieprofil). Optik wie SettingsMenu, aber ein gewoehnliches Item: das Menue
 // haengt aus der Karte heraus, und Bar.qml nimmt es in die Eingabe-Maske –
 // ein Controls-Popup bekaeme dort keine Klicks.
 //
-// entries: [{ text, icon?, current?, action }] bzw. { separator: true }
+// entries: [{ text, icon?, current?, action }]
 // Ohne Symbole (z.B. No-Sleep-Dauer) keine leere Symbolspalte: der Text
 // beginnt links, der Haken des aktuellen Eintrags steht rechts.
 Rectangle {
@@ -54,23 +53,13 @@ Rectangle {
                 id: entry
 
                 required property var modelData
-                readonly property bool separator: entry.modelData.separator === true
                 readonly property bool current: entry.modelData.current === true
 
                 width: column.width
-                height: entry.separator ? 9 : 32
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width - 12
-                    height: 1
-                    visible: entry.separator
-                    color: Colors.alpha(Colors.outline, 0.3)
-                }
+                height: 32
 
                 Rectangle {
                     anchors.fill: parent
-                    visible: !entry.separator
                     radius: 8
                     color: entryHover.hovered ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
                 }
@@ -78,7 +67,7 @@ Rectangle {
                 Text {
                     x: menu.iconColumn ? 12 : parent.width - 12 - width
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !entry.separator && (menu.iconColumn || entry.current)
+                    visible: menu.iconColumn || entry.current
                     text: entry.current ? "check" : (entry.modelData.icon ?? "")
                     color: entry.current ? Colors.primary : Colors.fgSurfaceVariant
                     font.family: "Material Symbols Outlined"
@@ -93,7 +82,6 @@ Rectangle {
                         rightMargin: menu.iconColumn ? 12 : 36
                         verticalCenter: parent.verticalCenter
                     }
-                    visible: !entry.separator
                     text: entry.modelData.text ?? ""
                     color: entry.current ? Colors.primary : Colors.fgBackground
                     font.family: Config.font
@@ -104,15 +92,12 @@ Rectangle {
 
                 HoverHandler {
                     id: entryHover
-
-                    enabled: !entry.separator
                 }
 
                 // MouseArea statt TapHandler: nimmt den Druck exklusiv, ein
                 // TapHandler hier wurde von Handlern darunter abgebrochen
                 MouseArea {
                     anchors.fill: parent
-                    enabled: !entry.separator
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         // Erst zuklappen, dann handeln: die Aktion aendert meist
