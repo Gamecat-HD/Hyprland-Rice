@@ -13,9 +13,10 @@ import qs.modules.services.config
 // DatePanel). Dadurch waechst die Notch nach unten, statt dass darunter ein zweites Fenster
 // aufpoppt: eine Flaeche, keine Naht.
 //
-// Von oben nach unten: Quellenwahl (eigene, abgesetzte Karte), grosses Cover
-// mit Visualiser-Ring, Titel, Fortschritt mit den beiden Zeiten, Transport,
-// darunter – nur bei Spotify – voriger und naechster Titel (QueueRow).
+// Von oben nach unten: Quellenwahl (eigene, abgesetzte Karte, nur bei mehr
+// als einer Quelle), grosses Cover mit Visualiser-Ring, Titel, Fortschritt
+// mit den beiden Zeiten, Transport, darunter – nur bei Spotify – voriger und
+// naechster Titel (QueueRow).
 Item {
     id: panel
 
@@ -82,7 +83,8 @@ Item {
         Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 32
-            visible: panel.showSources
+            visible: panel.showSources && Media.count > 1
+            onVisibleChanged: if (!visible) sources.open = false
             z: 1
 
             Rectangle {
@@ -478,8 +480,9 @@ Item {
                 outlined: true
                 size: 20
                 active: Media.canPrevious
-                // Wie "Zuvor" unten und Wischen in der Notch: erst an den
-                // Anfang, sonst startet Spotify nur den Titel neu
+                // Wie in der Warteschlange unten und beim Wischen in der
+                // Notch: erst an den Anfang, sonst startet Spotify nur den
+                // Titel neu
                 onTriggered: {
                     Media.seek(0);
                     Media.previous();
@@ -506,8 +509,7 @@ Item {
         // ---- Songtext ----
         // Nur mit Config.media.lyrics. Derselbe Bauplan wie die Warteschlange
         // darunter: Haarlinie, Block mit animierter Wunschhoehe, der auf Null
-        // faehrt, wenn es nichts zu zeigen gibt. Ob der Text aufgeklappt ist,
-        // weiss nur LyricsView (lokal, nicht in der Config).
+        // faehrt, wenn es nichts zu zeigen gibt.
         Item {
             id: lyricsBlock
 
@@ -550,7 +552,6 @@ Item {
                 LyricsView {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
-                    tint: panel.tint
                     shown: panel.visible && lyricsBlock.shown
                 }
             }
@@ -564,15 +565,15 @@ Item {
         // Abstand zur Transportreihe steckt mit im Block (topMargin hebt den
         // Layout-Abstand auf), damit zusammengeklappt auch die Luft weg ist.
         //
-        // Darunter ein Umschalter "Warteschlange · N weitere", der die
-        // restlichen Titel als kompakte, scrollbare Liste aufklappt
-        // (Config.media.queueOpen, bleibt ueber Neustarts).
+        // Darunter ein Umschalter "Warteschlange", der die restlichen Titel
+        // als kompakte, scrollbare Liste aufklappt (Config.media.queueOpen,
+        // bleibt ueber Neustarts).
         Item {
             id: queue
 
             readonly property bool shown: panel.showQueue && MediaQueue.valid
                                           && (!!MediaQueue.previous || !!MediaQueue.upcoming)
-            // Weitere Titel nach "Als Naechstes"
+            // Weitere Titel nach dem naechsten Titel
             readonly property int more: Math.max(0, MediaQueue.next.length - 1)
             readonly property bool open: Config.media.queueOpen && queue.more > 0
             // Luft ueber der Haarlinie, gehoert zum Block
@@ -623,7 +624,6 @@ Item {
                 QueueRow {
                     visible: !!MediaQueue.previous
                     track: MediaQueue.previous
-                    caption: I18n.tr("Zuvor")
                     tint: panel.tint
                     // Spotifys "Zurueck" startet den laufenden Titel neu, wenn
                     // er schon ein paar Sekunden laeuft – erst an den Anfang,
@@ -637,7 +637,6 @@ Item {
                 QueueRow {
                     visible: !!MediaQueue.upcoming
                     track: MediaQueue.upcoming
-                    caption: I18n.tr("Als Nächstes")
                     tint: panel.tint
                     onTriggered: Media.next()
                 }
@@ -667,7 +666,7 @@ Item {
                             verticalCenter: parent.verticalCenter
                         }
                         font.family: Config.font
-                        text: I18n.tr(queue.more === 1 ? "Warteschlange · %1 weiterer" : "Warteschlange · %1 weitere").arg(queue.more)
+                        text: I18n.tr("Warteschlange")
                         color: Colors.alpha(Colors.fgSurfaceVariant, 0.75)
                         font.pixelSize: 9
                         font.weight: Font.DemiBold
