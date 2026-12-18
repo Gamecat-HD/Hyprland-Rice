@@ -258,8 +258,6 @@ Item {
                         font.family: Config.font
                         font.pixelSize: Math.max(8, Math.round(board.unit * 0.17))
                         font.weight: Font.DemiBold
-                        font.capitalization: Font.AllUppercase
-                        font.letterSpacing: 1
                         rightPadding: 4
                     }
 
