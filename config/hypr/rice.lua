@@ -95,18 +95,20 @@ local cfg = {
 --------------------------------------------------------------------------------
 hl.env("QT_QPA_PLATFORMTHEME", "kde") -- Qt-Apps folgen ~/.config/kdeglobals
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
-hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
+-- Qt6 ignoriert QT_AUTO_SCREEN_SCALE_FACTOR; nur noch fuer Qt5-Apps als Fallback
+-- hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 hl.env("XCURSOR_THEME", cfg.cursorTheme)
 hl.env("XCURSOR_SIZE", cfg.cursorSize)
 
 hl.env("GDK_BACKEND", "wayland,x11")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("SDL_VIDEODRIVER", "wayland,x11,windows")
-hl.env("CLUTTER_BACKEND", "wayland")
+-- nur fuer alte Clutter/GNOME-Apps; Wayland ist sonst schon Standard
+-- hl.env("CLUTTER_BACKEND", "wayland")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
-hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
-hl.env("XDG_SESSION_TYPE", "wayland")
+-- XDG_CURRENT_DESKTOP und XDG_SESSION_TYPE setzt Hyprland selbst; nur
+-- XDG_SESSION_DESKTOP kennt es nicht.
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
@@ -217,8 +219,13 @@ hl.window_rule({
 hl.window_rule({
 	match = {
 		class = "kitty|foot|imv|swappy|krita|gimp|inkscape|blender|kdenlive|zen|zen-beta|firefox|"
-			.. "(steam_app_(default|[0-9]+))|gamescope",
+			.. "(steam_app_(default|[0-9]+))|gamescope|War Thunder.*",
 	},
+	opaque = true,
+})
+-- Spiele ueber Hyprlands Content-Type (wp_content_type_v1, "game")
+hl.window_rule({
+	match = { content = "game" },
 	opaque = true,
 })
 
@@ -251,7 +258,12 @@ hl.window_rule({
 
 -- Spiele: kein Tearing-Limit, kein Idle
 hl.window_rule({
-	match = { class = "(steam_app_(default|[0-9]+))|gamescope" },
+	match = { class = "(steam_app_(default|[0-9]+))|gamescope|War Thunder.*" },
+	immediate = true,
+	idle_inhibit = "always",
+})
+hl.window_rule({
+	match = { content = "game" },
 	immediate = true,
 	idle_inhibit = "always",
 })
@@ -300,7 +312,8 @@ monitors.bind_workspaces()
 hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blur = true })
 hl.layer_rule({ match = { namespace = "selection" }, animation = "fade" }) -- slurp
 hl.layer_rule({ match = { namespace = "hyprpicker" }, animation = "fade" })
-hl.layer_rule({ match = { namespace = "exit-animation" }, no_anim = true }) -- blendet selbst ein
+-- exit-animation-Layer gibt es nur im NixOS-Modul boot-splash (nix/boot-splash)
+-- hl.layer_rule({ match = { namespace = "exit-animation" }, no_anim = true })
 
 --------------------------------------------------------------------------------
 -- Autostart (nur beim Hyprland-Start, nicht bei jedem Reload)
@@ -380,8 +393,8 @@ bind(
 )
 bind("SUPER + Space", hl.dsp.exec_cmd(cfg.launcher), desc("App-Starter ohne Shell"))
 -- Untermenues der Notch (Quickshell-IPC), nochmal druecken = zu.
--- Dieselben Ansichten erreicht man im Launcher mit >medien, >steuerung,
--- >benachrichtigungen, >system, >power oder durch Blaettern in der Notch.
+-- Im Launcher gibt es nur noch >medien; die anderen Ansichten erreicht man
+-- per Kuerzel oder durch Blaettern in der Notch.
 -- Medien hat bewusst kein Kuerzel: SUPER+M gehoert dem Music-Workspace.
 bind("SUPER + A", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher control"), desc("Steuerung"))
 bind("SUPER + N", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher notifications"), desc("Benachrichtigungen"))
@@ -390,8 +403,13 @@ bind("SUPER + X", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher power"
 bind("SUPER + K", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher keys"), desc("Tastenkürzel"))
 bind("SUPER + L", hl.dsp.exec_cmd(cfg.lockCmd), desc("Sperren"))
 -- Stuerzt die Shell bei gesperrter Sitzung ab, bleibt Hyprland gesperrt ohne
--- Oberflaeche zurueck – hyprlock uebernimmt dann (allow_session_lock_restore)
-bind("SUPER + ALT + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"), desc("Sperre retten", { locked = true }))
+-- Oberflaeche zurueck – hyprlock uebernimmt dann (allow_session_lock_restore).
+-- Antwortet die Shell und meldet isLocked=true, laeuft ihre Sperre: nichts tun.
+bind("SUPER + ALT + L", hl.dsp.exec_cmd([[
+	if [ "$(timeout 2 qs -c dynamic-island ipc call lock isLocked 2>/dev/null)" != "true" ]; then
+		pidof hyprlock || hyprlock
+	fi
+]]), desc("Sperre retten", { locked = true }))
 bind("SUPER + SHIFT + L", hl.dsp.exec_cmd(cfg.sleepCmd), desc("Standby", { locked = true }))
 
 -- Fenster
@@ -441,7 +459,8 @@ bind("CTRL + SUPER + SHIFT + Right", hl.dsp.window.move({ workspace = "m+1" }), 
 -- Special-Workspaces (Scratchpads)
 group = "Scratchpads"
 -- ueber die CLI: startet die zugehoerige App gleich mit, wenn der Workspace leer ist
--- (Zuordnung in ~/.config/dynamic-island/cli.json unter "toggles")
+-- (eingebaute Zuordnung in dynamic-island/subcommands/toggle.py, Overrides optional
+-- in ~/.config/dynamic-island/cli.json unter "toggles")
 bind("SUPER + S", hl.dsp.exec_cmd("dynamic-island toggle specialws"), desc("Scratchpad"))
 -- Music: laeuft Spotify schon, wird special:music auf dem Fokus-Monitor
 -- getoggelt (offen -> zu, zu/anderer Monitor -> hierher). Sonst startet
