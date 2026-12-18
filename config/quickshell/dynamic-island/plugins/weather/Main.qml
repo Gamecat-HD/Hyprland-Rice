@@ -37,7 +37,7 @@ QtObject {
     function ipc(cmd: string, arg: string): string {
         if (cmd === "ort") {
             root.setPlace(arg);
-            return "ok";
+            return "gestartet";
         }
         if (cmd === "refresh") {
             root.refresh(true);

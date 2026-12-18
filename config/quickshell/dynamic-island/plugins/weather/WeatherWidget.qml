@@ -179,7 +179,7 @@ Item {
     component Details: Row {
         spacing: root.unit * 0.9
 
-        Fact { icon: "thermostat"; value: "gefuehlt " + root.deg(root.cur?.feels) }
+        Fact { icon: "thermostat"; value: I18n.tr("gefühlt %1").arg(root.deg(root.cur?.feels)) }
         Fact { icon: "air"; value: Math.round(root.cur?.wind ?? 0) + " km/h" }
         Fact { icon: "water_drop"; value: Math.round(root.today?.rain ?? root.cur?.precip ?? 0) + " %" }
         Fact { visible: !!root.today?.sunrise; icon: "wb_twilight"; value: (root.today?.sunrise ?? "") + " – " + (root.today?.sunset ?? "") }
@@ -299,8 +299,8 @@ Item {
                     Row {
                         spacing: root.unit * 0.5
 
-                        Label { text: "H " + root.deg(root.today?.max); px: root.unit * 0.95; color: root.dim }
-                        Label { text: "T " + root.deg(root.today?.min); px: root.unit * 0.95; color: root.faint }
+                        Label { text: I18n.tr("H %1").arg(root.deg(root.today?.max)); px: root.unit * 0.95; color: root.dim }
+                        Label { text: I18n.tr("T %1").arg(root.deg(root.today?.min)); px: root.unit * 0.95; color: root.faint }
                     }
                 }
             }
@@ -346,7 +346,7 @@ Item {
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "H " + root.deg(root.today?.max) + "  T " + root.deg(root.today?.min)
+                    text: I18n.tr("H %1").arg(root.deg(root.today?.max)) + "  " + I18n.tr("T %1").arg(root.deg(root.today?.min))
                     px: root.unit * 0.9
                     color: root.dim
                 }
@@ -543,7 +543,7 @@ Item {
             Label {
                 visible: root.details
                 anchors.verticalCenter: parent.verticalCenter
-                text: "H " + root.deg(root.today?.max) + "  T " + root.deg(root.today?.min)
+                text: I18n.tr("H %1").arg(root.deg(root.today?.max)) + "  " + I18n.tr("T %1").arg(root.deg(root.today?.min))
                 px: root.unit * 0.9
                 color: root.dim
             }

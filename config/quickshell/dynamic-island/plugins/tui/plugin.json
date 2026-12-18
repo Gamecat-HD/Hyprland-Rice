@@ -17,7 +17,7 @@
             "component": "TerminalWidget.qml",
             "size": [36, 20],
             "options": {
-                "program": { "title": "Programm", "values": ["cmatrix", "cava", "btop", "cbonsai"], "default": "cmatrix" },
+                "program": { "title": "Programm", "values": ["cmatrix", "cava", "btop"], "default": "cmatrix" },
                 "form": { "title": "Form", "values": ["quer", "hoch", "breit"], "default": "quer" }
             }
         }

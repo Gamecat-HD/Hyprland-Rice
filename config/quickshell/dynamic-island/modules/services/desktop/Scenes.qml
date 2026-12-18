@@ -219,22 +219,18 @@ Singleton {
         root.selected = "";
     }
 
-    // Eigene Szene des Ziels loeschen: es gilt wieder die allgemeinere
+    // Eigene Szene des Ziels loeschen: es gilt wieder die allgemeinere.
+    // Ziel nur umsetzen, nie eine Szene fuer das Ziel kopieren: eine neue
+    // "*"-Kopie waere sonst eine leere Szene, die per UI nicht loeschbar ist.
     function dropTarget(): void {
         const next = Object.assign({}, root.scenes);
         delete next[root.target];
         root.data = Object.assign({}, root.data, { scenes: next });
         root.save();
+        const key = root.keyFor(root.wallpaper);
         const chain = root.chainFor(root.wallpaper);
-        const at = chain.indexOf(root.target);
-        let fallback = "*";
-        for (let i = at + 1; i < chain.length; i++) {
-            if (Array.isArray(next[chain[i]])) {
-                fallback = chain[i];
-                break;
-            }
-        }
-        root.setTarget(fallback);
+        root.target = key !== "" ? key : chain[chain.length - 1];
+        root.selected = "";
     }
 
     function writeScene(key: string, list: var): void {
@@ -331,15 +327,43 @@ Singleton {
     property string analysedPath: ""
     readonly property string calmScript: Qt.resolvedUrl("calm.py").toString().replace("file://", "")
 
+    property string calmWanted: ""
+    // Beide Enden abwarten (Prozess beendet UND Ausgabe gelesen), bevor der
+    // naechste Lauf startet und calm.forPath umbiegt
+    property bool calmExited: true
+    property bool calmStreamDone: true
+
     function analyse(): void {
         const path = root.wallpaper;
         if (path === "" || path === root.analysedPath)
             return;
+        // Laeuft schon eine Analyse, nicht umbiegen (ihr Ergebnis kaeme sonst
+        // unter dem neuen Pfad an); nach dem Ende neu starten.
+        if (calm.running) {
+            if (calm.forPath !== path)
+                root.calmWanted = path;
+            return;
+        }
+        root.startCalm(path);
+    }
+
+    function startCalm(path: string): void {
         const thumb = Wallpapers.thumbPathFor(path);
+        root.calmExited = false;
+        root.calmStreamDone = false;
         calm.forPath = path;
         calm.command = ["python3", "-I", root.calmScript, thumb !== "" ? thumb : path,
             Quickshell.env("HOME") + "/.cache/dynamic-island/calm"];
         calm.running = true;
+    }
+
+    function calmNext(): void {
+        if (calm.running || !root.calmExited || !root.calmStreamDone || root.calmWanted === "")
+            return;
+        const path = root.calmWanted;
+        root.calmWanted = "";
+        if (path === root.wallpaper && path !== root.analysedPath)
+            root.startCalm(path);
     }
 
     onWallpaperChanged: if (root.editing) root.analyse()
@@ -349,16 +373,26 @@ Singleton {
 
         property string forPath: ""
 
+        onExited: {
+            root.calmExited = true;
+            Qt.callLater(root.calmNext);
+        }
+
         stdout: StdioCollector {
             id: calmOut
 
             onStreamFinished: {
-                try {
-                    root.analysis = JSON.parse(calmOut.text);
-                    root.analysedPath = calm.forPath;
-                } catch (e) {
-                    root.analysis = null;
+                root.calmStreamDone = true;
+                // Ergebnis einer ueberholten Analyse verwerfen
+                if (calm.forPath === root.wallpaper) {
+                    try {
+                        root.analysis = JSON.parse(calmOut.text);
+                        root.analysedPath = calm.forPath;
+                    } catch (e) {
+                        root.analysis = null;
+                    }
                 }
+                root.calmNext();
             }
         }
     }
@@ -440,6 +474,7 @@ Singleton {
     // ---- Datei ----
 
     function save(): void {
+        saveGuard.restart();
         saveDelay.restart();
     }
 
@@ -449,12 +484,15 @@ Singleton {
         saveDelay.stop();
         const text = JSON.stringify(root.data, null, 2) + "\n";
         root.lastWritten = text;
+        saveGuard.restart();
         file.setText(text);
     }
 
     property string lastWritten: ""
 
-    // Ziehen schreibt bei jedem Loslassen; gesammelt auf die Platte
+    // Ziehen schreibt bei jedem Loslassen; gesammelt auf die Platte. Der
+    // Watcher meldet dazwischen noch den VORHERIGEN Stand (Signal kommt mit
+    // altem Text, kurz danach erst der neue) – saveGuard sperrt das Einlesen.
     Timer {
         id: saveDelay
 
@@ -463,7 +501,26 @@ Singleton {
             saveDelay.stop();
             const text = JSON.stringify(root.data, null, 2) + "\n";
             root.lastWritten = text;
+            saveGuard.restart();
             file.setText(text);
+        }
+    }
+
+    // Waehrend der Sperre gemeldete Aenderungen nicht verwerfen, sondern
+    // merken und danach einmal lesen (wie Config.qml): eine echte
+    // Fremdaenderung in diesem Fenster ginge sonst verloren, das Echo des
+    // eigenen Schreibens faengt lastWritten ab.
+    property bool reloadPending: false
+
+    Timer {
+        id: saveGuard
+
+        interval: 400
+        onTriggered: {
+            if (root.reloadPending) {
+                root.reloadPending = false;
+                file.reload();
+            }
         }
     }
 
@@ -476,8 +533,15 @@ Singleton {
         watchChanges: true
         blockLoading: true
         printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            if (saveGuard.running)
+                root.reloadPending = true;
+            else
+                reload();
+        }
         onLoaded: {
+            if (saveGuard.running)
+                return;
             const text = file.text();
             // Echo des eigenen Schreibens: nichts neu setzen
             if (text === root.lastWritten)

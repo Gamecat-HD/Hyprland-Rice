@@ -317,9 +317,18 @@ Scope {
             if (root.windowsOn(ws.id).length > 0 || ws.id === active)
                 ids.add(ws.id);
         }
-        if (root.showEmpty)
-            for (let i = 1; i <= root.groupSize; i++)
-                ids.add(offset + i);
+        if (root.showEmpty) {
+            // Belegte IDs anderer Monitore nicht als leer ausgeben
+            const taken = new Set();
+            for (const ws of Hyprland.workspaces.values)
+                if (ws.id > 0 && ws.monitor?.name !== m.name)
+                    taken.add(ws.id);
+            for (let i = 1; i <= root.groupSize; i++) {
+                const id = offset + i;
+                if (!taken.has(id))
+                    ids.add(id);
+            }
+        }
 
         const out = [...ids].sort((a, b) => a - b).map(id => ({
             kind: "ws",

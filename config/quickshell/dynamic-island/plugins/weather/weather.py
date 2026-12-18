@@ -114,8 +114,12 @@ def location() -> dict:
         return cached
     try:
         info = fetch("https://ipinfo.io/json")
-        lat, lon = (float(x) for x in info["loc"].split(","))
-        loc = {"name": info.get("city", ""), "lat": lat, "lon": lon, "at": time.time()}
+        try:
+            city = info.get("city", "")
+            lat, lon = (float(x) for x in info["loc"].split(","))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise ValueError("IP-Ortung lieferte keinen Ort") from None
+        loc = {"name": city, "lat": lat, "lon": lon, "at": time.time()}
     except Exception:
         if cached:
             return cached

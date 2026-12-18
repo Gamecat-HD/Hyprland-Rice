@@ -44,7 +44,8 @@
         "allScreens": {
             "default": true,
             "title": "Auf allen Bildschirmen",
-            "desc": "Die Übersicht auf jedem Bildschirm zeigen, sonst nur auf dem fokussierten"
+            "desc": "Die Übersicht auf jedem Bildschirm zeigen, sonst nur auf dem fokussierten",
+            "requires": { "style": "vollbild" }
         },
         "empty": {
             "default": false,

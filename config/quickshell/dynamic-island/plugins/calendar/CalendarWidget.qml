@@ -447,7 +447,7 @@ Item {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "KW"
+                                    text: I18n.tr("KW")
                                     color: Colors.alpha(root.color, 0.3)
                                     font.family: Config.font
                                     font.pixelSize: root.unit * 0.55
@@ -501,7 +501,7 @@ Item {
             spacing: root.unit * 0.7
 
             Caption {
-                text: root.showWeeks ? "KW " + root.currentWeek : root.monthName
+                text: root.showWeeks ? I18n.tr("KW %1").arg(root.currentWeek) : root.monthName
                 dim: root.showWeeks ? root.monthName + " " + root.yearText : root.yearText
             }
 
