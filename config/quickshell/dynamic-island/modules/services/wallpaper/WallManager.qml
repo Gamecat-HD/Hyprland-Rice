@@ -7,8 +7,9 @@ import Quickshell.Io
 import qs
 
 // Verwaltung der Wallpaper-Bibliothek fuer das Einstellungs-Fenster
-// (modules/settings/WallpaperManager.qml): Ordner, Verschieben, Papierkorb
-// und der Terminal-Look (fastfetch) je Bild oder Ordner.
+// (modules/settings/WallpaperManager.qml): Ordner, Verschieben, Papierkorb,
+// Import (Dateiauswahl + Kopieren) und der Terminal-Look (fastfetch) je Bild
+// oder Ordner.
 //
 // Die Liste der Bilder selbst bleibt bei Wallpapers (list, thumbFor, set,
 // setVariant); hier steht nur, was dazukommt. Alles, was Dateien anfasst,
@@ -47,6 +48,9 @@ Singleton {
     // ---- Laden ----
     // Beim Oeffnen der Seite: Bilder (Wallpapers), Ordner, Looks
     function ensureLoaded(): void {
+        // Neue Seite, alte Meldungen sind erledigt
+        if (!root.busy && !root.picking)
+            root.lastError = "";
         Wallpapers.ensureLoaded();
         root.run("folders", []);
         root.run("looks", []);
@@ -155,6 +159,72 @@ Singleton {
         root.run("rename-folder", [from, to]);
     }
 
+    // ---- Import ----
+    // Dateiauswahl (wallmgr.py pick: zenity, sonst kdialog), danach die
+    // gewaehlten Bilder in `folder` kopieren ("" = oberste Ebene). Laeuft
+    // neben der Warteschlange – der Dialog wartet auf den Nutzer, das
+    // Kopieren reiht sich danach normal ein. Abbrechen tut nichts.
+    property bool picking: false
+
+    function importInto(folder: string): void {
+        if (root.picking)
+            return;
+        root.picking = true;
+        pickProc.target = folder;
+        pickProc.command = ["python3", "-I", root.script, "pick", I18n.tr("Bilder hinzufügen"), I18n.tr("Bilder")];
+        pickProc.running = true;
+    }
+
+    function picked(text: string): void {
+        let result;
+        try {
+            result = JSON.parse(text.trim().split("\n").pop());
+        } catch (e) {
+            result = { ok: false, error: text.trim() || I18n.tr("wallmgr.py ohne Antwort") };
+        }
+        if (!result.ok) {
+            root.lastError = result.error ?? I18n.tr("Fehler");
+            return;
+        }
+        const paths = result.paths ?? [];
+        if (paths.length > 0)
+            root.run("import", [pickProc.target].concat(paths));
+    }
+
+    Process {
+        id: pickProc
+
+        property string target: ""
+        property string output: ""
+        property bool streamDone: false
+        property bool exitDone: false
+
+        // Wie proc: erst fertig, wenn stdout zu und der Prozess beendet ist
+        function complete(): void {
+            if (!pickProc.streamDone || !pickProc.exitDone)
+                return;
+            const text = pickProc.output;
+            pickProc.output = "";
+            pickProc.streamDone = false;
+            pickProc.exitDone = false;
+            root.picking = false;
+            root.picked(text);
+        }
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                pickProc.output = text;
+                pickProc.streamDone = true;
+                pickProc.complete();
+            }
+        }
+
+        onExited: {
+            pickProc.exitDone = true;
+            pickProc.complete();
+        }
+    }
+
     // ---- Warteschlange ----
     // Immer nur ein wallmgr.py zur Zeit, der naechste startet erst nach
     // onExited (Process-Neustart im laufenden Lauf meldet sein Ende falsch).
@@ -192,7 +262,10 @@ Singleton {
             if (op === "look")
                 assignFile.reload();
         } else {
-            root.lastError = "";
+            // Nachladen (folders/looks) laeuft nach jeder Aenderung mit und
+            // darf deren Meldung nicht gleich wieder loeschen
+            if (op !== "folders" && op !== "looks")
+                root.lastError = "";
             if (op === "looks")
                 root.looks = result.looks ?? [];
             else if (op === "folders")
@@ -202,6 +275,9 @@ Singleton {
                 Wallpapers.reload();
                 root.run("folders", []);
             }
+            // Import: was nicht ging, je Datei in die Fehlerzeile
+            if (op === "import" && (result.errors ?? []).length > 0)
+                root.lastError = result.errors.join("; ");
         }
         root.finished(op, result);
     }
