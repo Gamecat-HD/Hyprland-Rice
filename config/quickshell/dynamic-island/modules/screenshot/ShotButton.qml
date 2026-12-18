@@ -5,15 +5,14 @@ import qs
 import qs.modules.services.config
 import qs.modules.widgets
 
-// Symbolknopf der Screenshot-Werkzeugleiste. Beschriftung nur als Tooltip
-// (mit dem Tastenkuerzel), der nach kurzem Verweilen erscheint – ueber oder
-// unter dem Knopf, je nachdem wo die Leiste am Ausschnitt haengt.
+// Symbolknopf der Screenshot-Werkzeugleiste. Beschriftung nur als Tooltip,
+// der nach kurzem Verweilen erscheint – ueber oder unter dem Knopf, je
+// nachdem wo die Leiste am Ausschnitt haengt.
 Item {
     id: button
 
     property string icon: "circle"
     property string label: ""
-    property string key: ""
     // Die Vorgabe-Aktion (Enter): gefuellt in der Akzentfarbe
     property bool primary: false
     property bool tipAbove: false
@@ -103,15 +102,6 @@ Item {
                 font.family: Config.font
                 font.pixelSize: 12
                 color: Colors.fgBackground
-                anchors.verticalCenter: parent.verticalCenter
-            }
-
-            Text {
-                visible: button.key !== ""
-                text: button.key
-                font.family: Config.font
-                font.pixelSize: 11
-                color: Colors.fgSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
