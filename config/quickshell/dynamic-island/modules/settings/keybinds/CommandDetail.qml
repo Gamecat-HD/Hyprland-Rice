@@ -64,6 +64,10 @@ Item {
     // getippter Text bliebe sonst nicht stehen. (isCustom ist im Handler noch
     // der alte Wert, darum direkt am Befehl pruefen.)
     property string shownCustomRef: ""
+    // Stand der Felder beim Anzeigen – daran erkennt flushCustom() einen
+    // ungespeicherten Entwurf, ohne den (schon neuen) Befehl zu fragen
+    property string shownTitle: ""
+    property string shownExec: ""
 
     onCommandChanged: {
         detail.actionError = "";
@@ -71,18 +75,42 @@ Item {
         const ref = custom ? (detail.command.combos.find(c => c.source === "custom")?.ref ?? "") : "";
         if (ref === detail.shownCustomRef)
             return;
+        detail.flushCustom();
         detail.shownCustomRef = ref;
         if (ref !== "") {
-            nameField.text = detail.command.custom?.title ?? "";
-            execField.text = detail.command.custom?.exec ?? "";
+            detail.shownTitle = detail.command.custom?.title ?? "";
+            detail.shownExec = detail.command.custom?.exec ?? "";
+            nameField.text = nameField.revertText = detail.shownTitle;
+            execField.text = execField.revertText = detail.shownExec;
         }
     }
+
+    // Anderes Kuerzel gewaehlt oder Seite zu: einen Entwurf speichern statt
+    // ihn still zu verwerfen. Wie ueberall in den Einstellungen gilt eine
+    // Aenderung sofort; eine Rueckfrage braeuchte einen eigenen Dialog und
+    // haelt den Zeilenwechsel auf. Leere Felder lassen sich nicht speichern
+    // (wie beim Speichern-Knopf) – dann bleibt der alte Stand.
+    function flushCustom(): void {
+        const ref = detail.shownCustomRef;
+        if (ref === "" || !nameField || !execField || !(Keybinds.data.custom ?? []).some(c => `custom:${c.id}` === ref))
+            return;
+        const title = nameField.text.trim();
+        const exec = execField.text.trim();
+        if (title === "" || exec === "" || (title === detail.shownTitle && exec === detail.shownExec))
+            return;
+        Keybinds.editCustom(ref, title, exec);
+    }
+
+    Component.onDestruction: detail.flushCustom()
     readonly property bool customDirty: detail.isCustom
         && (nameField.text.trim() !== (detail.command.custom?.title ?? "") || execField.text.trim() !== (detail.command.custom?.exec ?? ""))
 
     function saveCustom(): void {
-        if (detail.customRef !== "" && nameField.text.trim() !== "" && execField.text.trim() !== "")
-            Keybinds.editCustom(detail.customRef, nameField.text.trim(), execField.text.trim());
+        if (detail.customRef !== "" && nameField.text.trim() !== "" && execField.text.trim() !== "") {
+            detail.shownTitle = nameField.text.trim();
+            detail.shownExec = execField.text.trim();
+            Keybinds.editCustom(detail.customRef, detail.shownTitle, detail.shownExec);
+        }
     }
 
     Rectangle {
@@ -216,6 +244,7 @@ Item {
                         width: parent.width
                         icon: "label"
                         placeholder: I18n.tr("Name")
+                        revertOnEscape: true
                         onAccepted: detail.saveCustom()
                     }
 
@@ -226,6 +255,7 @@ Item {
                         icon: "terminal"
                         placeholder: I18n.tr("Shell-Befehl")
                         mono: true
+                        revertOnEscape: true
                         onAccepted: detail.saveCustom()
                     }
 

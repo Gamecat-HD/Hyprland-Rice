@@ -95,13 +95,16 @@ Singleton {
     // { refs: { <ref>: { file, line } }, files: { <pfad>: <inhalt> } }
     property var origins: ({ refs: {}, files: {} })
 
+    // Fuer os.getenv("HOME") in der Config (keysource.js loest cfg.x auf)
+    readonly property var luaEnv: ({ HOME: Quickshell.env("HOME") })
+
     // Wo ein Bind der Config steht und was er tut:
     // { file, line, keys, action: { kind, text, source } } | null
     function originOf(ref: string): var {
         const o = root.origins.refs[ref];
         if (!o)
             return null;
-        const found = KeySource.actionAt(root.origins.files[o.file] ?? "", o.line);
+        const found = KeySource.actionAt(root.origins.files[o.file] ?? "", o.line, root.luaEnv);
         return { file: o.file, line: o.line, keys: found?.keys ?? "", action: found?.action ?? null };
     }
 
@@ -316,8 +319,11 @@ Singleton {
                 order.push(group);
             }
 
-            // Sammelzeilen ("1 … 0") stehen fuer mehrere Binds, nur einer
-            // traegt die Beschreibung – neu belegen wuerde nur ihn treffen
+            // Uebersicht: eine Sammelzeile ("1 … 0") steht fuer mehrere Binds,
+            // ihre Taste traegt aber nur die Ref des ersten – darum hier nicht
+            // aenderbar. Die Einstellungen gehen ueber `commands` oben, dort
+            // hat jeder Einzel-Bind (eigene Beschreibung "…|Einzeln") seine
+            // eigene Ref und ist einzeln aenderbar.
             // Zusatztasten zu Sammelzeilen ("1 … 0") zeigen ihre echte Taste
             const extra = state.source === "extra";
             const combo = {

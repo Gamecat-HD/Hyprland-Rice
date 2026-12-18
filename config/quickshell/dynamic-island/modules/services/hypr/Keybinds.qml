@@ -440,16 +440,39 @@ Singleton {
     // Testkopien (writesHypr = false) lassen Hyprland in Ruhe
     function startCapture(): void {
         root.capturing = true;
-        if (root.writesHypr)
-            Quickshell.execDetached(["hyprctl", "eval", "keybind_capture(true)"]);
+        root.sendCapture();
     }
 
     function stopCapture(): void {
         if (!root.capturing)
             return;
         root.capturing = false;
-        if (root.writesHypr)
-            Quickshell.execDetached(["hyprctl", "eval", "keybind_capture(false)"]);
+        root.sendCapture();
+    }
+
+    // An/aus geht nacheinander ueber einen einzigen Prozess: zwei
+    // unabhaengige hyprctl-Aufrufe kamen in beliebiger Reihenfolge an – "aus"
+    // vor "an" liess die leere Submap bis zum 20-s-Timer stehen (alle Binds
+    // tot). Laeuft schon ein Aufruf, wird danach der dann gewuenschte Stand
+    // geschickt (auch "an" erneut: setzt den Timer in Lua neu).
+    property bool capturePending: false
+
+    function sendCapture(): void {
+        if (!root.writesHypr)
+            return;
+        if (captureProc.running) {
+            root.capturePending = true;
+            return;
+        }
+        root.capturePending = false;
+        captureProc.command = ["hyprctl", "eval", `keybind_capture(${root.capturing ? "true" : "false"})`];
+        captureProc.running = true;
+    }
+
+    Process {
+        id: captureProc
+
+        onExited: if (root.capturePending) root.sendCapture()
     }
 
     // ---- Lua-Datei --------------------------------------------------------------
@@ -608,6 +631,11 @@ Singleton {
     }
 
     // Shell beendet/neu geladen mitten in der Aufnahme: Hyprland nicht in
-    // der leeren Submap lassen
-    Component.onDestruction: root.stopCapture()
+    // der leeren Submap lassen. Der eigene Prozess stirbt hier mit, darum
+    // losgeloest (danach kommt ohnehin nichts mehr hinterher)
+    Component.onDestruction: {
+        if (root.writesHypr && (root.capturing || captureProc.running))
+            Quickshell.execDetached(["hyprctl", "eval", "keybind_capture(false)"]);
+        root.capturing = false;
+    }
 }

@@ -122,24 +122,162 @@ function luaLiteral(expr) {
     return null;
 }
 
+// Ausdruck an den ".." der obersten Ebene teilen (Strings/Klammern beachtet)
+function splitConcat(expr) {
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    let i = 0;
+    while (i < expr.length) {
+        const c = expr[i];
+        if (c === '"' || c === "'") {
+            i++;
+            while (i < expr.length && expr[i] !== c) {
+                if (expr[i] === "\\")
+                    i++;
+                i++;
+            }
+            i++;
+            continue;
+        }
+        if (c === "[") {
+            const level = longBracketLevel(expr, i);
+            if (level >= 0) {
+                const end = expr.indexOf("]" + "=".repeat(level) + "]", i);
+                i = end < 0 ? expr.length : end + level + 2;
+                continue;
+            }
+        }
+        if (c === "(" || c === "{" || c === "[")
+            depth++;
+        else if (c === ")" || c === "}" || c === "]")
+            depth--;
+        else if (c === "." && expr[i + 1] === "." && expr[i + 2] !== "." && depth === 0) {
+            parts.push(expr.slice(start, i));
+            i += 2;
+            start = i;
+            continue;
+        }
+        i++;
+    }
+    parts.push(expr.slice(start));
+    return parts.map(p => p.trim());
+}
+
+// Wert wie Lua ihn bei ".." einsetzt (Division ergibt immer eine Gleitzahl:
+// 100 / 100 .. "" = "1.0")
+function luaToString(v) {
+    if (typeof v === "object" && v !== null && v.float)
+        return Number.isInteger(v.value) ? v.value.toFixed(1) : String(v.value);
+    return String(v);
+}
+
+// Einfachen Lua-Ausdruck auswerten: Literale, Namen aus `scope`
+// (lokale Variablen, cfg.x), "a" .. b, (x / 100). Unbekanntes -> null
+function evalLua(expr, scope) {
+    const parts = splitConcat(String(expr).trim());
+    if (parts.length > 1) {
+        let out = "";
+        for (const p of parts) {
+            const v = evalLua(p, scope);
+            if (v === null)
+                return null;
+            out += luaToString(v);
+        }
+        return out;
+    }
+    const e = parts[0];
+    const literal = luaLiteral(e);
+    if (literal !== null)
+        return literal;
+    if (/^-?\d+(\.\d+)?$/.test(e))
+        return e.includes(".") ? { float: true, value: parseFloat(e) } : parseInt(e, 10);
+    if (e === "true" || e === "false")
+        return e;
+    if (/^[A-Za-z_][\w.]*$/.test(e))
+        return Object.prototype.hasOwnProperty.call(scope, e) ? scope[e] : null;
+    const env = e.match(/^os\.getenv\s*\(\s*(["'])(\w+)\1\s*\)$/);
+    if (env)
+        return scope["\x00env"]?.[env[2]] ?? null;
+    const arith = e.match(/^\(\s*([\w.]+)\s*([*\/+-])\s*([\w.]+)\s*\)$/);
+    if (arith) {
+        const num = x => typeof x === "number" ? x : (x && x.float ? x.value : NaN);
+        const a = num(evalLua(arith[1], scope));
+        const b = num(evalLua(arith[3], scope));
+        if (isNaN(a) || isNaN(b))
+            return null;
+        if (arith[2] === "/")
+            return { float: true, value: a / b };
+        const r = arith[2] === "*" ? a * b : arith[2] === "+" ? a + b : a - b;
+        return r;
+    }
+    if (/^\(.*\)$/.test(e))
+        return evalLua(e.slice(1, -1), scope);
+    return null;
+}
+
+// Bekannte Werte einer Config-Datei: einzeilige `local x = …` und die
+// Felder von `local cfg = { … }` (als "cfg.feld"). Werte, die erst zur
+// Laufzeit feststehen (pick({...}) = erste installierte App), fehlen.
+let scopeCache = { content: null, env: null, scope: {} };
+
+function configScope(content, env) {
+    const envKey = JSON.stringify(env ?? {});
+    if (scopeCache.content === content && scopeCache.env === envKey)
+        return scopeCache.scope;
+    const scope = { "\x00env": env ?? {} };
+    for (const line of String(content).split("\n")) {
+        const m = line.match(/^local\s+([A-Za-z_]\w*)\s*=\s*(.+?)\s*$/);
+        if (m && m[1] !== "cfg") {
+            const v = evalLua(m[2], scope);
+            if (v !== null)
+                scope[m[1]] = v;
+        }
+    }
+    const table = /^local\s+cfg\s*=\s*\{/m.exec(String(content));
+    if (table) {
+        const fields = callArgs(String(content), table.index + table[0].length - 1) ?? [];
+        for (const raw of fields) {
+            // Kommentarzeilen vor dem Feld (gehoeren nach dem Komma dazu)
+            const field = raw.replace(/^(\s*--[^\n]*(\n|$))*/, "").trim();
+            const m = field.match(/^([A-Za-z_]\w*)\s*=\s*([\s\S]+)$/);
+            if (!m)
+                continue;
+            const v = evalLua(m[2], scope);
+            if (v !== null)
+                scope["cfg." + m[1]] = v;
+        }
+    }
+    scopeCache = { content, env: envKey, scope };
+    return scope;
+}
+
+// Argument von exec_cmd/global als Text: aufgeloest, wenn alle Teile
+// bekannt sind, sonst als Lua-Ausdruck gekennzeichnet ("Lua: cfg.terminal")
+function argText(expr, scope) {
+    const v = scope ? evalLua(expr, scope) : luaLiteral(expr);
+    if (v !== null && typeof v !== "boolean")
+        return luaToString(v);
+    return "Lua: " + expr.replace(/\s+/g, " ");
+}
+
 // Kurze Form einer Aktion fuer die Anzeige:
 // { kind: "exec"|"global"|"dispatch"|"lua", text, source }
-//   exec      hl.dsp.exec_cmd(...)  -> der Befehl (Literal) bzw. der Ausdruck
+//   exec      hl.dsp.exec_cmd(...)  -> der Befehl; Verkettungen mit bekannten
+//                                      Werten (cfg.x) aufgeloest, sonst "Lua: …"
 //   global    hl.dsp.global("x")    -> "x"
 //   dispatch  hl.dsp.window.close() -> "window.close()"
 //   lua       alles andere (eigene Funktionen wie wsaction("focus", i))
-function describeAction(source) {
+// scope: aus configScope() (optional)
+function describeAction(source, scope) {
     const src = source.trim();
     const call = src.match(/^hl\.dsp\.([\w.]+)\s*\(/);
     if (call) {
         const args = callArgs(src, call[0].length - 1) ?? [];
-        if (call[1] === "exec_cmd" && args.length > 0) {
-            // Verkettete Befehle ("a" .. cfg.x .. "b") bleiben als Ausdruck
-            const literal = luaLiteral(args[0]);
-            return { kind: "exec", text: literal ?? args[0], source: src };
-        }
+        if (call[1] === "exec_cmd" && args.length > 0)
+            return { kind: "exec", text: argText(args[0], scope), source: src };
         if (call[1] === "global" && args.length > 0)
-            return { kind: "global", text: luaLiteral(args[0]) ?? args[0], source: src };
+            return { kind: "global", text: argText(args[0], scope), source: src };
         return { kind: "dispatch", text: src.slice("hl.dsp.".length).replace(/\s+/g, " "), source: src };
     }
     return { kind: "lua", text: src.replace(/\s+/g, " "), source: src };
@@ -148,8 +286,9 @@ function describeAction(source) {
 // Aufruf eines Binds ab Zeile `line` (1-basiert). Lua meldet bei
 // mehrzeiligen Aufrufen die Zeile der oeffnenden Klammer; zur Sicherheit
 // auch ein paar Zeilen davor suchen.
+// env: Umgebungsvariablen fuer os.getenv (z.B. { HOME: … }), optional
 // -> { keys, action: describeAction(...) } | null
-function actionAt(content, line) {
+function actionAt(content, line, env) {
     if (!content || !(line > 0))
         return null;
     const lines = String(content).split("\n");
@@ -167,7 +306,7 @@ function actionAt(content, line) {
         const args = callArgs(String(content), open);
         if (!args || args.length < 2)
             return null;
-        return { keys: luaLiteral(args[0]) ?? args[0], action: describeAction(args[1]) };
+        return { keys: luaLiteral(args[0]) ?? args[0], action: describeAction(args[1], configScope(content, env)) };
     }
     return null;
 }

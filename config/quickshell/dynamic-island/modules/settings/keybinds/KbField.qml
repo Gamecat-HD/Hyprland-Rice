@@ -12,6 +12,10 @@ Rectangle {
     property alias text: input.text
     property alias input: input
     property bool mono: false
+    // Esc stellt den Text vom Fokusbeginn (bzw. vom letzten Enter) wieder
+    // her statt zu leeren – fuer Felder mit gespeichertem Wert (Name, Befehl)
+    property bool revertOnEscape: false
+    property string revertText: ""
 
     signal accepted
     signal escaped
@@ -58,10 +62,19 @@ Rectangle {
         selectedTextColor: Colors.fgSurface
         clip: true
 
-        Keys.onReturnPressed: field.accepted()
-        Keys.onEnterPressed: field.accepted()
+        onActiveFocusChanged: if (input.activeFocus) field.revertText = input.text
+        Keys.onReturnPressed: {
+            field.revertText = input.text;
+            field.accepted();
+        }
+        Keys.onEnterPressed: {
+            field.revertText = input.text;
+            field.accepted();
+        }
         Keys.onEscapePressed: {
-            if (input.text !== "")
+            if (field.revertOnEscape && input.text !== field.revertText)
+                input.text = field.revertText;
+            else if (!field.revertOnEscape && input.text !== "")
                 input.text = "";
             else
                 field.escaped();
