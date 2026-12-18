@@ -191,8 +191,8 @@ PanelWindow {
             }
         }
 
-        // Bearbeiten: Drittel-Linien andeuten – kein Schleier, der Desktop
-        // soll so aussehen wie nachher (wie im Sperrbildschirm-Editor)
+        // Bearbeiten: kein Schleier, der Desktop soll so aussehen wie
+        // nachher (wie im Sperrbildschirm-Editor)
         Item {
             id: backdrop
 
@@ -250,31 +250,6 @@ PanelWindow {
                 }
             }
 
-            Repeater {
-                model: [1 / 3, 1 / 2, 2 / 3]
-
-                Rectangle {
-                    required property real modelData
-
-                    x: Math.round(backdrop.width * modelData)
-                    width: 1
-                    height: backdrop.height
-                    color: Colors.alpha("#ffffff", 0.07)
-                }
-            }
-
-            Repeater {
-                model: [1 / 3, 1 / 2, 2 / 3]
-
-                Rectangle {
-                    required property real modelData
-
-                    y: Math.round(backdrop.height * modelData)
-                    height: 1
-                    width: backdrop.width
-                    color: Colors.alpha("#ffffff", 0.07)
-                }
-            }
         }
 
         // Hilfslinien beim Einrasten (setzt WidgetHost waehrend des Ziehens)

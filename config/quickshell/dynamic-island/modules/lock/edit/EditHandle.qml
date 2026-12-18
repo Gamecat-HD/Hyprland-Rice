@@ -121,9 +121,10 @@ Item {
         border.color: handle.selected ? Colors.primary
                     : Colors.alpha("#ffffff", (hoverArea.hovered ? 0.6 : 0.3) * (handle.hiddenHere ? 0.5 : 1))
 
-        // Etikett oben links; beim Skalieren mit der Groesse in Prozent
+        // Etikett oben links: nur beim Ueberfahren eines nicht gewaehlten
+        // Elements und beim Skalieren (mit der Groesse in Prozent)
         Rectangle {
-            visible: handle.selected || hoverArea.hovered
+            visible: handle.resizing || (hoverArea.hovered && !handle.selected)
             x: 10
             y: -height / 2
             width: label.implicitWidth + 12
