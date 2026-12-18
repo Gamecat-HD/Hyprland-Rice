@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>notch-wallpaper-vorher</title>
+<!-- Wallpaper-Auswahl der Notch, Stand main (519c236). Masse aus modules/launcher/WallpaperPanel.qml, WallpaperList.qml, Carousel.qml: Karte 1000, Bild 175x98, Bildbereich 145. Der Hintergrund zeigt wie in der Shell die Vorschau des markierten Bilds. -->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; }
+body { font-family: 'Rubik', sans-serif; font-size: 13px; color: #dde7eb; overflow: hidden;
+  -webkit-font-smoothing: antialiased; }
+.ms { font-family: 'Material Symbols Outlined'; font-weight: 400; font-style: normal; line-height: 1;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
+  font-optical-sizing: none; font-variation-settings: 'FILL' 0; display: inline-block; }
+.abs { position: absolute; }
+img { display: block; object-fit: cover; }
+
+body { width: 1100px; height: 320px; position: relative; }
+
+.stage { position: absolute; inset: 0; overflow: hidden; }
+.stage > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card { position: absolute; left: 48px; top: 0; width: 1004px; background: #000;
+  border-radius: 0 0 18px 18px; }
+.panel { position: absolute; left: 2px; top: 9px; width: 1000px; }
+.search { position: relative; height: 50px; }
+.search .glyph { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 19px; }
+.search .ph { position: absolute; left: 47px; top: 50%; transform: translateY(-50%); font-size: 14px;
+  color: rgba(163,173,176,0.7); }
+.search .btn { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: #a3adb0; }
+.line { height: 1px; background: rgba(109,119,123,0.35); }
+.list { position: relative; }
+.view { position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 200px, #000 calc(100% - 200px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 200px, #000 calc(100% - 200px), transparent 100%); }
+.item { position: absolute; top: 0; }
+.frame { position: absolute; border-radius: 12px; background: #141b1d; overflow: hidden; }
+.frame.cur { border: 2px solid #9fcedd; }
+.frame img { width: 100%; height: 100%; }
+.frame.cur img { border-radius: 10px; }
+.cap { position: absolute; font-size: 11px; line-height: 15px; text-align: center; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.chips { position: absolute; display: flex; justify-content: space-between; }
+.chip { height: 28px; border-radius: 14px; padding: 0 10px; display: flex; align-items: center; gap: 5px;
+  background: rgba(221,231,235,0.04); color: #a3adb0; font-size: 11px; white-space: nowrap; }
+.chip .ms { font-size: 14px; }
+.chip.sel { background: #9fcedd; color: #124653; }
+.chip .dot { width: 6px; height: 6px; border-radius: 3px; background: #9fcedd; }
+</style>
+</head>
+<body>
+<div class="stage">
+<img class="bg" src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-wqlk86.jpg" alt="">
+<div class="card" style="height:254px">
+<div class="panel">
+<div class="search"><span class="ms glyph" style="color:#9fcedd">wallpaper_slideshow</span><span class="ph">Wallpaper suchen…</span><div class="btn" style="right:46px;width:32px;height:32px"><span class="ms" style="font-size:17px">terminal</span></div><div class="btn" style="right:10px;width:32px;height:32px"><span class="ms" style="font-size:17px">shuffle</span></div></div>
+<div class="line"></div>
+<div class="list" style="height:145px"><div class="view"><div class="frame" style="left:-86.5px;top:16.2px;width:150.5px;height:84.3px;border-radius:10.3px;z-index:1"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-kw1l6m.jpg" alt=""></div><div class="cap" style="left:-86.5px;top:102.9px;width:150.5px;color:#a3adb0">Konosuba/konosuba-kw1l6m.jpg</div><div class="frame" style="left:81.9px;top:16.2px;width:150.5px;height:84.3px;border-radius:10.3px;z-index:1"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-megumin-1320252.jpg" alt=""></div><div class="cap" style="left:81.9px;top:102.9px;width:150.5px;color:#a3adb0">Konosuba/konosuba-megumin-1320252.jpg</div><div class="frame" style="left:250.3px;top:16.2px;width:150.5px;height:84.3px;border-radius:10.3px;z-index:1"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-pkjx6p.jpg" alt=""></div><div class="cap" style="left:250.3px;top:102.9px;width:150.5px;color:#a3adb0">Konosuba/konosuba-pkjx6p.jpg</div><div class="frame cur" style="left:406.5px;top:8.0px;width:175.0px;height:98.0px;border-radius:12.0px;z-index:2"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-wqlk86.jpg" alt=""></div><div class="cap" style="left:406.5px;top:110.0px;width:175.0px;color:#dde7eb">Konosuba/konosuba-wqlk86.jpg</div><div class="frame" style="left:587.2px;top:16.2px;width:150.5px;height:84.3px;border-radius:10.3px;z-index:1"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-x1we1o.jpg" alt=""></div><div class="cap" style="left:587.2px;top:102.9px;width:150.5px;color:#a3adb0">Konosuba/konosuba-x1we1o.jpg</div><div class="frame" style="left:755.6px;top:16.2px;width:150.5px;height:84.3px;border-radius:10.3px;z-index:1"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-xlmljz.jpg" alt=""></div><div class="cap" style="left:755.6px;top:102.9px;width:150.5px;color:#a3adb0">Konosuba/konosuba-xlmljz.jpg</div><div class="frame" style="left:924.0px;top:16.2px;width:150.5px;height:84.3px;border-radius:10.3px;z-index:1"><img src="file:///home/gamecat/Pictures/Wallpapers/Konosuba/konosuba-yjw7jk.jpg" alt=""></div><div class="cap" style="left:924.0px;top:102.9px;width:150.5px;color:#a3adb0">Konosuba/konosuba-yjw7jk.jpg</div></div></div>
+<div class="line"></div><div style="position:relative;height:46px"><span class="ms abs" style="left:16px;top:13.5px;font-size:19px;color:#9fcedd">palette</span><div class="chips" style="left:49px;right:14px;top:9px"><div class="chip sel"><span class="ms">auto_awesome</span>auto</div><div class="chip"><span class="ms">tonality</span>tonalspot<span class="dot"></span></div><div class="chip"><span class="ms">flare</span>vibrant</div><div class="chip"><span class="ms">brush</span>expressive</div><div class="chip"><span class="ms">colorize</span>fidelity</div><div class="chip"><span class="ms">local_florist</span>fruitsalad</div><div class="chip"><span class="ms">filter_b_and_w</span>monochrome</div><div class="chip"><span class="ms">opacity</span>neutral</div><div class="chip"><span class="ms">looks</span>rainbow</div><div class="chip"><span class="ms">photo_filter</span>content</div></div></div>
+</div>
+</div>
+</div>
+</body>
+</html>
