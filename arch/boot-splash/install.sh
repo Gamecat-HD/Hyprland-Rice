@@ -5,10 +5,19 @@
 #   pkexec /pfad/zum/repo/arch/boot-splash/install.sh [monitor-ms]
 # monitor-ms (Vorgabe 3000): so lange bleibt der Monitor nach dem Laden des
 # Grafiktreibers dunkel, erst danach faengt die Animation an.
-# Wirkt ab dem naechsten Start. Zurueck:
-#   systemctl unmask plymouth-poweroff plymouth-reboot plymouth-quit-wait
-#   rm -r /etc/systemd/system/plymouth-quit.service.d /usr/local/bin/exit-animation
-#   systemctl disable exit-blank; plymouth-set-default-theme -R <altes Theme>
+# Wirkt ab dem naechsten Start. Zurueck (diese Animation vor login-screen):
+#   systemctl unmask plymouth-poweroff.service plymouth-reboot.service plymouth-quit-wait.service
+#   systemctl disable exit-blank.service
+#   rm -rf /usr/local/share/boot-splash /usr/local/lib/boot-splash \
+#     /usr/local/bin/boot-splash /usr/local/bin/exit-animation \
+#     /usr/local/lib/systemd/system/animation-ende.service \
+#     /usr/local/lib/systemd/system/exit-blank.service \
+#     /usr/share/plymouth/themes/netz /usr/share/plymouth/themes/welle \
+#     /usr/share/plymouth/themes/orbit /usr/share/plymouth/themes/fortschritt \
+#     /etc/systemd/system/plymouth-quit.service.d \
+#     /etc/polkit-1/rules.d/50-boot-splash.rules \
+#     /var/lib/boot-splash-aus /var/lib/boot-splash-neustart
+#   systemctl daemon-reload; plymouth-set-default-theme -R <altes Theme>
 set -eu
 umask 022
 here=$(dirname "$(readlink -f "$0")")

@@ -17,8 +17,8 @@ Theme-Auswahl aufklappt. Die Farben folgen dem Wallpaper (Material You), und
 jedes Wallpaper kann eigene Desktop-Widgets haben. Dazu kommt die CLI
 `dynamic-island` fuer Farbschemata, Wallpaper, Screenshots und Aufnahmen.
 
-Das ist die Config genau so, wie sie auf meinen Rechnern laeuft — inklusive
-zwei Profilen, die Shells brauchen, die hier nicht drin sind (siehe [Profile](#profile)).
+Das ist die Config genau so, wie sie auf meinen Rechnern laeuft — eine einzige
+Hyprland-Config in `config/hypr/rice.lua`, keine Varianten.
 
 Die Oberflaeche spricht **Englisch** (Vorgabe) und **Deutsch** — umschalten
 unter Einstellungen > Sprache & Region.
@@ -106,11 +106,15 @@ will, laesst `rice.users` weg, klont das Repo und nimmt `./install.sh`.
 Optional, aus dem Klon. Sie ersetzen Login-Manager und Plymouth-Theme; der
 Rueckweg steht oben im jeweiligen Skript. Die Animationen brauchen den Hook
 `plymouth` in `/etc/mkinitcpio.conf` und `quiet splash` in der Kernel-Zeile.
+`gpu-ready` und `amdgpu-initrd` gibt es nur im Nix-Modul, hier nicht. Fuer
+AMD-Grafik `MODULES+=(amdgpu)` in `/etc/mkinitcpio.conf` ergaenzen und
+`mkinitcpio -P` laufen lassen, damit der Treiber frueh genug geladen wird.
 
 ```sh
-sudo pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick jq plymouth python-numpy python-pillow
-sudo arch/login-screen/install.sh   # Login-Screen (greetd)
-sudo arch/boot-splash/install.sh    # Animationen beim Hochfahren, Ausschalten und Neustart
+pkexec pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick \
+  jq quickshell breeze plymouth python-numpy python-pillow
+pkexec arch/login-screen/install.sh   # Login-Screen (greetd)
+pkexec arch/boot-splash/install.sh    # Animationen beim Hochfahren, Ausschalten und Neustart
 ```
 
 ### Nur die Shell
@@ -137,7 +141,9 @@ hl.bind("SUPER + L", hl.dsp.exec_cmd(home .. "/.config/dynamic-island/scripts/lo
 Eigene Leiste, Benachrichtigungen, Wallpaper-Programm, Polkit-Agent und hypridle
 abschalten, das bringt die Shell alles mit. Die Farben gehen weiter an GTK, Qt,
 btop und Discord (abschaltbar unter `theme` in `~/.config/dynamic-island/cli.json`).
-Monitor-Einstellungen und Kuerzel-Editor brauchen die ganze Rice.
+Monitor-Einstellungen und Kuerzel-Editor brauchen die ganze Rice. `--extras`
+wird mit `--shell-only` ignoriert, `--monitors` laesst sich nicht damit
+kombinieren (es wuerde in dein `~/.config/hypr` schreiben).
 
 ### Optionen
 
@@ -146,11 +152,12 @@ Monitor-Einstellungen und Kuerzel-Editor brauchen die ganze Rice.
 | `--install-deps` | fehlende Pakete per `paru`/`yay` mitinstallieren |
 | `--copy` | kopieren statt verlinken (nach `git pull` erneut ausfuehren) |
 | `--shell-only` | nur die Shell, die eigene Hyprland-Config bleibt (siehe [Nur die Shell](#nur-die-shell)) |
-| `--extras` | auch meine hyprlock-Layouts, nvim-, spicetify- und spotify-launcher-Configs verlinken (ersetzt deine, Sicherung in `~/backups/`) |
+| `--extras` | auch meine nvim-, spicetify- und spotify-launcher-Configs verlinken (ersetzt deine, Sicherung in `~/backups/`); wird mit `--shell-only` ignoriert |
 | `--check` | nur pruefen, nichts aendern |
 | `--monitors` | nur `~/.config/hypr/monitors.lua` aus den angeschlossenen Monitoren (neu) schreiben |
 | `--dry-run` | zeigen, was passieren wuerde |
-| `-y` | ohne Rueckfrage durchlaufen |
+| `-y`, `--yes` | ohne Rueckfrage durchlaufen |
+| `-h`, `--help` | diese Hilfe anzeigen |
 
 ## Erste Schritte nach der Installation
 
@@ -226,9 +233,9 @@ Unterordner) und per `>wallpaper` im App-Menue,
 
 ## Tastenkuerzel
 
-`SUPER` ist die Windows-Taste. Gilt fuer das Profil `simple`. Alle Kuerzel
-zeigt `SUPER + K`; neu belegen oder abschalten unter Einstellungen > Tastenkuerzel
-(`Strg + E` in der Uebersicht).
+`SUPER` ist die Windows-Taste. Alle Kuerzel zeigt `SUPER + K`; neu belegen
+oder abschalten unter Einstellungen > Tastenkuerzel (`Strg + E` in der
+Uebersicht).
 
 | Kuerzel | Was passiert |
 | --- | --- |
@@ -260,7 +267,7 @@ zeigt `SUPER + K`; neu belegen oder abschalten unter Einstellungen > Tastenkuerz
 | `CTRL + ALT + R` | Bildschirmaufnahme starten/stoppen |
 | `SUPER + SHIFT + W` | zufaelliges Wallpaper |
 | `CTRL + SUPER + SHIFT + T` | zufaelliges Farbschema |
-| `SUPER + ALT + W` | Wallpaper von wallhaven.cc suchen |
+| `SUPER + ALT + W` | Wallpaper von wallhaven.cc suchen (nur wenn das Wallhaven-Plugin aktiviert ist) |
 | `SUPER + ALT + D` | Desktop-Widgets anordnen (`Esc` = fertig) |
 | `CTRL + SUPER + ALT + R` | Shell neu starten |
 
@@ -328,7 +335,7 @@ deinen Fork klonen.
 * **Fehler in `rice.lua`:** Dann gibt es nur `SUPER + Q` (Terminal) und
   `CTRL + ALT + Entf` (abmelden). Fehler beheben, danach `hyprctl reload`.
 * **Leere Kaestchen statt Icons:** die Schrift Material Symbols fehlt
-  (`ttf-material-symbols-variable-git` aus dem AUR).
+  (`ttf-material-symbols-variable` aus dem extra-Repo).
 * **Benachrichtigungen kommen nicht an:** ein anderer Daemon (mako, dunst,
   swaync) belegt den DBus-Namen — abschalten, die Shell bringt ihren eigenen mit.
 * **Bildschirm teilen (Discord, OBS) geht nicht:** Hyprland startet beim
