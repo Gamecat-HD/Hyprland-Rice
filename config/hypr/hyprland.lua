@@ -30,8 +30,15 @@ end
 
 -- systemd graphical session (Portale, deckhand.service & andere User-Services);
 -- ohne das startet nichts mit WantedBy=graphical-session.target.
+-- Dazu die hl.env-Variablen aus rice.lua:96ff (rice.lua ist vor dem Start-Event
+-- geladen), damit auch D-Bus/systemd-gestartete Apps sie erben.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && systemctl --user start hyprland-session.target")
+    hl.exec_cmd("dbus-update-activation-environment --systemd "
+        .. "WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP "
+        .. "HYPRLAND_INSTANCE_SIGNATURE QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION "
+        .. "XCURSOR_THEME XCURSOR_SIZE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER "
+        .. "ELECTRON_OZONE_PLATFORM_HINT _JAVA_AWT_WM_NONREPARENTING "
+        .. "&& systemctl --user start hyprland-session.target")
 end)
 
 --------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import json
+import re
 import shlex
 import shutil
 from argparse import Namespace
@@ -6,6 +7,7 @@ from collections import ChainMap
 from typing import Any, Callable, cast
 
 from dynamic_island.utils import hypr
+from dynamic_island.utils.notify import notify
 from dynamic_island.utils.paths import get_config
 
 
@@ -19,7 +21,8 @@ def is_subset(superset, subset):
                 return False
 
         elif isinstance(value, str):
-            if value not in superset[key]:
+            # Regex-Teilmatch (wie [Ss]potify), einfache Namen verhalten sich wie bisher
+            if re.search(value, str(superset[key])) is None:
                 return False
 
         elif isinstance(value, list):
@@ -76,7 +79,7 @@ class Command:
             "music": {
                 "spotify": {
                     "enable": True,
-                    "match": [{"class": "Spotify"}, {"initialTitle": "Spotify"}, {"initialTitle": "Spotify Free"}],
+                    "match": [{"class": "[Ss]potify"}, {"initialTitle": "Spotify"}, {"initialTitle": "Spotify Free"}],
                     "command": ["spicetify", "watch", "-s"],
                     "move": True,
                 },
@@ -113,12 +116,15 @@ class Command:
             return
 
         spawned = False
+        self.missing = False
         if self.args.workspace in self.cfg:
             for client in self.cfg[self.args.workspace].values():
                 if "enable" in client and client["enable"] and self.handle_client_config(client):
                     spawned = True
 
-        if not spawned:
+        # Fehlt das Programm, wurde schon eine Meldung gezeigt: keinen leeren
+        # Special-Workspace aufklappen.
+        if not spawned and not self.missing:
             hypr.dispatch("togglespecialworkspace", self.args.workspace)
 
     def get_clients(self) -> list[dict[str, Any]]:
@@ -132,13 +138,14 @@ class Command:
                 hypr.dispatch("movetoworkspacesilent", f"special:{workspace},address:{client['address']}")
 
     def spawn_client(self, selector: Callable, spawn: list[str]) -> bool:
-        if (spawn[0].endswith(".desktop") or shutil.which(spawn[0])) and not any(
-            selector(client) for client in self.get_clients()
-        ):
-            hypr.dispatch("exec", f"[workspace special:{self.args.workspace}] {shlex.join(spawn)}")
-            return True
-        else:
+        if any(selector(client) for client in self.get_clients()):
             return False
+        if not (spawn[0].endswith(".desktop") or shutil.which(spawn[0])):
+            notify("-i", "dialog-error", "dynamic-island", f"`{spawn[0]}` ist nicht installiert")
+            self.missing = True
+            return False
+        hypr.dispatch("exec", f"[workspace special:{self.args.workspace}] {shlex.join(spawn)}")
+        return True
 
     def handle_client_config(self, client: dict[str, Any]) -> bool:
         def selector(c: dict[str, Any]) -> bool:
