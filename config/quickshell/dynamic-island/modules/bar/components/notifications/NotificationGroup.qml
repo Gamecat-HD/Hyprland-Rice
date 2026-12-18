@@ -10,8 +10,8 @@ import qs.modules.services.config
 //
 // Bei genau einer Nachricht ist das einfach die Zeile selbst – ein Kopf mit
 // "App · 1" darueber waere nur Ballast. Erst ab zwei bekommt die Gruppe einen
-// Kopf mit App-Name, Anzahl und Aufklapp-Pfeil; eingeklappt steht darunter die
-// neueste, aufgeklappt alle.
+// Kopf mit App-Name, Aufklapp-Pfeil und – eingeklappt – der Anzahl;
+// eingeklappt steht darunter die neueste, aufgeklappt alle.
 Item {
     id: group
 
@@ -96,7 +96,7 @@ Item {
                     rightMargin: 6
                     verticalCenter: parent.verticalCenter
                 }
-                text: `${group.modelData?.app ?? ""} · ${group.count}`
+                text: `${group.modelData?.app ?? ""}${group.expanded ? "" : ` · ${group.count}`}`
                 color: Colors.fgSurfaceVariant
                 font.pixelSize: 10
                 font.weight: Font.DemiBold
