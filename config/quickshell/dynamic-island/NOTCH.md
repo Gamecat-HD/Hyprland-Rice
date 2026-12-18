@@ -316,16 +316,15 @@ Uebersicht oder das Medien-Untermenue ihn zeigt – ein einziges `DemandRequest`
 
 ### Gestalt der Notch
 
-Das Insel-Layout (`appearance.layout`, frei stehende Pillen) ist seit 2026-12-18 entfernt; die Notch ist
-das einzige Layout.
+Die Notch ist das einzige Layout.
 
 | | |
 |---|---|
 | Notch | Nur die Notch, angedockt an der Oberkante, im Stil von saneAspect: **schwarz** (`Appearance.notchColor`), ohne Rand und Verlauf, mit gewoelbten **Schultern** (`NotchShoulder.qml`, links/rechts *ausserhalb* der Notch-Breite, Radius 10 zu / 16 auf). Schatten erst aufgeklappt (`Surface.shadowStrength`). Eingeklappt 32 px hoch, eine breite Leiste: links Workspace-Staebchen (`NotchWorkspaces.qml`, `notch.workspaces`), mittig die Uhr, rechts Aufnahme-Punkt, Nachrichten-Zaehler (`notch.messages`) und Datum (`notch.date`). Laeuft Musik (`notch.media`), ersetzt das Cover die Workspaces und die Cava-Pegel das Datum. Beide Seiten sind gleich breit (`compactSide`), die Uhr bleibt mittig. Hover: waechst um `Appearance.notchHoverLift` nach unten und doppelt zur Seite (`growth`) statt zu skalieren. Aufgeklappt wird die Uhr 1.3x zur Ueberschrift; Karten darin sind flach ohne Schatten. An Fables erweiterte Einstellungen angebunden: Animationsdauern ueber `Appearance.morphDuration`/`fadeDuration` (appearance.speed), Schulter-Radius aufgeklappt = 0.8 x appearance.radius, Workspace-Staebchen = bar.workspaceCount, Uhr 12h/24h, Schatten-Schalter. |
 
-### Uebersicht + Untermenues (Notch-Layout, Stand 2026-10-12 abends)
+### Uebersicht + Untermenues (Stand 2026-10-12 abends)
 
-Die frueheren Pillen der Leiste stehen als **Untermenues** in der Notch. Das sind Launcher-Modi wie Apps/Power (`LauncherState.views`):
+Die **Untermenues** in der Notch sind Launcher-Modi wie Apps/Power (`LauncherState.views`):
 
 | Ansicht | Datei | Kuerzel | Launcher |
 |---|---|---|---|
@@ -407,7 +406,7 @@ danach zweimal nachlesen; `scanning` dreht den Aktualisieren-Knopf. Die Steuerun
 **Glocke anklickbar:** Klick auf die Glocke oben rechts oeffnet das Untermenue Benachrichtigungen, aus diesem heraus geht
 es per Klick zurueck zur Uebersicht.
 
-**Tray in der Steuerung:** `statusBar/TrayGrid.qml` statt der eingebetteten Tray-Pille: eine Kachel je App mit Symbol und
+**Tray in der Steuerung:** `statusBar/TrayGrid.qml`: eine Kachel je App mit Symbol und
 Namen (Titel/Tooltip, sonst aus der ID abgeleitet – Discord liefert keinen Titel), gleich breit ueber die Zeile (max. 4,
 dann Umbruch). Passive Apps gedimmt und hinten, "braucht Aufmerksamkeit" mit Akzentpunkt. Links = oeffnen, rechts = Menue
 (TrayMenu-Popup), Mitte = secondaryActivate; Hover oeffnet hier nichts.

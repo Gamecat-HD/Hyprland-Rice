@@ -209,7 +209,7 @@ return {
 }
 ```
 
-Every monitor gets its own workspaces 1–10 (shown as 1–10 in the bar).
+Every monitor gets its own workspaces 1–10 (shown as 1–10 in the notch).
 
 ### 2. Keyboard
 
