@@ -122,6 +122,9 @@ Singleton {
             if (!r.ok) {
                 root.lastError = r.error;
                 console.warn("screenshot:", r.error);
+                Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-i", "dialog-error",
+                    I18n.tr("Screenshot fehlgeschlagen"), r.error]);
+                root.cleanup();
                 return;
             }
             root.lastError = "";

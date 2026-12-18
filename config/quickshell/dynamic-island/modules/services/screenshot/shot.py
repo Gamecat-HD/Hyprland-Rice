@@ -18,7 +18,8 @@
         ocr     Text erkennen (tesseract deu+eng) und kopieren
         qr      QR-/Barcodes lesen (zbarimg), ersten Treffer kopieren
       Antwort: {"ok", ...} sofort; Nachrichten mit Knoepfen warten in einem
-      abgekoppelten Kindprozess auf die Antwort (notify-send --wait).
+      abgekoppelten Kindprozess auf die Antwort (notify-send --wait), hoechstens
+      NOTIFY_TIMEOUT s lang.
 """
 
 import json
@@ -27,11 +28,15 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "dynamic-island" / "screenshots"
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local" / "state")) / "dynamic-island"
+LOG = STATE / "screenshot.log"
+NOTIFY_TIMEOUT = 120
 
 
 def pictures_dir() -> Path:
@@ -141,23 +146,42 @@ def wl_copy_text(text: str) -> None:
 
 def notify_detached(args: list[str], handlers: dict) -> None:
     """notify-send mit Knoepfen. Wartet in einem abgekoppelten Enkelprozess
-    auf die Antwort, damit die Shell sofort weitermachen kann."""
+    auf die Antwort, damit die Shell sofort weitermachen kann – mit hartem
+    Zeitlimit, damit kein Warteprozess ewig haengen bleibt. Fehler landen im
+    Log statt im Nichts (stdout/stderr sind sonst devnull)."""
     sys.stdout.flush()
     if os.fork() != 0:
         return
     os.setsid()
     if os.fork() != 0:
         os._exit(0)
-    devnull = os.open(os.devnull, os.O_RDWR)
-    for fd in (0, 1, 2):
-        os.dup2(devnull, fd)
     try:
-        cmd = ["notify-send", "-a", "dynamic-island", "--wait"]
+        STATE.mkdir(parents=True, exist_ok=True)
+        out = os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    except OSError:
+        out = os.open(os.devnull, os.O_WRONLY)
+    devnull = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(devnull, 0)
+    os.dup2(out, 1)
+    os.dup2(out, 2)
+    for fd in (devnull, out):
+        if fd > 2:
+            os.close(fd)
+    try:
+        cmd = ["notify-send", "-a", "dynamic-island", "--wait", "-t", str(NOTIFY_TIMEOUT * 1000)]
         cmd += [f"--action={k}={label}" for k, (label, _fn) in handlers.items()]
-        res = subprocess.run(cmd + args, capture_output=True, text=True)
-        chosen = res.stdout.strip().splitlines()[-1] if res.stdout.strip() else ""
-        if chosen in handlers:
-            handlers[chosen][1]()
+        try:
+            # timeout beendet notify-send (subprocess.run killt das Kind)
+            res = subprocess.run(cmd + args, capture_output=True, text=True, timeout=NOTIFY_TIMEOUT)
+            chosen = res.stdout.strip().splitlines()[-1] if res.stdout.strip() else ""
+            if chosen in handlers:
+                handlers[chosen][1]()
+        except subprocess.TimeoutExpired:
+            print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} notify-send: Zeitlimit "
+                  f"({NOTIFY_TIMEOUT}s) erreicht, beendet", file=sys.stderr, flush=True)
+        except Exception:
+            traceback.print_exc()
+            sys.stderr.flush()
     finally:
         os._exit(0)
 

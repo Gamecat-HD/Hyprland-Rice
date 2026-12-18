@@ -277,6 +277,7 @@ Singleton {
         root.setError(device.dbusPath, "");
         root.setOp(device.dbusPath, "connect");
         root.setAutoPaused(device, false);
+        root.resetAutoFailures(device.address);
         // Wer verbinden will, vertraut dem Geraet – sonst fragt BlueZ bei
         // jedem Dienst nach (AuthorizeService).
         if (!device.trusted)
@@ -339,6 +340,63 @@ Singleton {
 
     // { "AA:BB:…": true } – von Hand getrennt, Auto-Verbinden ruht
     property var autoPaused: ({})
+    // Fehlversuche und letzter Versuch je Adresse (adapteruebergreifend):
+    // nach autoMaxFailures pausiert das Auto-Verbinden bis zum naechsten
+    // Adapter-/Geraetewechsel oder manuellen Verbinden.
+    property var autoFailures: ({})
+    property var autoAttempts: ({})
+    readonly property int autoMaxFailures: 5
+
+    function autoFailureCount(address: string): int {
+        return root.autoFailures[address] ?? 0;
+    }
+
+    function resetAutoFailures(address: string): void {
+        if (address in root.autoFailures) {
+            const next = Object.assign({}, root.autoFailures);
+            delete next[address];
+            root.autoFailures = next;
+        }
+        if (address in root.autoAttempts) {
+            const next = Object.assign({}, root.autoAttempts);
+            delete next[address];
+            root.autoAttempts = next;
+        }
+    }
+
+    function clearAutoFailures(): void {
+        root.autoFailures = ({});
+        root.autoAttempts = ({});
+    }
+
+    // Adapterwechsel bzw. Ein-/Ausschalten setzt die Pause zurueck
+    onAdapterChanged: root.clearAutoFailures()
+    onAnyEnabledChanged: root.clearAutoFailures()
+
+    function noteAutoAttempt(device: var): void {
+        const address = device.address;
+        const count = root.autoFailureCount(address) + 1;
+        root.autoFailures = Object.assign({}, root.autoFailures, { [address]: count });
+        root.autoAttempts = Object.assign({}, root.autoAttempts, { [address]: Date.now() });
+        if (count >= root.autoMaxFailures)
+            console.warn("Bluetooth-Auto-Verbinden:", root.deviceName(device),
+                "pausiert nach", count, "Versuchen");
+    }
+
+    // Verbindet dieselbe Adresse gerade an einem anderen Adapter? (hci0 KDE
+    // Connect + hci1 Akku: die Versuche duerfen sich nicht ueberlappen; eine
+    // bestehende Verbindung am anderen Adapter blockiert aber nicht, sonst
+    // haengt das Geraet nie an beiden.)
+    function otherAdapterConnecting(device: var): bool {
+        const list = QB.Bluetooth.devices?.values ?? [];
+        for (const d of list) {
+            if (d === device || d.address !== device.address)
+                continue;
+            if (d.state === QB.BluetoothDeviceState.Connecting || root.busy(d) === "connect")
+                return true;
+        }
+        return false;
+    }
 
     function autoConnects(device: var): bool {
         return !!device && Array.prototype.indexOf.call(Config.bluetooth.autoConnect, device.address) >= 0;
@@ -352,6 +410,7 @@ Singleton {
             list.push(device.address);
         Config.bluetooth.autoConnect = list;
         root.setAutoPaused(device, false);
+        root.resetAutoFailures(device.address);
     }
 
     function setAutoPaused(device: var, on: bool): void {
@@ -427,6 +486,7 @@ Singleton {
         root.setOp(device.dbusPath, "");
         if (device.connected) {
             root.setError(device.dbusPath, "");
+            root.resetAutoFailures(device.address);
             // Nur der Adapter, den das Panel zeigt, hebt die Pause auf – nicht
             // KDE Connects Zweitverbindung am anderen Adapter
             if (device.adapter === root.adapter)
@@ -485,11 +545,16 @@ Singleton {
 
             // Auto-Verbinden an jedem Adapter, an dem das Geraet gekoppelt ist
             // (das Handy haengt an beiden: hci0 fuer KDE Connect, hci1 mit Akku),
-            // nicht waehrend einer Suche
+            // nicht waehrend einer Suche und nicht waehrend derselbe Versuch
+            // am anderen Adapter laeuft. Nach zu vielen Fehlversuchen pausiert
+            // es bis zum Adapter-/Geraetewechsel oder manuellen Verbinden.
             readonly property bool autoMissing: root.autoConnects(watch.modelData)
                 && !root.autoPaused[watch.modelData.address]
+                && root.autoFailureCount(watch.modelData.address) < root.autoMaxFailures
                 && (watch.modelData.adapter?.enabled ?? false)
                 && watch.modelData.paired && !watch.modelData.blocked && !watch.modelData.connected
+                && watch.modelData.state === QB.BluetoothDeviceState.Disconnected
+                && !root.otherAdapterConnecting(watch.modelData)
             readonly property Timer autoTimer: Timer {
                 interval: 3000
                 repeat: true
@@ -499,7 +564,14 @@ Singleton {
                         interval = 3000;
                 }
                 onTriggered: {
-                    watch.modelData.connect();
+                    const d = watch.modelData;
+                    // Zwei Timer koennen im selben Durchlauf feuern, bevor der
+                    // Zustand des ersten Versuchs umschaltet: kurz sperren
+                    if (root.otherAdapterConnecting(d)
+                            || Date.now() - (root.autoAttempts[d.address] ?? 0) < 10000)
+                        return;
+                    root.noteAutoAttempt(d);
+                    d.connect();
                     interval = Math.min(120000, Math.max(30000, interval * 2));
                 }
             }
@@ -513,6 +585,14 @@ Singleton {
 
                 function onStateChanged(): void {
                     root.deviceStateChanged(watch.modelData);
+                }
+
+                function onAdapterChanged(): void {
+                    root.resetAutoFailures(watch.modelData.address);
+                }
+
+                function onPairedChanged(): void {
+                    root.resetAutoFailures(watch.modelData.address);
                 }
             }
         }
@@ -812,6 +892,7 @@ Singleton {
                 connected: root.connectedDevices.map(d => ({ name: root.deviceName(d), battery: root.batteryLevel(d) })),
                 autoConnect: Array.prototype.slice.call(Config.bluetooth.autoConnect),
                 autoPaused: Object.keys(root.autoPaused),
+                autoFailures: root.autoFailures,
                 audio: root.audioCards
             });
         }
