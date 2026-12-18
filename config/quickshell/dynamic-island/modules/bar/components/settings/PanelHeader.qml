@@ -18,8 +18,13 @@ Item {
     // An/aus-Schalter rechts (WLAN, Bluetooth); ohne ihn faellt er weg
     property bool switchable: true
     property bool checked: false
+    // Neu suchen (WLAN, Bluetooth): Symbol links vom Zahnrad, nur bei
+    // eingeschaltetem Funkmodul aktiv; bei busy dreht es sich
+    property bool refreshable: false
+    property bool busy: false
 
     signal back()
+    signal refreshClicked()
     signal toggled()
 
     implicitHeight: 36
@@ -37,7 +42,7 @@ Item {
         anchors {
             left: backButton.right
             leftMargin: 6
-            right: settingsButton.left
+            right: header.refreshable ? refreshButton.left : settingsButton.left
             rightMargin: 6
             verticalCenter: parent.verticalCenter
         }
@@ -47,6 +52,21 @@ Item {
         font.pixelSize: 14
         font.weight: Font.DemiBold
         elide: Text.ElideRight
+    }
+
+    IconButton {
+        id: refreshButton
+
+        anchors {
+            right: header.page !== "" ? settingsButton.left : parent.right
+            rightMargin: header.page !== "" ? 4 : 0
+            verticalCenter: parent.verticalCenter
+        }
+        visible: header.refreshable
+        enabled: header.checked
+        icon: "refresh"
+        spinning: header.busy
+        onClicked: header.refreshClicked()
     }
 
     IconButton {

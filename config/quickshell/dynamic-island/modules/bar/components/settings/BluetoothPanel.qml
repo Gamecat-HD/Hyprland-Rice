@@ -67,7 +67,10 @@ Item {
         title: "Bluetooth"
         page: "bluetooth"
         checked: BluetoothService.enabled
+        refreshable: true
+        busy: BluetoothService.discovering
         onBack: panel.closed()
+        onRefreshClicked: BluetoothService.setDiscovering(!BluetoothService.discovering)
         onToggled: BluetoothService.setEnabled(!BluetoothService.enabled)
     }
 
