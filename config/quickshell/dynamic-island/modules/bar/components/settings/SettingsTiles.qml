@@ -14,6 +14,7 @@ import qs.modules.services.record
 import qs.modules.services.system
 import qs.modules.services.vpn
 
+import qs.modules.launcher
 import qs.modules.settings
 import qs.modules.bar.components.settings.edit
 
@@ -120,6 +121,9 @@ ColumnLayout {
                                    ? I18n.tr("Verbinde mit %1…").arg(WifiStatus.connectingSsid) : I18n.tr("Verbinde…"))
         : !WifiStatus.connected ? I18n.tr("Getrennt")
         : WifiStatus.ssid + " · " + WifiStatus.signal + "%"
+    // wifiStatus endet mit dem Signal-Zusatz (siehe Wi-Fi-Kachel)
+    readonly property bool wifiShowsSignal: WifiStatus.loaded && WifiStatus.radioOn
+        && !WifiStatus.connecting && WifiStatus.connected
 
     readonly property bool btOn: BluetoothService.enabled
 
@@ -256,6 +260,8 @@ ColumnLayout {
         // Schmale Zelle (eine Rasterspalte): nur das Symbol, mittig; Texte,
         // Pfeile und Zusatzknoepfe sind dann weg – wie im Android-Tray
         readonly property bool compact: width < 150
+        // Platz der Unterzeile (fuer Kacheln, die ihren Text danach kuerzen)
+        readonly property real subtitleWidth: subtitleLabel.width
 
         // Android-Tray: aktiv = die ganze Kachel in der Akzentfarbe, inaktiv
         // = neutrale Flaeche. Alles darauf (Texte, Pfeile, Knoepfe) nimmt die
@@ -325,6 +331,8 @@ ColumnLayout {
                 }
 
                 Text {
+                    id: subtitleLabel
+
                     font.family: Config.font
                     text: tile.subtitle
                     color: tile.fgDim
@@ -455,9 +463,20 @@ ColumnLayout {
 
             icon: !root.wifiOn ? "wifi_off" : WifiStatus.connecting ? WifiStatus.icon : "wifi"
             title: "Wi-Fi"
-            subtitle: root.wifiStatus
+            // Passt "SSID · 80%" nicht, nur die (gekuerzte) SSID – sonst bliebe
+            // vom Zusatz nur "· …" stehen
+            subtitle: root.wifiShowsSignal && wifiFull.advanceWidth > wifiTile.subtitleWidth
+                      ? WifiStatus.ssid : root.wifiStatus
             active: root.wifiOn
             onToggled: root.toggleWifi()
+
+            TextMetrics {
+                id: wifiFull
+
+                font.family: Config.font
+                font.pixelSize: 11
+                text: root.wifiStatus
+            }
 
             // Links schaltet den Funk, rechts fuehrt der Pfeil in die Liste
             // (dasselbe Muster wie bei der No-Sleep-Pille)
@@ -745,7 +764,14 @@ ColumnLayout {
                     // Haken nur, solange No-Sleep laeuft – sonst ist keine Dauer aktiv
                     current: root.noSleep && root.sleepDurationSec === d.sec,
                     action: () => SessionModes.pickDuration(d.sec)
-                }))
+                })).concat(root.noSleep ? [
+                    // Laeuft No Sleep, laesst es sich hier auch beenden
+                    { separator: true },
+                    { text: I18n.tr("Aus"), action: () => {
+                        if (SessionModes.noSleep)
+                            SessionModes.toggleNoSleep();
+                    } }
+                ] : [])
                 onHoveredChanged: root.sleepMenuHovered = hovered
                 onPicked: root.sleepMenuOpen = false
             }
@@ -758,7 +784,13 @@ ColumnLayout {
         CircleToggle {
             icon: "tune"
             active: SettingsState.open
-            onToggled: SettingsState.toggleOnFocused()
+            onToggled: {
+                // Beim Oeffnen die Steuerung (Notch-Ansicht) schliessen – sie
+                // laege sonst ueber dem Einstellungsfenster
+                if (!SettingsState.open)
+                    LauncherState.close();
+                SettingsState.toggleOnFocused();
+            }
         }
     }
 
@@ -958,12 +990,16 @@ ColumnLayout {
             title: I18n.tr("Helligkeit")
             icon: "brightness_6"
             value: Brightness.value
-            // Dieselbe Fuellung wie die Lautstaerke – kein Farbwechsel ab 50 %
-            enabled: Brightness.ready
-            opacity: enabled ? 1 : 0.5
+            // Dieselbe Fuellung wie die Lautstaerke – kein Farbwechsel ab 50 %.
+            // Ohne DDC/Backlight leere Spur mit "Nicht verfuegbar"
+            available: Brightness.ready
             onAdjusted: value => Brightness.setValue(value)
         }
     }
+
+    // Kachel-Menues ragen aus der Karte heraus: Qt soll die Kacheln bei Klicks
+    // ausserhalb nicht ueberspringen (siehe OverhangGuard)
+    OverhangGuard {}
 
     // ---------- Bearbeiten: Zuruecksetzen / Entfernen ----------
     Loader {
@@ -995,6 +1031,8 @@ ColumnLayout {
             ColorAnimation { duration: 160 }
         }
 
+        OverhangGuard {}
+
         // Tippen neben die Kacheln hebt die Wahl auf
         TapHandler {
             enabled: !root.menuOver && (root.edit.editing)
@@ -1012,6 +1050,9 @@ ColumnLayout {
             }
             spacing: root.spacing
             visible: !root.edit.layoutMode
+
+            // Menues der letzten Reihe ragen unten heraus (siehe OverhangGuard)
+            OverhangGuard {}
 
             Repeater {
                 id: rowsRepeater
@@ -1038,6 +1079,10 @@ ColumnLayout {
                     z: (root.sleepMenuOpen && tileRow.ids.includes("nosleep"))
                        || (root.vpnMenuOpen && tileRow.ids.includes("vpn"))
                        || (root.powerMenuOpen && tileRow.ids.includes("power")) ? 100 : 0
+
+                    // Das Kachel-Menue ragt aus der Reihe heraus – ohne diesen
+                    // Waechter ueberspringt Qt die Reihe bei Klicks dort
+                    OverhangGuard {}
 
                     Repeater {
                         id: slotRepeater

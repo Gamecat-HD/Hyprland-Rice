@@ -257,6 +257,10 @@ Singleton {
         if (connectProc.running || disconnectProc.running)
             return;
         root.lastError = "";
+        // Der optimistische Status unten ist noch keine Bestaetigung: die
+        // Meldung "Verbunden"/"Getrennt" kommt erst mit dem Ergebnis
+        // (finishSwitch), bei Fehler nur "Fehlgeschlagen"
+        statusProc.pending = true;
         if (connected) {
             console.log("VPN (" + providerName + "): disconnecting...");
             // Optimistisch umschalten – bei Fehler nimmt onExited es zurueck
@@ -281,14 +285,23 @@ Singleton {
     // fehlgeschlagen – Status zuruecknehmen, Fehler merken, melden und den
     // echten Stand nachlesen
     function finishSwitch(proc: var, out: string, code: int): void {
-        if (code === 0 || proc.forProvider !== root.provider)
+        if (proc.forProvider !== root.provider) {
+            statusProc.pending = false;
             return;
+        }
+        if (code === 0) {
+            // Erst jetzt bestaetigt: melden
+            statusProc.pending = false;
+            Quickshell.execDetached(["notify-send", "-a", "dynamic-island", root.providerName,
+                                     proc === connectProc ? I18n.tr("Verbunden") : I18n.tr("Getrennt")]);
+            return;
+        }
         const text = out.trim();
         console.warn("VPN (" + root.providerName + "): Befehl fehlgeschlagen, Code " + code + (text !== "" ? ": " + text : ""));
-        // Ohne "Verbunden/Getrennt"-Meldung zuruecksetzen – die Fehler-
-        // meldung unten ersetzt sie
-        statusProc._prevStatus = "";
+        // Ohne "Verbunden/Getrennt"-Meldung zuruecksetzen (pending ist noch
+        // an) – die Fehlermeldung unten ersetzt sie
         statusProc.status = proc.before;
+        statusProc.pending = false;
         root.lastErrorCode = code;
         root.lastError = text !== "" ? text.split("\n").slice(-3).join("\n") : I18n.tr("Fehlgeschlagen (Code %1)").arg(code);
         Quickshell.execDetached(["notify-send", "-a", "dynamic-island", root.providerName,
@@ -450,9 +463,16 @@ Singleton {
         // eine faellig ist (siehe refreshStatus)
         property string forProvider: ""
         property bool again: false
+        // Eigenes Schalten laeuft (toggle bis finishSwitch): Aenderungen
+        // melden dann nicht, das Ergebnis meldet finishSwitch
+        property bool pending: false
 
         // Notification nur bei echten Übergängen zwischen bekannten Zuständen
         onStatusChanged: {
+            if (pending) {
+                _prevStatus = status;
+                return;
+            }
             const known = s => s === "Connected" || s === "Disconnected";
             const was = _prevStatus === "Connected";
             const now = status === "Connected";
