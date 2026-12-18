@@ -8,7 +8,7 @@ import qs.modules.services.plugins
 import qs.modules.services.theme
 import qs.modules.services.wallpaper
 import qs.modules.widgets
-import qs.modules.settings.wallpaper
+import qs.modules.settings.system
 
 import qs
 
@@ -21,11 +21,15 @@ import qs
 // Dateinamen. Die Suche aus dem Kopf des Fensters geht ueber alle Ordner
 // und zeigt die Treffer flach.
 //
-// Alles am Bild passiert ueber eine Leiste, die erst bei Auswahl unten
-// erscheint (Setzen, Verschieben, Stil, Terminal-Look, Papierkorb), oder
-// ueber das Rechtsklick-Menue – beides oeffnet dasselbe Popover, das in der
-// Karte gezeichnet wird (Popups ausserhalb des Fensters gibt es nicht).
-// Klick waehlt, Doppelklick setzt.
+// Ein geoeffneter Ordner steht im Kopf des Fensters: sein Name ist der
+// Seitentitel (SettingsState.pageTitleOverride), der Zurueck-Pfeil geht eine
+// Ebene hoch (SettingsState.pageBack). Eine eigene Pfadzeile gibt es nicht;
+// die Ordner-Aktionen (Terminal-Look, Umbenennen, Oeffnen) liegen im ⋮.
+//
+// Am gewaehlten Bild: eine Leiste unten mit "Setzen" und ⋮ (Verschieben,
+// Stil, Terminal-Look, Papierkorb); Rechtsklick oeffnet dieselben Aktionen.
+// Die Auswahl-Listen (Ordner, Stile, Looks) sind ein Popover, das in der
+// Karte gezeichnet wird. Klick waehlt (nochmal: abwaehlen), Doppelklick setzt.
 //
 // Das Raster zeigt nie Originale, nur die kleinen Vorschaubilder aus
 // Wallpapers.thumbFor (Qt dekodiert alle Bilder in einem Thread, ein grosses
@@ -82,14 +86,14 @@ Item {
         const own = page.folderLook;
         return own.source === "ordner" && own.id !== "scheme" && own.id !== "" ? own.id : "";
     }
-    // Stil wirkt nur beim dynamischen Schema
-    readonly property bool dynamicScheme: Themes.currentName === "dynamic"
 
     readonly property var styles: [{ name: "auto", icon: "auto_awesome" }].concat(Themes.variants)
 
     readonly property bool searching: page.filter.trim() !== ""
     // Raster statt Ordner-Karten: Suche oder geoeffneter Ordner
     readonly property bool showGrid: page.searching || !page.overview
+    // Ein Ordner ist offen (und keine Suche): sein Name steht im Fenstertitel
+    readonly property bool inFolder: !page.overview && !page.searching
 
     // Bilder direkt im Wallpaper-Ordner (ohne Unterordner)
     readonly property var loose: Wallpapers.list.filter(w => !w.name.includes("/"))
@@ -156,12 +160,6 @@ Item {
         return f === "" ? I18n.tr("Ohne Ordner") : f.slice(f.lastIndexOf("/") + 1);
     }
 
-    // one/many sind ganze Schluessel ("1 Bild", "%1 Bilder") – Englisch
-    // braucht sein eigenes Plural
-    function plural(n: int, one: string, many: string): string {
-        return n === 1 ? I18n.tr(one) : I18n.tr(many).arg(n);
-    }
-
     function lookTitle(id: string): string {
         return I18n.tr(WallManager.lookInfo(id)?.title ?? id);
     }
@@ -189,6 +187,39 @@ Item {
     function pickImage(path: string): void {
         page.closeAll();
         page.selected = path;
+    }
+
+    function deselect(): void {
+        page.closeAll();
+        page.selected = "";
+    }
+
+    // Ordner, in die das gewaehlte Bild verschoben werden kann
+    readonly property var moveTargets: [""].concat(WallManager.folders).filter(f => f !== page.selectedFolder)
+
+    // Kopf des Fensters: im Ordner dessen Name als Titel, Zurueck eine Ebene hoch
+    function syncHeader(): void {
+        if (page.inFolder) {
+            SettingsState.pageTitleOverride = page.folderName(page.folder);
+            SettingsState.pageBack = () => page.goBack();
+        } else if (SettingsState.pageBack !== null || SettingsState.pageTitleOverride !== "") {
+            SettingsState.clearPageHeader();
+        }
+    }
+
+    onInFolderChanged: page.syncHeader()
+    onFolderChanged: page.syncHeader()
+    Component.onDestruction: SettingsState.clearPageHeader()
+
+    // Das Fenster hat den Kopf zurueckgesetzt (Seite neu gewaehlt): dann
+    // auch hier wieder die Ordner-Uebersicht
+    Connections {
+        target: SettingsState
+
+        function onPageBackChanged(): void {
+            if (page.inFolder && SettingsState.pageBack === null)
+                page.goBack();
+        }
     }
 
     function openMenu(kind: string, x: real, y: real, up: bool): void {
@@ -231,6 +262,39 @@ Item {
         disarmTrash.restart();
     }
 
+    // ⋮ der Leiste: die selteneren Aktionen am gewaehlten Bild; Verschieben,
+    // Stil und Look klappen ihre Auswahl ueber dem ⋮ auf
+    function imageEntries(anchor: Item): var {
+        const out = [
+            { text: I18n.tr("Verschieben"), icon: "drive_file_move", enabled: !page.busy && page.moveTargets.length > 0,
+              action: () => page.openAbove("verschieben", anchor) },
+            { text: I18n.tr("Stil"), icon: "palette", action: () => page.openAbove("stil", anchor) }
+        ];
+        if (page.terminalOn)
+            out.push({ text: I18n.tr("Terminal-Look"), icon: "terminal", action: () => page.openAbove("look", anchor) });
+        out.push({ separator: true });
+        out.push({ text: I18n.tr("Papierkorb"), icon: "delete", danger: true, enabled: !page.busy, action: () => page.armTrash() });
+        return out;
+    }
+
+    // ⋮ im Kopf eines Ordners
+    function folderEntries(anchor: Item): var {
+        const out = [];
+        if (page.terminalOn && page.folder !== "")
+            out.push({ text: I18n.tr("Terminal-Look"), icon: "terminal", action: () => page.openBelow("ordnerlook", anchor) });
+        if (page.folder !== "")
+            out.push({ text: I18n.tr("Umbenennen"), icon: "edit", enabled: !page.busy, action: () => {
+                page.closeAll();
+                page.renameOpen = true;
+            } });
+        out.push({ text: I18n.tr("Ordner öffnen"), icon: "folder_open", action: () => {
+            Quickshell.execDetached(["xdg-open", Wallpapers.wallsDir + (page.folder === "" ? "" : "/" + page.folder)]);
+            // Das Fenster laege sonst ueber dem Dateimanager
+            SettingsState.close();
+        } });
+        return out;
+    }
+
     function trashSelected(): void {
         page.trashArmed = false;
         WallManager.trash(page.selected);
@@ -258,83 +322,11 @@ Item {
     Timer {
         id: disarmTrash
 
-        interval: 3000
+        interval: 6000
         onTriggered: page.trashArmed = false
     }
 
     // ---- Bausteine ----
-
-    // Leiser Knopf: Text, optional Symbol davor und Pfeil dahinter; `filled`
-    // fuer die eine Hauptaktion (Setzen)
-    component Quiet: Rectangle {
-        id: button
-
-        property string icon: ""
-        property string label: ""
-        property bool filled: false
-        property bool chevron: false
-        property color tint: Colors.fgSurface
-        signal clicked()
-
-        implicitWidth: buttonRow.implicitWidth + (button.label === "" ? 14 : 20)
-        implicitHeight: 28
-        radius: 9
-        opacity: enabled ? 1 : 0.4
-        color: button.filled ? (buttonHover.hovered ? Colors.alpha(Colors.primary, 0.85) : Colors.primary)
-             : buttonHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1)
-             : "transparent"
-
-        Behavior on color {
-            ColorAnimation { duration: Appearance.fadeDuration }
-        }
-        Fade on opacity {}
-
-        Row {
-            id: buttonRow
-
-            anchors.centerIn: parent
-            spacing: 5
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: button.icon !== ""
-                text: button.icon
-                color: button.filled ? Colors.fgPrimary : button.tint
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 16
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: button.label !== ""
-                font.family: Config.font
-                text: button.label
-                color: button.filled ? Colors.fgPrimary : button.tint
-                font.pixelSize: 11
-                font.weight: button.filled ? Font.DemiBold : Font.Medium
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: button.chevron
-                text: "expand_more"
-                color: Colors.alpha(button.tint, 0.7)
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 14
-            }
-        }
-
-        HoverHandler {
-            id: buttonHover
-
-            cursorShape: button.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-
-        TapHandler {
-            enabled: button.enabled
-            onTapped: button.clicked()
-        }
-    }
 
     // Einzeiliges Textfeld (Ordnername) – Enter bestaetigt, Esc bricht ab
     component InlineField: Rectangle {
@@ -392,7 +384,7 @@ Item {
             }
         }
 
-        Quiet {
+        IconButton {
             id: okButton
 
             anchors {
@@ -400,21 +392,19 @@ Item {
                 verticalCenter: parent.verticalCenter
             }
             icon: "check"
-            tint: Colors.primary
+            active: true
             enabled: input.text.trim() !== ""
             onClicked: field.accepted(input.text.trim())
         }
 
-        Quiet {
+        IconButton {
             id: cancelButton
 
             anchors {
                 right: parent.right
-                rightMargin: 1
                 verticalCenter: parent.verticalCenter
             }
             icon: "close"
-            tint: Colors.fgSurfaceVariant
             onClicked: field.cancelled()
         }
     }
@@ -475,7 +465,8 @@ Item {
     }
 
     // ================= Kopf =================
-    // Nur im Raster: Zurueck, Pfad, rechts die leisen Ordner-Aktionen
+    // Nur im geoeffneten Ordner (Name und Zurueck stehen im Fenstertitel):
+    // rechts das ⋮ des Ordners, beim Umbenennen das Feld
     Item {
         id: header
 
@@ -486,95 +477,15 @@ Item {
             leftMargin: page.side
             rightMargin: page.side
         }
-        height: page.showGrid ? 34 : 0
-        visible: page.showGrid
+        height: page.inFolder ? 34 : 0
+        visible: page.inFolder
         clip: true
 
-        Quiet {
-            id: backButton
-
-            anchors {
-                left: parent.left
-                verticalCenter: parent.verticalCenter
-            }
-            visible: !page.searching
-            icon: "arrow_back"
-            tint: Colors.fgSurfaceVariant
-            onClicked: page.goBack()
-        }
-
-        // Pfad: "Bibliothek › Miku" – Bibliothek klickbar
-        Row {
-            id: crumbs
-
-            anchors {
-                left: page.searching ? header.left : backButton.right
-                right: headerActions.left
-                leftMargin: page.searching ? 10 : 4
-                rightMargin: 10
-                verticalCenter: parent.verticalCenter
-            }
-            spacing: 6
-            visible: !page.renameOpen
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                font.family: Config.font
-                text: I18n.tr("Bibliothek")
-                color: crumbHover.hovered ? Colors.fgSurface : Colors.fgSurfaceVariant
-                font.pixelSize: 13
-
-                Behavior on color {
-                    ColorAnimation { duration: Appearance.fadeDuration }
-                }
-
-                HoverHandler {
-                    id: crumbHover
-
-                    cursorShape: Qt.PointingHandCursor
-                }
-
-                TapHandler {
-                    onTapped: page.goBack()
-                }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                font.family: Config.font
-                text: "›"
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.6)
-                font.pixelSize: 13
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, crumbs.width - 140)
-                font.family: Config.font
-                text: page.searching ? I18n.tr("Suche") : page.folderName(page.folder)
-                color: Colors.fgBackground
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                elide: Text.ElideMiddle
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                font.family: Config.font
-                text: page.searching ? page.plural(page.images.length, "1 Treffer", "%1 Treffer") : page.plural(page.images.length, "1 Bild", "%1 Bilder")
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.8)
-                font.pixelSize: 11
-                leftPadding: 4
-            }
-        }
-
-        // Umbenennen: das Feld ersetzt den Pfad
+        // Umbenennen: das Feld nimmt die Zeile
         Loader {
             anchors {
-                left: backButton.right
-                right: headerActions.left
-                leftMargin: 4
-                rightMargin: 10
+                left: parent.left
+                right: parent.right
                 verticalCenter: parent.verticalCenter
             }
             active: page.renameOpen
@@ -593,14 +504,12 @@ Item {
         }
 
         Row {
-            id: headerActions
-
             anchors {
                 right: parent.right
                 verticalCenter: parent.verticalCenter
             }
             spacing: 2
-            visible: !page.searching && !page.renameOpen
+            visible: !page.renameOpen
 
             // Laeuft gerade etwas?
             Text {
@@ -622,35 +531,11 @@ Item {
                 }
             }
 
-            Quiet {
-                id: folderLookButton
+            SettingsMenuButton {
+                id: folderMenu
 
-                visible: page.terminalOn && page.folder !== ""
-                label: I18n.tr("Terminal-Look · %1").arg(page.lookTitle(page.folderLook.id))
-                tint: page.menu === "ordnerlook" ? Colors.fgBackground : Colors.fgSurfaceVariant
-                chevron: true
-                onClicked: page.menu === "ordnerlook" ? page.closeMenu() : page.openBelow("ordnerlook", folderLookButton)
-            }
-
-            Quiet {
-                visible: page.folder !== ""
-                icon: "edit"
-                tint: Colors.fgSurfaceVariant
-                enabled: !page.busy
-                onClicked: {
-                    page.closeAll();
-                    page.renameOpen = true;
-                }
-            }
-
-            Quiet {
-                icon: "folder_open"
-                tint: Colors.fgSurfaceVariant
-                onClicked: {
-                    Quickshell.execDetached(["xdg-open", Wallpapers.wallsDir + (page.folder === "" ? "" : "/" + page.folder)]);
-                    // Das Fenster laege sonst ueber dem Dateimanager
-                    SettingsState.close();
-                }
+                anchors.verticalCenter: parent.verticalCenter
+                entries: page.folderEntries(folderMenu)
             }
         }
     }
@@ -692,7 +577,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        Quiet {
+        IconButton {
             id: dismiss
 
             anchors {
@@ -700,14 +585,13 @@ Item {
                 verticalCenter: parent.verticalCenter
             }
             icon: "close"
-            tint: Colors.error
+            iconColor: Colors.error
             onClicked: page.dismissedError = WallManager.lastError
         }
     }
 
-    // ================= Durchsuchen / Zufaellig =================
-    // Nur in der Ordner-Uebersicht: die zwei Knoepfe mittig, darunter die
-    // Ueberschrift des Rasters
+    // ================= Ueberschrift der Ordner =================
+    // Nur in der Ordner-Uebersicht: Ueberschrift des Rasters, rechts neu einlesen
     Item {
         id: topBar
 
@@ -718,57 +602,29 @@ Item {
             leftMargin: page.side
             rightMargin: page.side
         }
-        height: visible ? 112 : 0
+        height: visible ? 40 : 0
         visible: !page.showGrid
-
-        Row {
-            anchors {
-                horizontalCenter: parent.horizontalCenter
-                top: parent.top
-                topMargin: 8
-            }
-            spacing: 8
-
-            HeroButton {
-                filled: true
-                icon: "folder_open"
-                label: I18n.tr("Durchsuchen")
-                onClicked: {
-                    Wallpapers.openFolder("");
-                    // Das Fenster laege sonst ueber dem Dateimanager
-                    SettingsState.close();
-                }
-            }
-
-            HeroButton {
-                icon: "shuffle"
-                label: I18n.tr("Zufällig")
-                onClicked: Wallpapers.random()
-            }
-        }
 
         Text {
             anchors {
                 left: parent.left
-                bottom: parent.bottom
+                verticalCenter: parent.verticalCenter
                 leftMargin: 4
-                bottomMargin: 10
             }
+            visible: WallManager.folders.length > 0
             font.family: Config.font
-            text: WallManager.folders.length > 0 ? I18n.tr("Ordner") : I18n.tr("Wallpaper")
+            text: I18n.tr("Ordner")
             color: Colors.fgSurfaceVariant
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
 
-        Quiet {
+        IconButton {
             anchors {
                 right: parent.right
-                bottom: parent.bottom
-                bottomMargin: 4
+                verticalCenter: parent.verticalCenter
             }
             icon: "refresh"
-            tint: Colors.fgSurfaceVariant
             enabled: !Wallpapers.loading
             onClicked: Wallpapers.reload()
         }
@@ -997,30 +853,11 @@ Item {
         }
 
         // Leer: noch nichts da
-        Column {
+        EmptyText {
             anchors.centerIn: parent
             width: parent.width - 40
-            visible: page.cards.length === 0
-            spacing: 6
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: Wallpapers.loading && page.total === 0 ? "hourglass_empty" : "photo_library"
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.5)
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 28
-            }
-
-            Text {
-                width: parent.width
-                font.family: Config.font
-                text: Wallpapers.loading && page.total === 0 ? I18n.tr("Bilder werden gesucht…")
-                    : I18n.tr("Keine Wallpaper in %1").arg(Wallpapers.wallsDir.replace(Quickshell.env("HOME"), "~"))
-                color: Colors.fgSurfaceVariant
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-            }
+            shown: page.cards.length === 0
+            text: Wallpapers.loading && page.total === 0 ? I18n.tr("Bilder werden gesucht…") : I18n.tr("Keine Wallpaper gefunden")
         }
     }
 
@@ -1178,9 +1015,17 @@ Item {
                 cursorShape: Qt.PointingHandCursor
             }
 
-            // Klick waehlt (auch der erste des Doppelklicks), Doppelklick setzt
+            // Klick waehlt (auch der erste des Doppelklicks), ein weiterer
+            // einzelner Klick waehlt wieder ab; Doppelklick setzt
             TapHandler {
-                onTapped: page.pickImage(tile.modelData.path)
+                id: tileTap
+
+                onTapped: {
+                    if (tile.chosen && tileTap.tapCount === 1)
+                        page.deselect();
+                    else
+                        page.pickImage(tile.modelData.path);
+                }
                 onDoubleTapped: Wallpapers.set(tile.modelData.path)
             }
 
@@ -1211,50 +1056,19 @@ Item {
         }
 
         // Leer: nichts gefunden / Ordner leer
-        Column {
+        EmptyText {
             anchors.centerIn: parent
             width: parent.width - 40
-            visible: grid.count === 0
-            spacing: 6
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: page.searching ? "search_off" : "folder_open"
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.5)
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 28
-            }
-
-            Text {
-                width: parent.width
-                font.family: Config.font
-                text: page.searching ? I18n.tr("Nichts gefunden") : I18n.tr("Dieser Ordner ist leer")
-                color: Colors.fgSurfaceVariant
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-            }
-
-            Text {
-                width: parent.width
-                visible: !page.searching
-                font.family: Config.font
-                text: I18n.tr("Bilder aus anderen Ordnern per „Verschieben“ hierher holen")
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-                font.pixelSize: 10
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-            }
+            shown: grid.count === 0
+            text: page.searching ? I18n.tr("Keine Treffer") : I18n.tr("Dieser Ordner ist leer")
         }
     }
 
     // ================= Leiste zum gewaehlten Bild =================
+    // Setzen als Hauptaktion, der Rest im ⋮. Papierkorb fragt in der Leiste
+    // nach (sicher links, gefaehrlich rechts).
     Rectangle {
         id: sheet
-
-        // Platz fuer Name und Ordner neben den Knoepfen? Und fuer die Werte
-        // hinter Stil/Look?
-        readonly property bool roomy: sheet.width > 680
-        readonly property bool compact: sheet.width < 560
 
         anchors {
             left: parent.left
@@ -1284,100 +1098,56 @@ Item {
             anchors {
                 fill: parent
                 leftMargin: 7
-                rightMargin: 7
+                rightMargin: 10
             }
-            spacing: 4
+            spacing: 8
 
             Thumb {
-                Layout.preferredWidth: sheet.compact ? 48 : 60
-                Layout.preferredHeight: sheet.compact ? 30 : 36
+                Layout.preferredWidth: 60
+                Layout.preferredHeight: 36
                 name: page.selectedInfo?.name ?? ""
                 cornerRadius: 5
             }
 
-            Column {
+            Text {
                 Layout.fillWidth: true
-                Layout.leftMargin: 6
-                Layout.rightMargin: 6
-                visible: sheet.roomy
-                spacing: 1
-
-                Text {
-                    width: parent.width
-                    font.family: Config.font
-                    text: page.fileName(page.selectedInfo?.name ?? "")
-                    color: Colors.fgBackground
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                    elide: Text.ElideMiddle
-                }
-
-                Text {
-                    width: parent.width
-                    font.family: Config.font
-                    text: page.folderName(page.selectedFolder) + (page.selectedIsCurrent ? I18n.tr(" · aktuelles Wallpaper") : "")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 10
-                    elide: Text.ElideRight
-                }
+                Layout.leftMargin: 4
+                font.family: Config.font
+                text: page.trashArmed ? I18n.tr("Wirklich löschen?") : page.fileName(page.selectedInfo?.name ?? "")
+                color: Colors.fgSurface
+                font.pixelSize: 13
+                elide: Text.ElideMiddle
             }
 
-            Item {
-                Layout.fillWidth: !sheet.roomy
+            TextButton {
+                visible: page.trashArmed
+                label: I18n.tr("Abbrechen")
+                onClicked: page.trashArmed = false
             }
 
-            Quiet {
+            TextButton {
+                visible: page.trashArmed
+                enabled: !page.busy
+                filled: true
+                danger: true
+                label: I18n.tr("Löschen")
+                onClicked: page.trashSelected()
+            }
+
+            TextButton {
+                visible: !page.trashArmed
                 filled: true
                 enabled: !page.selectedIsCurrent
                 label: page.selectedIsCurrent ? I18n.tr("Gesetzt") : I18n.tr("Setzen")
                 onClicked: Wallpapers.set(page.selected)
             }
 
-            Quiet {
-                id: moveButton
+            SettingsMenuButton {
+                id: imageMenu
 
-                enabled: !page.busy
-                label: I18n.tr("Verschieben")
-                chevron: true
-                tint: page.menu === "verschieben" ? Colors.fgBackground : Colors.fgSurface
-                onClicked: page.menu === "verschieben" ? page.closeMenu() : page.openAbove("verschieben", moveButton)
-            }
-
-            Quiet {
-                id: styleButton
-
-                label: sheet.compact ? I18n.tr("Stil") : I18n.tr("Stil · %1").arg(page.selectedStyle)
-                chevron: true
-                tint: page.menu === "stil" ? Colors.fgBackground : Colors.fgSurface
-                onClicked: page.menu === "stil" ? page.closeMenu() : page.openAbove("stil", styleButton)
-            }
-
-            Quiet {
-                id: lookButton
-
-                visible: page.terminalOn
-                label: sheet.compact ? "Look" : "Look · " + page.lookTitle(page.selectedLook.id)
-                chevron: true
-                tint: page.menu === "look" ? Colors.fgBackground : Colors.fgSurface
-                onClicked: page.menu === "look" ? page.closeMenu() : page.openAbove("look", lookButton)
-            }
-
-            // Zweistufig: erst das Symbol, dann 3 s lang "Wirklich?"
-            Quiet {
-                enabled: !page.busy
-                icon: page.trashArmed ? "" : "delete"
-                label: page.trashArmed ? (sheet.compact ? I18n.tr("Wirklich?") : I18n.tr("Wirklich löschen?")) : ""
-                tint: page.trashArmed ? Colors.error : Colors.fgSurfaceVariant
-                onClicked: page.trashArmed ? page.trashSelected() : page.armTrash()
-            }
-
-            Quiet {
-                icon: "close"
-                tint: Colors.fgSurfaceVariant
-                onClicked: {
-                    page.selected = "";
-                    page.closeAll();
-                }
+                visible: !page.trashArmed
+                above: true
+                entries: page.imageEntries(imageMenu)
             }
         }
     }
@@ -1400,23 +1170,6 @@ Item {
         readonly property real maxHeight: page.height - 12
         readonly property real pad: 6
 
-        // Hinweis ueber den Eintraegen (Plugin aus, Schema statisch …)
-        readonly property string note: {
-            if (page.menu === "stil")
-                return page.dynamicScheme ? "" : I18n.tr("Wirkt nur beim dynamischen Schema – gerade ist „%1“ gewählt.").arg(Themes.currentName);
-            if (popover.isLook) {
-                if (!page.terminalOn)
-                    return I18n.tr("Das Plugin „Terminal-Looks“ ist aus.");
-                if (!page.lookTheme)
-                    return I18n.tr("„An Theme anpassen“ ist in Terminal-Looks aus – das Terminal zeigt immer Vocaloid.");
-                if (!page.lookFolders)
-                    return I18n.tr("Ordner-Looks sind in Terminal-Looks ausgeschaltet – Zuordnungen gelten nicht.");
-                if (page.menu === "ordnerlook")
-                    return I18n.tr("Für alle Bilder des Ordners ohne eigenen Look.");
-            }
-            return "";
-        }
-
         readonly property string title: I18n.tr(({
             menu: "", verschieben: "Verschieben nach", stil: "Stil", look: "Terminal-Look", ordnerlook: "Terminal-Look des Ordners"
         })[page.menu] ?? "")
@@ -1429,7 +1182,7 @@ Item {
                 const out = [
                     { title: page.selectedIsCurrent ? I18n.tr("Ist gesetzt") : I18n.tr("Setzen"), icon: "wallpaper", enabled: !page.selectedIsCurrent,
                       action: () => { Wallpapers.set(page.selected); page.closeMenu(); } },
-                    { title: I18n.tr("Verschieben"), icon: "drive_file_move", sub: true, enabled: !page.busy, action: () => page.menu = "verschieben" },
+                    { title: I18n.tr("Verschieben"), icon: "drive_file_move", sub: true, enabled: !page.busy && page.moveTargets.length > 0, action: () => page.menu = "verschieben" },
                     { title: I18n.tr("Stil"), desc: page.selectedStyle, icon: "palette", sub: true, action: () => page.menu = "stil" }
                 ];
                 if (page.terminalOn)
@@ -1439,8 +1192,7 @@ Item {
                 return out;
             }
             if (m === "verschieben") {
-                const targets = [""].concat(WallManager.folders).filter(f => f !== page.selectedFolder);
-                return targets.map(f => ({
+                return page.moveTargets.map(f => ({
                     title: page.folderName(f), icon: f === "" ? "home" : "folder",
                     action: () => { page.closeMenu(); WallManager.move(page.selected, f); }
                 }));
@@ -1469,7 +1221,7 @@ Item {
                 }];
                 for (const l of WallManager.looks)
                     out.push({
-                        title: I18n.tr(l.title), desc: l.cards > 0 ? page.plural(l.cards, "1 Karte", "%1 Karten") : I18n.tr(l.desc),
+                        title: I18n.tr(l.title), desc: l.id === "scheme" ? I18n.tr(l.desc) : "",
                         icon: "palette", card: l.card, current: hasOwn && own === l.id, enabled: page.looksActive,
                         action: () => { WallManager.setLook(key, l.id); page.closeMenu(); }
                     });
@@ -1556,7 +1308,7 @@ Item {
                     height: popover.title !== "" ? 30 : 0
                     visible: popover.title !== ""
 
-                    Quiet {
+                    IconButton {
                         id: popBack
 
                         anchors {
@@ -1565,7 +1317,6 @@ Item {
                         }
                         visible: popover.sub
                         icon: "arrow_back"
-                        tint: Colors.fgSurfaceVariant
                         onClicked: page.menu = page.menuRoot
                     }
 
@@ -1584,33 +1335,6 @@ Item {
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
-                }
-
-                Text {
-                    width: parent.width
-                    visible: popover.note !== ""
-                    leftPadding: 10
-                    rightPadding: 10
-                    bottomPadding: 6
-                    font.family: Config.font
-                    text: popover.note
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-
-                Text {
-                    width: parent.width
-                    visible: page.menu === "verschieben" && popover.rows.length === 0
-                    leftPadding: 10
-                    rightPadding: 10
-                    topPadding: 4
-                    bottomPadding: 8
-                    font.family: Config.font
-                    text: I18n.tr("Kein anderer Ordner – in der Bibliothek „Neuer Ordner“ anlegen")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
                 }
 
                 Repeater {

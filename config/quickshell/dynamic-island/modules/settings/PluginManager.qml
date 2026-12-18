@@ -6,6 +6,7 @@ import Qt.labs.folderlistmodel
 import qs.modules.services.config
 import qs.modules.services.plugins
 import qs.modules.widgets
+import qs.modules.settings.system
 
 import qs
 
@@ -27,8 +28,9 @@ import qs
 // Kein Dateidialog: das Fenster ist eine Layer-Oberflaeche mit exklusivem
 // Tastaturfokus, ein zenity/kdialog-Fenster laege darunter und waere nicht
 // bedienbar. Stattdessen listet die Import-Ansicht die .dip-Pakete aus
-// ~/Downloads, ~ und ~/Documents (FolderListModel) und hat ein Pfadfeld;
-// Exporte landen in ~/Downloads/<id>-<version>.dip (page.exportDir).
+// ~/Downloads, ~ und ~/Documents (FolderListModel, nur Dateinamen) und hat
+// ein Pfadfeld; Exporte landen in ~/Downloads/<id>-<version>.dip
+// (page.exportDir), der Banner oeffnet den Ordner. Pfade stehen nicht als Text da.
 //
 // Komponenten (Manifest `parent`, z.B. Bonsai unter Desktop-Widgets) stehen
 // nicht oben, sondern im Untermenue ihres Plugins: der Eintrag im ⋮-Menue
@@ -115,14 +117,6 @@ Item {
         return ({ "import": "Import", "export": "Export", "remove": I18n.tr("Entfernen") })[op] ?? op;
     }
 
-    function formatSize(bytes: real): string {
-        if (bytes >= 1048576)
-            return (bytes / 1048576).toFixed(1) + " MB";
-        if (bytes >= 1024)
-            return Math.round(bytes / 1024) + " KB";
-        return bytes + " B";
-    }
-
     function pluginName(id: string): string {
         const name = Plugins.plugins.find(p => p.id === id)?.name;
         return name ? I18n.tr(name) : id;
@@ -162,7 +156,7 @@ Item {
     DipFolder { id: homeFolder; folder: "file://" + page.home }
     DipFolder { id: docFolder; folder: "file://" + page.home + "/Documents" }
 
-    // [{ name, path, dir, size, modified }], neueste zuerst
+    // [{ name, path, modified }], neueste zuerst
     property var files: []
 
     function collectFiles(): void {
@@ -173,113 +167,12 @@ Item {
                 out.push({
                     name: f.get(i, "fileName"),
                     path,
-                    dir: page.shortPath(path.slice(0, path.lastIndexOf("/"))) || "/",
-                    size: f.get(i, "fileSize"),
                     modified: f.get(i, "fileModified")
                 });
             }
         }
         out.sort((a, b) => b.modified - a.modified);
         page.files = out;
-    }
-
-    // ---- Bausteine ----
-
-    // Knopf: nur Text (flache Pille) oder nur Symbol (rund, ohne Flaeche)
-    component ActionButton: Rectangle {
-        id: button
-
-        property string icon: ""
-        property string label: ""
-        property color tint: Colors.fgSurface
-        property bool filled: false
-        property bool danger: false
-        signal clicked()
-
-        implicitWidth: button.label !== "" ? buttonLabel.implicitWidth + 28 : 30
-        implicitHeight: 30
-        radius: height / 2
-        opacity: enabled ? 1 : 0.4
-        color: button.danger && button.filled
-             ? (buttonHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
-             : button.filled ? Colors.alpha(Colors.primary, buttonHover.hovered ? 0.85 : 1)
-             : Colors.alpha(Colors.fgSurface, (button.label !== "" ? 0.07 : 0) + (buttonHover.hovered && button.enabled ? 0.07 : 0))
-
-        Behavior on color {
-            ColorAnimation { duration: Appearance.fadeDuration }
-        }
-        Fade on opacity {}
-
-        Text {
-            anchors.centerIn: parent
-            visible: button.label === ""
-            text: button.icon
-            color: button.danger && button.filled ? Colors.fgError
-                 : button.tint === Colors.fgSurface ? Colors.fgSurfaceVariant : button.tint
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 18
-        }
-
-        Text {
-            id: buttonLabel
-
-            anchors.centerIn: parent
-            visible: button.label !== ""
-            font.family: Config.font
-            text: button.label
-            color: button.danger && button.filled ? Colors.fgError : button.filled ? Colors.fgPrimary : button.tint
-            font.pixelSize: 12
-            font.weight: Font.Medium
-        }
-
-        HoverHandler {
-            id: buttonHover
-
-            cursorShape: button.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-
-        TapHandler {
-            enabled: button.enabled
-            onTapped: button.clicked()
-        }
-    }
-
-    // Schalter wie in SettingsRow
-    component Toggle: Rectangle {
-        id: sw
-
-        property bool checked: false
-        signal toggled()
-
-        width: 40
-        height: 22
-        radius: height / 2
-        opacity: enabled ? 1 : 0.4
-        color: sw.checked ? Colors.primary : Colors.alpha(Colors.fgSurface, 0.18)
-
-        Behavior on color {
-            ColorAnimation { duration: Appearance.fadeDuration }
-        }
-
-        Rectangle {
-            width: 16
-            height: 16
-            radius: 8
-            y: 3
-            x: sw.checked ? parent.width - width - 3 : 3
-            color: sw.checked ? Colors.fgPrimary : Colors.fgSurfaceVariant
-
-            Morph on x {}
-        }
-
-        HoverHandler {
-            cursorShape: sw.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-
-        TapHandler {
-            enabled: sw.enabled
-            onTapped: sw.toggled()
-        }
     }
 
     // ---- Die Zeile eines Plugins ----
@@ -306,9 +199,9 @@ Item {
             const info = pcard.info;
             if (pcard.removeArmed)
                 return I18n.tr("Wirklich entfernen?");
-            // Pfade auf den Dateinamen kuerzen, sonst fuellt der Pfad die Zeile
+            // Fehler einzeilig: die erste Zeile, Pfade auf den Dateinamen gekuerzt
             if (info.error !== "")
-                return info.error.trim().replace(/\S*\/([^\/\s]+)/g, "$1").replace(/\?v=\d+/g, "");
+                return info.error.trim().split("\n")[0].replace(/\S*\/([^\/\s]+)/g, "$1").replace(/\?v=\d+/g, "");
             if (info.status === "blocked")
                 return I18n.tr("%1 aus").arg(page.pluginName(info.parent));
             // Komponente, deren Plugin fehlt – steht deshalb oben
@@ -319,11 +212,9 @@ Item {
         readonly property var menu: {
             const info = pcard.info;
             const e = [];
-            if (info.status !== "invalid")
-                e.push({ text: "v" + info.version + (info.author !== "" ? " · " + info.author : ""), icon: "info", enabled: false });
             if (pcard.hasSub)
                 e.push({
-                    text: `${I18n.tr(info.components?.title ?? "Komponenten")} · ${pcard.components.length}`,
+                    text: I18n.tr(info.components?.title ?? "Komponenten"),
                     icon: info.components?.icon ?? "extension",
                     action: () => page.openSub(info.id)
                 });
@@ -402,12 +293,10 @@ Item {
                     text: I18n.tr(pcard.info.name)
                     color: Colors.fgSurface
                     font.pixelSize: 13
-                    font.weight: Font.Medium
                     elide: Text.ElideRight
                 }
 
-                // Fehlermeldungen (Manifest kaputt, Main.qml laedt nicht)
-                // duerfen zwei Zeilen haben, alles andere eine
+                // Beschreibung, Zwischenzustand oder Fehler – immer eine Zeile
                 Text {
                     width: parent.width
                     font.family: Config.font
@@ -417,23 +306,20 @@ Item {
                          : pcard.info.status === "loading" ? Colors.secondary
                          : Colors.fgSurfaceVariant
                     font.pixelSize: 11
-                    wrapMode: pcard.info.error !== "" && !pcard.removeArmed ? Text.Wrap : Text.NoWrap
-                    maximumLineCount: 2
                     elide: Text.ElideRight
                 }
             }
 
-            ActionButton {
+            TextButton {
                 visible: pcard.removeArmed
                 label: I18n.tr("Abbrechen")
                 onClicked: pcard.removeArmed = false
             }
 
-            ActionButton {
+            TextButton {
                 visible: pcard.removeArmed
                 enabled: !page.busy
                 label: I18n.tr("Entfernen")
-                tint: Colors.error
                 filled: true
                 danger: true
                 onClicked: {
@@ -442,7 +328,7 @@ Item {
                 }
             }
 
-            Toggle {
+            SettingsSwitch {
                 Layout.leftMargin: 4
                 Layout.rightMargin: 2
                 visible: !pcard.removeArmed
@@ -459,10 +345,10 @@ Item {
 
             // Zu den Einstellungen des Plugins; ohne Einstellungen bleibt der
             // Platz frei, damit die Schalter untereinander stehen
-            ActionButton {
+            IconButton {
                 visible: !pcard.removeArmed
                 enabled: pcard.hasSettings && pcard.info.enabled
-                opacity: pcard.hasSettings ? (enabled ? 1 : 0.4) : 0
+                shown: pcard.hasSettings
                 icon: "chevron_right"
                 onClicked: page.openSection(pcard.section)
             }
@@ -511,13 +397,13 @@ Item {
                     }
                     spacing: 6
 
-                    ActionButton {
+                    IconButton {
                         visible: page.subPage !== ""
                         icon: "arrow_back"
                         onClicked: page.openSub("")
                     }
 
-                    ActionButton {
+                    TextButton {
                         label: page.importOpen ? I18n.tr("Abbrechen") : I18n.tr("Importieren")
                         onClicked: page.importOpen = !page.importOpen
                     }
@@ -625,31 +511,22 @@ Item {
                             elide: Text.ElideRight
                         }
 
-                        Text {
-                            Layout.fillWidth: true
-                            font.family: Config.font
-                            visible: banner.path !== ""
-                            text: page.shortPath(banner.path)
-                            color: Colors.fgSurfaceVariant
-                            font.pixelSize: 11
-                            elide: Text.ElideMiddle
-                        }
                     }
 
-                    ActionButton {
+                    IconButton {
                         visible: banner.ok && banner.path !== ""
                         icon: "folder_open"
                         onClicked: page.openFolder(banner.path.slice(0, banner.path.lastIndexOf("/")))
                     }
 
-                    ActionButton {
+                    IconButton {
                         visible: banner.ok && page.result?.op === "import" && (page.result?.data?.id ?? "") !== ""
                                  && Plugins.sections.includes(Plugins.sectionPrefix + page.result.data.id)
                         icon: "tune"
                         onClicked: page.openSection(Plugins.sectionPrefix + page.result.data.id)
                     }
 
-                    ActionButton {
+                    IconButton {
                         icon: "close"
                         onClicked: page.dismissed = Plugins.lastResult
                     }
@@ -721,28 +598,12 @@ Item {
                                 }
 
                                 Text {
-                                    Layout.maximumWidth: fileRow.width * 0.5
+                                    Layout.fillWidth: true
                                     font.family: Config.font
                                     text: fileRow.modelData.name
                                     color: Colors.fgSurface
                                     font.pixelSize: 12
                                     elide: Text.ElideMiddle
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    font.family: Config.font
-                                    text: fileRow.modelData.dir
-                                    color: Colors.fgSurfaceVariant
-                                    font.pixelSize: 11
-                                    elide: Text.ElideMiddle
-                                }
-
-                                Text {
-                                    font.family: Config.font
-                                    text: page.formatSize(fileRow.modelData.size)
-                                    color: Colors.fgSurfaceVariant
-                                    font.pixelSize: 11
                                 }
                             }
 
@@ -756,17 +617,6 @@ Item {
                                 onTapped: page.importPath = page.shortPath(fileRow.modelData.path)
                             }
                         }
-                    }
-
-                    Text {
-                        visible: page.files.length === 0
-                        height: 40
-                        leftPadding: 10
-                        verticalAlignment: Text.AlignVCenter
-                        font.family: Config.font
-                        text: I18n.tr("Keine .dip-Pakete in ~/Downloads, ~ oder ~/Documents")
-                        color: Colors.fgSurfaceVariant
-                        font.pixelSize: 11
                     }
 
                     // Pfadfeld
@@ -807,26 +657,12 @@ Item {
                             Text {
                                 anchors.fill: parent
                                 visible: pathInput.text === ""
-                                text: I18n.tr("~/Downloads/mein-plugin-1.0.0.dip")
+                                text: I18n.tr("Pfad…")
                                 color: Colors.alpha(Colors.fgSurfaceVariant, 0.6)
                                 font: pathInput.font
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
-                    }
-
-                    // Im Untermenue: was der Import annimmt
-                    Text {
-                        width: parent.width
-                        visible: page.subPage !== ""
-                        topPadding: 6
-                        leftPadding: 10
-                        rightPadding: 10
-                        font.family: Config.font
-                        text: I18n.tr("Angenommen werden nur Komponenten (Manifest \"parent\": \"%1\").").arg(page.subPage)
-                        color: Colors.fgSurfaceVariant
-                        font.pixelSize: 11
-                        wrapMode: Text.Wrap
                     }
 
                     RowLayout {
@@ -844,12 +680,12 @@ Item {
                             elide: Text.ElideRight
                         }
 
-                        Toggle {
+                        SettingsSwitch {
                             checked: page.importEnable
                             onToggled: page.importEnable = !page.importEnable
                         }
 
-                        ActionButton {
+                        TextButton {
                             Layout.rightMargin: 4
                             filled: true
                             enabled: page.importPath.trim() !== "" && !page.busy
@@ -887,17 +723,6 @@ Item {
                     font.family: Config.font
                     visible: text !== ""
                     text: I18n.tr(page.subInfo?.components?.desc ?? "")
-                    color: Colors.fgSurfaceVariant
-                    font.pixelSize: 11
-                    wrapMode: Text.Wrap
-                }
-
-                // Was das Plugin selbst schon mitbringt
-                Text {
-                    width: parent.width
-                    font.family: Config.font
-                    visible: (page.subInfo?.widgets ?? []).length > 0
-                    text: I18n.tr("Eingebaut") + ": " + (page.subInfo?.widgets ?? []).map(w => I18n.tr(w.title)).join(", ")
                     color: Colors.fgSurfaceVariant
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -945,15 +770,13 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.rightMargin: 6
                                 font.family: Config.font
-                                text: I18n.tr("%1 ist aus – eingeschaltete Komponenten laufen erst, wenn es an ist.").arg(I18n.tr(page.subInfo?.name ?? ""))
+                                text: I18n.tr("%1 aus").arg(I18n.tr(page.subInfo?.name ?? ""))
                                 color: Colors.fgSurfaceVariant
                                 font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
                                 elide: Text.ElideRight
                             }
 
-                            ActionButton {
+                            TextButton {
                                 enabled: !page.busy && page.subInfo?.status !== "invalid"
                                 label: I18n.tr("Einschalten")
                                 onClicked: Plugins.setEnabled(page.subPage, true)
@@ -976,18 +799,11 @@ Item {
             }
 
             // Untermenue ohne Komponenten / kein Plugin da
-            Text {
-                x: 16
-                width: parent.width - 32
+            EmptyText {
+                width: parent.width
                 topPadding: 8
-                visible: page.subPage !== "" ? page.listed.length === 0 : Plugins.plugins.length === 0
-                font.family: Config.font
-                text: page.subPage !== "" ? I18n.tr("Noch keine %1 installiert").arg(page.subTitle)
-                    : I18n.tr("Keine Plugins gefunden") + " – "
-                      + I18n.tr("Ein Paket importieren oder einen Ordner nach %1 legen").arg(page.shortPath(Plugins.dir))
-                color: Colors.fgSurfaceVariant
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
+                shown: page.subPage !== "" ? page.listed.length === 0 : Plugins.plugins.length === 0
+                text: page.subPage !== "" ? I18n.tr("Noch keine %1 installiert").arg(page.subTitle) : I18n.tr("Keine Plugins gefunden")
             }
         }
     }
