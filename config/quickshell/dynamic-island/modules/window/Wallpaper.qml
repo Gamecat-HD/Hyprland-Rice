@@ -35,7 +35,7 @@ Variants {
         // Bild samt Uebergangsanimation (WallpaperStage.qml)
         WallpaperStage {
             anchors.fill: parent
-            decodeSize: Qt.size(win.modelData.width, win.modelData.height)
+            decodeSize: Qt.size(win.modelData?.width ?? 0, win.modelData?.height ?? 0)
         }
     }
 }

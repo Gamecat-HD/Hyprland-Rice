@@ -341,7 +341,14 @@ Item {
     // Beim Zuklappen wieder auf heute zurückspringen
     onExpandedChanged: if (!expanded) panel.dayOffset = 0
     // Der Launcher übernimmt die Karte: Datums-Ansicht dabei einklappen
-    onLauncherOpenChanged: if (launcherOpen) expanded = false
+    // Geht ein Untermenue (Escape/Kuerzel) zu, waehrend die Maus noch auf der
+    // Notch liegt, wieder aufklappen – sonst klappt sie ganz zu.
+    onLauncherOpenChanged: {
+        if (launcherOpen)
+            expanded = false;
+        else if (containsMouse && (Config.notch.hoverOpen || !docked))
+            openTimer.restart();
+    }
     onAuthOpenChanged: {
         if (authOpen) {
             expanded = false;

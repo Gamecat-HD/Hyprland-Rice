@@ -37,7 +37,7 @@ Variants {
             target: BluetoothService
 
             function onPairingActiveChanged(): void {
-                if (!BluetoothService.pairingActive || BluetoothService.pageDemand.active || Hyprland.focusedMonitor?.name !== bar.modelData.name)
+                if (!BluetoothService.pairingActive || BluetoothService.pageDemand.active || Hyprland.focusedMonitor?.name !== bar.modelData?.name)
                     return;
                 // Notch-Layout: die Settings-Karte lebt im Steuerungs-Untermenue.
                 // Erst oeffnen – das Untermenue wird erst dabei gebaut.
@@ -126,15 +126,19 @@ Variants {
         // bindet den gesamten Wayland-Seat und blockierte so Klicks auf dem
         // anderen Monitor – deshalb geht es zu, sobald der Fokus dorthin
         // wechselt (LauncherState).
-        // Die Untermenues (Medien, Steuerung, ...) ebenfalls nicht – ausser es
-        // wird in der Steuerung ein WLAN-Passwort oder eine PIN getippt.
+        // Die Untermenues (Medien, Steuerung, Benachrichtigungen, System)
+        // bekommen OnDemand: Escape funktioniert dort, ohne den Seat zu
+        // sperren. Exclusive nur, wenn in der Steuerung ein WLAN-Passwort
+        // oder eine PIN getippt wird.
         WlrLayershell.keyboardFocus: notch.authOpen
                                      || notch.appsOpen || notch.wallpaperOpen || notch.themeOpen || notch.powerOpen
                                      || notch.keysOpen || notch.clipboardOpen || notch.pluginViewOpen
                                      || notch.controlTyping
                                      || (bar.pillSettings?.typingPassword ?? false)
                                      || (bar.pillSettings?.typingPin ?? false)
-                                     ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+                                     ? WlrKeyboardFocus.Exclusive
+                                     : notch.mediaOpen || notch.controlOpen || notch.notificationsOpen || notch.systemOpen
+                                     ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         anchors {
             top: true
             left: true
@@ -145,7 +149,7 @@ Variants {
         // auf Bildschirmhoehe beim Launcher-Start liess den Compositor die
         // gesamte Leiste kurz neu skalieren. Die Maske macht den transparenten
         // Rest weiterhin klick-durchlaessig; reserviert werden nur 40 px.
-        implicitHeight: bar.modelData.height
+        implicitHeight: bar.modelData?.height ?? 0
         exclusionMode: ExclusionMode.Normal
         exclusiveZone: bar.barHeight
         color: "transparent"
@@ -161,26 +165,29 @@ Variants {
             }
             // Ohne die eigene Region kaemen Klicks in der ausgeklappten
             // Medien-Karte nicht an – die Maske ist die Eingabeflaeche.
+            // Region { item } achtet nicht auf `visible`, nur auf die
+            // Geometrie: Ausgeblendete Pillen und geschlossene Dropdowns
+            // deshalb gar nicht erst eintragen, sonst schlucken sie Klicks.
             Region {
-                item: pills.item?.media ?? null
+                item: pills.item?.media.visible ? pills.item.media : null
             }
             Region {
-                item: bar.pillSettings   // aufgeklappte Settings-Karte klickbar halten
+                item: bar.pillSettings?.visible ? bar.pillSettings : null   // aufgeklappte Settings-Karte klickbar halten
             }
             Region {
-                item: bar.pillSettings?.sleepMenu ?? null   // No-Sleep-Dropdown, solange offen
+                item: bar.pillSettings?.sleepMenu?.visible ? bar.pillSettings.sleepMenu : null   // No-Sleep-Dropdown, solange offen
             }
             Region {
-                item: bar.pillSettings?.vpnMenu ?? null     // VPN-Anbieter-Dropdown
+                item: bar.pillSettings?.vpnMenu?.visible ? bar.pillSettings.vpnMenu : null       // VPN-Anbieter-Dropdown
             }
             Region {
-                item: bar.pillSettings?.powerMenu ?? null   // Energieprofil-Dropdown
+                item: bar.pillSettings?.powerMenu?.visible ? bar.pillSettings.powerMenu : null   // Energieprofil-Dropdown
             }
             Region {
-                item: pills.item?.notifications ?? null   // aufgeklappte Benachrichtigungs-Karte
+                item: pills.item?.notifications.visible ? pills.item.notifications : null   // aufgeklappte Benachrichtigungs-Karte
             }
             Region {
-                item: pills.item?.stats ?? null           // aufgeklappte System-Karte
+                item: pills.item?.stats.visible ? pills.item.stats : null           // aufgeklappte System-Karte
             }
         }
 
