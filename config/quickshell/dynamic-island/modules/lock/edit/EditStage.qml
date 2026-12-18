@@ -16,10 +16,17 @@ import qs.modules.services.media
 // Tasten: Pfeile verschieben das gewaehlte Element (Umschalt = grosse
 // Schritte), + / - aendern die Groesse, Entf loescht ein Widget bzw. blendet
 // Uhr/Karte aus und ein, Strg+Z / Strg+Umschalt+Z machen rueckgaengig / wieder
-// her, Esc schliesst erst die Auswahl, hebt dann die Markierung auf und
-// bricht zuletzt ab – mit Verlauf erst nach Rueckfrage in der Leiste (davor:
-// schliesst eine offene Rueckfrage der Leiste), Enter ist Fertig. Rechtsklick auf freie Flaeche: Widget
-// an dieser Stelle hinzufuegen.
+// her, Enter ist Fertig. Rechtsklick auf freie Flaeche: Widget an dieser
+// Stelle hinzufuegen.
+//
+// Escape arbeitet jede Stufe einzeln ab, keine Taste wird verschluckt:
+//   1. offene Widget-Auswahl schliessen
+//   2. offene Rueckfrage der Leiste schliessen (zurueck zum Bearbeiten)
+//   3. markiertes Element abwaehlen (nur die Auswahl, Layout bleibt)
+//   4. mit Verlauf die Rueckfrage "Aenderungen verwerfen?" zeigen
+//   5. ohne Verlauf sofort abbrechen (Layout wie beim Start)
+// Bei markiertem Element + Verlauf also: erstes Escape waehlt ab, zweites
+// zeigt die Rueckfrage, drittes schliesst sie wieder.
 Item {
     id: stage
 
