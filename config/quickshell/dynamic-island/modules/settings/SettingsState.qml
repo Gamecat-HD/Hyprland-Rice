@@ -82,6 +82,42 @@ Singleton {
         return true;
     }
 
+    // Groesse des eigenen Fensters setzen: Quickshell gibt die Groesse eines
+    // bereits sichtbaren FloatingWindow nicht per width/height an den
+    // Compositor weiter, deshalb ueber Hyprland (Adresse, nicht Fokus)
+    function centerWindow(): void {
+        const t = root.settingsToplevel();
+        if (!t)
+            return;
+        if (Hyprland.usingLua) {
+            const addr = root.addressOf(t);
+            if (addr === "" || addr === "0x")
+                return;
+            Hyprland.dispatch(`hl.dsp.window.center({ window = "address:${addr}" })`);
+        } else {
+            root.focusWindow();
+            Hyprland.dispatch("centerwindow");
+        }
+    }
+
+    function resizeWindow(w: int, h: int): void {
+        const t = root.settingsToplevel();
+        if (!t)
+            return;
+        const rw = Math.max(1, Math.round(w));
+        const rh = Math.max(1, Math.round(h));
+        if (Hyprland.usingLua) {
+            const addr = root.addressOf(t);
+            if (addr === "" || addr === "0x")
+                return;
+            Hyprland.dispatch(`hl.dsp.window.resize({ x = ${rw}, y = ${rh}, window = "address:${addr}" })`);
+        } else {
+            if (!root.focusWindow())
+                return;
+            Hyprland.dispatch(`resizeactive exact ${rw} ${rh}`);
+        }
+    }
+
     // Liegt das Fenster sichtbar auf dem aktiven Workspace des fokussierten
     // Monitors? Nur dann schliesst toggle es, sonst holt es es nach vorn.
     function visibleOnActive(): bool {
@@ -148,6 +184,20 @@ Singleton {
         const r = root.request;
         root.request = null;
         return r;
+    }
+
+    // Ein Editor (z. B. das VpnEditor-Formular) bittet die offene Karte, den
+    // Abschnitt sichtbar zu machen; bottom = bis zum unteren Ende der Gruppe.
+    property string revealSection: ""
+    property string revealGroup: ""
+    property bool revealBottom: false
+    property int revealSerial: 0
+
+    function reveal(section: string, group: string, bottom: bool): void {
+        root.revealSection = section;
+        root.revealGroup = group;
+        root.revealBottom = bottom;
+        root.revealSerial++;
     }
 
     // Erreichbar ueber:  qs -c dynamic-island ipc call settings toggle

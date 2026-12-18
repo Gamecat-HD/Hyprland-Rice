@@ -60,7 +60,7 @@ Item {
                  : Object.keys(req).find(k => !Plugins.satisfied({ [k]: req[k] })) ?? Object.keys(req)[0];
         const title = Plugins.metaFor(id)?.title ?? id;
         return typeof req === "string" ? I18n.tr("Braucht „%1“").arg(I18n.tr(title))
-                                       : I18n.tr("Braucht „%1“ = %2").arg(I18n.tr(title)).arg(row.optionLabel(req[id]));
+                                       : I18n.tr("Braucht „%1“ = %2").arg(I18n.tr(title)).arg(row.labelFor(id, req[id]));
     }
 
     // Anzeigename einer Option: meta.labels, sonst der Wert selbst –
@@ -75,6 +75,21 @@ Item {
         // Rohwerte wie "leicht" oder "notch" gross anfangen lassen
         const shown = I18n.tr(v);
         return shown.charAt(0).toUpperCase() + shown.slice(1);
+    }
+
+    // Beschriftung des Werts einer anderen Einstellung (meta.requires zeigt
+    // sonst den Rohwert wie "timer" statt der Beschriftung „Timer“)
+    function labelFor(id: string, value: var): string {
+        const v = String(value ?? "");
+        const meta = Plugins.metaFor(id);
+        const label = meta?.labels?.[v];
+        if (label !== undefined)
+            return I18n.tr(label);
+        if (Array.isArray(meta?.options)) {
+            const shown = I18n.tr(v);
+            return shown.charAt(0).toUpperCase() + shown.slice(1);
+        }
+        return v;
     }
     readonly property bool changed: !row.isLink && !Plugins.isDefault(row.entry?.section ?? "", row.entry?.key ?? "")
 
@@ -317,6 +332,17 @@ Item {
                     radius: height / 2
                     visible: row.isBool
                     color: row.entry?.value ? Colors.primary : Colors.alpha(Colors.fgSurface, 0.18)
+                    border.width: activeFocus ? 2 : 0
+                    border.color: row.entry?.value ? Colors.fgSurface : Colors.alpha(Colors.primary, 0.8)
+                    activeFocusOnTab: row.isBool && row.available
+
+                    Keys.onPressed: event => {
+                        if (row.available
+                                && (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                            Plugins.set(row.entry.section, row.entry.key, !row.entry.value);
+                            event.accepted = true;
+                        }
+                    }
 
                     Behavior on color {
                         ColorAnimation { duration: 140 }

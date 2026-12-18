@@ -252,7 +252,7 @@ Singleton {
                 f.push(["position", root.luaString(spec.position)]);
             if (spec.scale !== undefined && spec.scale !== null)
                 f.push(["scale", root.luaValue(spec.scale)]);
-            if (spec.transform !== undefined && Number(spec.transform) !== 0)
+            if (spec.transform !== undefined && spec.transform !== null)
                 f.push(["transform", String(Number(spec.transform) || 0)]);
             if (spec.vrr !== undefined)
                 f.push(["vrr", String(Number(spec.vrr) || 0)]);
@@ -324,7 +324,7 @@ Singleton {
         for (const s of specs)
             chunk.push(root.luaOf(s));
         for (const r of resets)
-            chunk.push(root.luaOf({ output: r, mode: "preferred", position: "auto", scale: "auto" }));
+            chunk.push(root.luaOf({ output: r, mode: "preferred", position: "auto", scale: "auto", transform: 0 }));
         if (chunk.length === 0)
             return;
         root.lastError = "";
@@ -369,7 +369,7 @@ Singleton {
             if (ws === undefined)
                 delete next[k];
             else
-                next[k] = { mode: "preferred", position: "auto", scale: "auto", workspaces: ws };
+                next[k] = { mode: "preferred", position: "auto", scale: "auto", transform: 0, workspaces: ws };
         }
         const keys = [];
         for (const s of root.pendingSpecs)

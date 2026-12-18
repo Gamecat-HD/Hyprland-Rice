@@ -478,6 +478,7 @@ Item {
 
                     TextButton {
                         filled: editor.logoutAsk
+                        danger: editor.logoutAsk
                         label: I18n.tr("Abmelden")
                         onClicked: {
                             if (editor.logoutAsk)

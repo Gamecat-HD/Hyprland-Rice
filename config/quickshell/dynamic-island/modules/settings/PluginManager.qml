@@ -193,13 +193,16 @@ Item {
         property string label: ""
         property color tint: Colors.fgSurface
         property bool filled: false
+        property bool danger: false
         signal clicked()
 
         implicitWidth: button.label !== "" ? buttonLabel.implicitWidth + 28 : 30
         implicitHeight: 30
         radius: height / 2
         opacity: enabled ? 1 : 0.4
-        color: button.filled ? Colors.alpha(Colors.primary, buttonHover.hovered ? 0.85 : 1)
+        color: button.danger && button.filled
+             ? (buttonHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
+             : button.filled ? Colors.alpha(Colors.primary, buttonHover.hovered ? 0.85 : 1)
              : Colors.alpha(Colors.fgSurface, (button.label !== "" ? 0.07 : 0) + (buttonHover.hovered && button.enabled ? 0.07 : 0))
 
         Behavior on color {
@@ -211,7 +214,8 @@ Item {
             anchors.centerIn: parent
             visible: button.label === ""
             text: button.icon
-            color: button.tint === Colors.fgSurface ? Colors.fgSurfaceVariant : button.tint
+            color: button.danger && button.filled ? Colors.fgError
+                 : button.tint === Colors.fgSurface ? Colors.fgSurfaceVariant : button.tint
             font.family: "Material Symbols Outlined"
             font.pixelSize: 18
         }
@@ -223,7 +227,7 @@ Item {
             visible: button.label !== ""
             font.family: Config.font
             text: button.label
-            color: button.filled ? Colors.fgPrimary : button.tint
+            color: button.danger && button.filled ? Colors.fgError : button.filled ? Colors.fgPrimary : button.tint
             font.pixelSize: 12
             font.weight: Font.Medium
         }
@@ -430,6 +434,8 @@ Item {
                 enabled: !page.busy
                 label: I18n.tr("Entfernen")
                 tint: Colors.error
+                filled: true
+                danger: true
                 onClicked: {
                     pcard.removeArmed = false;
                     Plugins.removePlugin(pcard.info.id);

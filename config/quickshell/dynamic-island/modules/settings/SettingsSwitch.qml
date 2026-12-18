@@ -16,6 +16,17 @@ Rectangle {
     radius: height / 2
     opacity: enabled ? 1 : 0.4
     color: sw.checked ? Colors.primary : Colors.alpha(Colors.fgSurface, 0.18)
+    border.width: sw.activeFocus ? 2 : 0
+    border.color: sw.checked ? Colors.fgSurface : Colors.alpha(Colors.primary, 0.8)
+    activeFocusOnTab: sw.enabled
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (sw.enabled)
+                sw.toggled();
+            event.accepted = true;
+        }
+    }
 
     Behavior on color {
         ColorAnimation { duration: 140 }

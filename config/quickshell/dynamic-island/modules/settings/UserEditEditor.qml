@@ -299,6 +299,7 @@ Column {
             }
 
             TextButton {
+                filled: true
                 danger: true
                 label: I18n.tr("Löschen")
                 enabled: editor.idle
