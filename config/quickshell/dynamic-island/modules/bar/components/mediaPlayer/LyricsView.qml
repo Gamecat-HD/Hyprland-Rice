@@ -10,12 +10,12 @@ import qs
 import qs.modules.services.config
 import "../wheel.js" as Wheel
 
-// Songtext unter der Transportreihe (Config.media.lyrics). Oben eine
-// Kopfzeile "Songtext" mit Zustand/Quelle rechts und einem Pfeil zum
-// Zuklappen; darunter die Zeilen, die aktuelle gross und hell in der Mitte,
-// die Nachbarn kleiner und gedimmt. Oben und unten laufen die Zeilen in die
-// Karte aus (Maske, wie widgets/EdgeMask – kein Verlauf in Kartenfarbe, der
-// stimmt bei durchscheinendem Cover nicht).
+// Songtext unter der Transportreihe (Config.media.lyrics). Eine Kopfzeile
+// gibt es nur als Statuszeile ("Lade Songtext…" / "Kein Songtext"); darunter
+// die Zeilen, die aktuelle gross und hell in der Mitte, die Nachbarn kleiner
+// und gedimmt. Oben und unten laufen die Zeilen in die Karte aus (Maske, wie
+// widgets/EdgeMask – kein Verlauf in Kartenfarbe, der stimmt bei
+// durchscheinendem Cover nicht).
 //
 // Mitlaufen: Lyrics.index wechselt nur beim Zeilenwechsel, darauf hin faehrt
 // die Liste EINMAL weich zur neuen Zeile (scrollAnim). Kein Behavior auf
@@ -23,30 +23,29 @@ import "../wheel.js" as Wheel
 // nichts.
 //
 // Bedarf (Lyrics.demand) meldet der Block selbst an: nur solange `shown`
-// (Panel sichtbar und aufgeklappt) – siehe DemandRequest unten.
+// (Panel sichtbar) – siehe DemandRequest unten.
 Item {
     id: view
 
-    property color tint: Colors.background
-    // Aufgeklappt? Zustand lebt nur hier im Panel, nicht in der Config
-    property bool open: true
     // Ist das Panel drumherum ueberhaupt zu sehen? (sonst kein Bedarf)
     property bool shown: true
     // Hoehe der Textflaeche
     property real bodyHeight: 92
 
     readonly property bool hasText: Lyrics.status === "ok" && Lyrics.lines.length > 0
-    readonly property bool bodyOpen: view.open && view.hasText
-    readonly property real headerHeight: 18
+    // Kopfzeile nur als Statuszeile, solange geladen wird oder kein Text da ist
+    readonly property bool statusShown: Lyrics.status === "loading" || Lyrics.status === "none"
+    readonly property bool bodyOpen: view.hasText
+    readonly property real headerHeight: view.statusShown ? 18 : 0
 
     // Zeilenwechsel: nach der naechsten Layout-Runde zur Zeile fahren
     readonly property int current: Lyrics.index
 
-    implicitHeight: view.headerHeight + (view.bodyOpen ? view.bodyHeight + 4 : 0)
+    implicitHeight: view.headerHeight + (view.bodyOpen ? view.bodyHeight + (view.statusShown ? 4 : 0) : 0)
 
     DemandRequest {
         demand: Lyrics.demand
-        active: view.shown && view.open && Config.media.lyrics
+        active: view.shown && Config.media.lyrics
     }
 
     onCurrentChanged: view.follow(true)
@@ -95,7 +94,7 @@ Item {
         scrollAnim.restart();
     }
 
-    // ---- Kopfzeile ----
+    // ---- Statuszeile (nur beim Laden oder ohne Songtext) ----
     Item {
         id: header
 
@@ -105,18 +104,7 @@ Item {
             top: parent.top
         }
         height: view.headerHeight
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: -4
-            anchors.rightMargin: -4
-            radius: 6
-            color: headHover.hovered ? Colors.shade(view.tint, 0.11) : "transparent"
-
-            Behavior on color {
-                ColorAnimation { duration: Appearance.fadeDuration }
-            }
-        }
+        visible: view.statusShown
 
         Text {
             anchors {
@@ -125,57 +113,11 @@ Item {
                 verticalCenter: parent.verticalCenter
             }
             font.family: Config.font
-            text: I18n.tr("Songtext")
+            text: Lyrics.status === "loading" ? I18n.tr("Lade Songtext…")
+                : I18n.tr("Kein Songtext")
             color: Colors.alpha(Colors.fgSurfaceVariant, 0.75)
             font.pixelSize: 9
             font.weight: Font.DemiBold
-        }
-
-        // Rechts: Zustand bzw. Quelle, ganz leise
-        Text {
-            anchors {
-                right: chevron.left
-                rightMargin: 4
-                verticalCenter: parent.verticalCenter
-            }
-            font.family: Config.font
-            text: Lyrics.status === "loading" ? I18n.tr("Lade Songtext…")
-                : Lyrics.status === "none" ? I18n.tr("Kein Songtext")
-                : Lyrics.status === "ok" ? (Lyrics.source === "spotify" ? "Spotify" : "lrclib")
-                : ""
-            color: Colors.alpha(Colors.fgSurfaceVariant, 0.55)
-            font.pixelSize: 8
-            font.weight: Font.Medium
-        }
-
-        Text {
-            id: chevron
-
-            anchors {
-                right: parent.right
-                rightMargin: 2
-                verticalCenter: parent.verticalCenter
-            }
-            text: "expand_more"
-            color: Colors.fgSurfaceVariant
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 14
-            rotation: view.open ? 180 : 0
-            opacity: view.hasText ? 1 : 0.4
-
-            Behavior on rotation {
-                NumberAnimation { duration: Appearance.fadeDuration; easing.type: Easing.OutCubic }
-            }
-        }
-
-        HoverHandler {
-            id: headHover
-
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            onTapped: view.open = !view.open
         }
     }
 
@@ -187,7 +129,7 @@ Item {
             left: parent.left
             right: parent.right
             top: header.bottom
-            topMargin: 4
+            topMargin: view.statusShown ? 4 : 0
         }
         height: view.bodyHeight
         visible: view.bodyOpen
