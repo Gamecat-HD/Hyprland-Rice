@@ -7,6 +7,7 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.hypr
 import qs.modules.widgets
+import "../wheel.js" as Wheel
 
 // Workspace-Anzeige der Notch: senkrechte Staebchen, der aktive ist hoeher.
 // Steht links neben der Uhr – eingeklappt wie aufgeklappt (Kopfzeile der
@@ -102,7 +103,7 @@ Item {
         onWheel: event => {
             const angle = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
             const pixels = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x;
-            const delta = pixels !== 0 ? pixels / 60 : angle / 120;
+            const delta = Wheel.steps(event, angle, pixels);
             if (wheel.accum !== 0 && Math.sign(delta) !== Math.sign(wheel.accum))
                 wheel.accum = 0;
             wheel.accum += delta;

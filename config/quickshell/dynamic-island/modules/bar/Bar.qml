@@ -127,18 +127,16 @@ Variants {
         // anderen Monitor – deshalb geht es zu, sobald der Fokus dorthin
         // wechselt (LauncherState).
         // Die Untermenues (Medien, Steuerung, Benachrichtigungen, System)
-        // bekommen OnDemand: Escape funktioniert dort, ohne den Seat zu
-        // sperren. Exclusive nur, wenn in der Steuerung ein WLAN-Passwort
-        // oder eine PIN getippt wird.
+        // ebenfalls: Sie gehen meist per Kuerzel/IPC auf, und OnDemand gab
+        // Hyprland erst nach einem Klick ab – Escape wirkte vorher nicht.
+        // WLAN-Passwort/PIN in der Insel-Settings-Karte ebenso.
         WlrLayershell.keyboardFocus: notch.authOpen
                                      || notch.appsOpen || notch.wallpaperOpen || notch.themeOpen || notch.powerOpen
                                      || notch.keysOpen || notch.clipboardOpen || notch.pluginViewOpen
-                                     || notch.controlTyping
+                                     || notch.mediaOpen || notch.controlOpen || notch.notificationsOpen || notch.systemOpen
                                      || (bar.pillSettings?.typingPassword ?? false)
                                      || (bar.pillSettings?.typingPin ?? false)
-                                     ? WlrKeyboardFocus.Exclusive
-                                     : notch.mediaOpen || notch.controlOpen || notch.notificationsOpen || notch.systemOpen
-                                     ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+                                     ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         anchors {
             top: true
             left: true
@@ -210,6 +208,20 @@ Variants {
             }
             height: bar.barHeight
 
+            // Qt Quick merkt sich je Item, ob alle Kinder in seinen Grenzen
+            // liegen, und laesst Hover/Klicks ausserhalb dann am ganzen
+            // Teilbaum vorbei. Waechst ein Enkel (aufgeklappte Settings-,
+            // Medien-, System-Karte) aus den 40 px heraus, korrigiert Qt das
+            // nur beim direkten Elternteil – row und pills blieben bei "alles
+            // drin", die Karte verlor unterhalb der Leiste den Hover und
+            // klappte zu. Ein (inaktiver) Handler mit Rand vergroessert die
+            // Grenzen, mit denen Qt dabei rechnet; daher hier, in pills und
+            // in dessen Item.
+            HoverHandler {
+                enabled: false
+                margin: 10000
+            }
+
 
             // Alle Pillen ausser der Notch leben in diesem Wrapper – so bleiben
             // sie Geschwister und ihre Anker untereinander (stats -> workspaces,
@@ -225,12 +237,23 @@ Variants {
                 // Medien-Karte mit Visualiser-Ring, Tray-Menue, ...).
                 active: !bar.notchMode
 
+                // siehe row: Karten wachsen ueber die Leiste hinaus
+                HoverHandler {
+                    enabled: false
+                    margin: 10000
+                }
+
                 sourceComponent: Item {
                     // Fuer Maske, Tastaturfokus und Dienst-Anforderungen der Leiste
                     readonly property alias settings: settings
                     readonly property alias media: media
                     readonly property alias stats: stats
                     readonly property alias notifications: notifications
+
+                    HoverHandler {
+                        enabled: false
+                        margin: 10000
+                    }
 
                     /* Workspace Selektor */
                     WorkspaceSelector {

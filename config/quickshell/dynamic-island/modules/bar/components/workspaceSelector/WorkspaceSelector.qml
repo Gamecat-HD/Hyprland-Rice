@@ -8,6 +8,7 @@ import qs.modules.services.hypr
 import qs.modules.services.config
 
 import qs.modules.widgets
+import "../wheel.js" as Wheel
 
 // Karte links in der Leiste. Rundung, Randstärke und Randfarbe kommen aus
 // Bar.qml, damit sie sich nichts mit der Notch ausdenken muss.
@@ -100,12 +101,12 @@ Item {
 
             property real acc: 0
 
-            // Wie in NotchWorkspaces: Touchpads liefern oft nur pixelDelta
-            // oder nur x – beides mitnehmen, eine Raste (120) = 1.
+            // Wie in NotchWorkspaces: auch x mitnehmen, eine Raste (120) = 1,
+            // Touchpad 60 px = 1 (wheel.js).
             onWheel: event => {
                 const angle = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
                 const pixels = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x;
-                const delta = pixels !== 0 ? pixels / 60 : angle / 120;
+                const delta = Wheel.steps(event, angle, pixels);
                 // Richtungswechsel verwirft den Rest
                 if (wheel.acc !== 0 && Math.sign(delta) !== Math.sign(wheel.acc))
                     wheel.acc = 0;
