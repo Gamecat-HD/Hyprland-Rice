@@ -9,11 +9,11 @@ import qs.modules.services.config
 // anderen Launcher-Ansichten behandelt:
 //   topOffset, cardRadius, inset, active  ->  outerWidth/outerHeight/maxOuterHeight
 //
-// Oben eine kleine Titelzeile (Symbol + Name), darunter der Inhalt. Keine
-// eigene Karte: die Notch ist die Flaeche.
+// Oben eine kleine Titelzeile (nur Name, kein Symbol), darunter der Inhalt.
+// Keine eigene Karte: die Notch ist die Flaeche.
 //
 //     ViewPanel {
-//         title: "Medien"; icon: "music_note"
+//         title: "Medien"
 //         contentWidth: 360
 //         contentHeight: inhalt.implicitHeight
 //         Inhalt { id: inhalt; width: parent.width }
@@ -27,6 +27,8 @@ Item {
     property bool active: false
 
     property string title: ""
+    // Titel-Symbol wird nicht mehr gezeigt; die Eigenschaft bleibt, solange
+    // Aufrufer sie noch setzen.
     property string icon: ""
     // Breite und Hoehe des Inhalts (ohne Titel und Rand)
     property real contentWidth: 360
@@ -71,15 +73,6 @@ Item {
         x: (panel.width - width) / 2
         height: panel.headerHeight - 8
         spacing: 8
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: panel.icon
-            color: Colors.primary
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 16
-            font.variableAxes: ({ wght: 600 })
-        }
 
         Text {
             anchors.verticalCenter: parent.verticalCenter

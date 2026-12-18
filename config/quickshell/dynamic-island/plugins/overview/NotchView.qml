@@ -193,6 +193,8 @@ Item {
                 verticalCenter: parent.verticalCenter
             }
             spacing: 4
+            // Reiter nur, wenn es mindestens zwei gibt (z. B. ein Monitor)
+            visible: view.tabs.length > 1
 
             Repeater {
                 model: view.tabs
