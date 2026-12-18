@@ -4,7 +4,7 @@ import QtQuick
 import qs
 import qs.modules.services.config
 
-// Kontextmenue der Tastenkürzel-Seite (Vorbild: launcher/clipboard/ClipMenu).
+// Kontextmenue der Tastenkürzel-Seite.
 // Zeilen als [{ title, icon, danger?, confirm?, action }]; `confirm` fragt
 // beim ersten Klick nach ("Wirklich löschen?") und fuehrt erst beim zweiten
 // aus. Mit der Tastatur: Pfeile, Enter, Esc. Der Editor setzt x/y und `open`

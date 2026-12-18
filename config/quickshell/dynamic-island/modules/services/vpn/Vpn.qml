@@ -339,23 +339,6 @@ Singleton {
             providerRefresh.restart();
     }
 
-    // "Eigenen Anbieter hinzufuegen…" aus dem Kachel-Menue: Zeitpunkt der
-    // Anforderung. Der VpnEditor entsteht erst mit der Einstellungskarte,
-    // sieht beim Entstehen nach (takeAddRequest) und oeffnet das Formular.
-    // Mit Zeitstempel statt Flag, damit eine nie abgeholte Anforderung nicht
-    // Minuten spaeter noch das Formular aufklappt.
-    property double addRequestedAt: 0
-
-    function requestAdd(): void {
-        root.addRequestedAt = Date.now();
-    }
-
-    function takeAddRequest(): bool {
-        const fresh = root.addRequestedAt > 0 && Date.now() - root.addRequestedAt < 10000;
-        root.addRequestedAt = 0;
-        return fresh;
-    }
-
     // Den gewaehlten entfernen: vorher trennen, dann zurueck zu einem
     // eingebauten (dem installierten, sonst NordVPN)
     function removeCustom(id: string): void {

@@ -46,20 +46,6 @@ Column {
     onFStatusChanged: if (editor.formOpen) Vpn.clearTest()
     onFRegexChanged: if (editor.formOpen) Vpn.clearTest()
 
-    // "Eigenen Anbieter hinzufügen…" aus dem Kachel-Menue (Vpn.requestAdd):
-    // Formular gleich offen – beim Entstehen und, falls die Karte schon
-    // offen ist, bei einer neuen Anforderung
-    Component.onCompleted: if (Vpn.takeAddRequest()) editor.openForm("", null)
-
-    Connections {
-        target: Vpn
-
-        function onAddRequestedAtChanged(): void {
-            if (Vpn.addRequestedAt > 0 && Vpn.takeAddRequest())
-                editor.openForm("", null);
-        }
-    }
-
     readonly property var icons: ["vpn_key", "shield", "lock", "public", "wifi_lock", "security", "dns", "travel_explore"]
 
     // Vorlagen fuers Formular – Befehle sind Vorschlaege, die man anpasst
