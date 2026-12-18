@@ -1296,7 +1296,6 @@ var strings = {
     "Einstellungswerte beim Export mitnehmen": "Include setting values in export",
     "Alles zurücksetzen…": "Reset everything…",
     "Alle Einstellungen auf die Vorgaben zurücksetzen?": "Reset all settings to their defaults?",
-    "Alle Einstellungen zurücksetzen? VPN-Anbieter, Bluetooth-Geräte und Sperrbildschirm-Widgets bleiben.": "Reset all settings? VPN providers, Bluetooth devices and lock screen widgets are kept.",
     "Aussehen": "Appearance",
     "Farben, Schrift, Wallpaper": "Colours, font, wallpaper",
     "Leiste & Notch": "Bar & notch",
@@ -1453,5 +1452,12 @@ var strings = {
     "Ungültiger Palettenname „%1“: Buchstabe zuerst, höchstens 32 Zeichen (Buchstaben, Ziffern, _ -)": "Invalid palette name “%1”: start with a letter, at most 32 characters (letters, digits, _ -)",
     "Eigene Datei – Darstellung wird ignoriert": "Custom file – appearance is ignored",
     "shell.json ist fehlerhaft – Änderungen werden nicht gespeichert": "shell.json is broken – changes are not saved",
-    "plugins.json ist fehlerhaft – Plugin-Einstellungen werden nicht gespeichert": "plugins.json is broken – plugin settings are not saved"
+    "plugins.json ist fehlerhaft – Plugin-Einstellungen werden nicht gespeichert": "plugins.json is broken – plugin settings are not saved",
+    "Verlauf ist leer": "History is empty",
+    "Eintrag nicht mehr vorhanden": "Entry no longer exists",
+    "Stile nur mit Schema „Dynamisch“": "Styles only with the “Dynamic” scheme",
+    "Passwort eingeben": "Enter password",
+    "Alle Einstellungen zurücksetzen?": "Reset all settings?",
+    "VPN-Anbieter, Bluetooth-Geräte und Sperrbildschirm-Widgets bleiben.": "VPN providers, Bluetooth devices and lock screen widgets are kept.",
+    "Ungültiger Ausdruck: %1": "Invalid expression: %1"
 };
