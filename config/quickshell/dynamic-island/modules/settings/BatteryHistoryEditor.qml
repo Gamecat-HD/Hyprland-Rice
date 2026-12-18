@@ -136,15 +136,11 @@ Column {
     }
 
     // Leer: kein Geraet hat je einen Verlauf hinterlassen
-    Text {
-        visible: root.devices.length === 0
+    EmptyText {
         width: root.width
         topPadding: 6
         text: BatteryHistory.loading ? "" : I18n.tr("Kein Verlauf")
-        wrapMode: Text.Wrap
-        color: Colors.fgSurfaceVariant
-        font.family: Config.font
-        font.pixelSize: 12
+        shown: root.devices.length === 0
     }
 
     // ---- Geraet: Auswahl statt einer Chip-Reihe ----
@@ -158,19 +154,6 @@ Column {
         }
         maxWidth: 380
         onPicked: k => root.selectedKey = k
-    }
-
-    // Einige upowerd-Dateien gehoeren root und sind nur fuer root lesbar
-    Text {
-        visible: BatteryHistory.unreadable > 0
-        width: root.width
-        text: BatteryHistory.unreadable === 1
-              ? I18n.tr("1 Gerät ohne Leserecht – in /var/lib/upower nur als root lesbar")
-              : I18n.tr("%1 Geräte ohne Leserecht – in /var/lib/upower nur als root lesbar").arg(BatteryHistory.unreadable)
-        color: Colors.fgSurfaceVariant
-        font.family: Config.font
-        font.pixelSize: 11
-        wrapMode: Text.Wrap
     }
 
     // ---- Kopf: Stand jetzt + Zeitraum ----
@@ -231,44 +214,24 @@ Column {
         Row {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
+            spacing: 8
 
-            Repeater {
-                model: root.ranges
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Zeitraum")
+                color: Colors.fgSurfaceVariant
+                font.family: Config.font
+                font.pixelSize: 11
+            }
 
-                Rectangle {
-                    id: rangeChip
-
-                    required property var modelData
-                    readonly property bool selected: root.rangeHours === rangeChip.modelData.hours
-
-                    width: rangeText.implicitWidth + 18
-                    height: 26
-                    radius: 13
-                    color: rangeChip.selected ? Colors.alpha(Colors.primary, 0.18)
-                         : rangeHover.hovered ? Colors.alpha(Colors.fgSurface, 0.07) : "transparent"
-
-                    Text {
-                        id: rangeText
-
-                        anchors.centerIn: parent
-                        text: rangeChip.modelData.label
-                        color: rangeChip.selected ? Colors.primary : Colors.fgSurfaceVariant
-                        font.family: Config.font
-                        font.pixelSize: 11
-                        font.weight: rangeChip.selected ? Font.DemiBold : Font.Medium
-                    }
-
-                    HoverHandler {
-                        id: rangeHover
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        onTapped: root.rangeHours = rangeChip.modelData.hours
-                    }
-                }
+            SettingsDropdown {
+                anchors.verticalCenter: parent.verticalCenter
+                width: implicitWidth
+                maxWidth: 180
+                options: root.ranges.map(r => r.hours)
+                current: root.rangeHours
+                labelOf: hours => root.ranges.find(r => r.hours === hours)?.label ?? String(hours)
+                onPicked: hours => root.rangeHours = hours
             }
         }
     }
@@ -374,7 +337,7 @@ Column {
                     text: `${gridLine.modelData} %`
                     color: Colors.fgSurfaceVariant
                     font.family: Config.font
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.features: { "tnum": 1 }
                 }
             }
@@ -393,7 +356,7 @@ Column {
                 text: tick.modelData.label
                 color: Colors.fgSurfaceVariant
                 font.family: Config.font
-                font.pixelSize: 10
+                font.pixelSize: 11
             }
         }
 
@@ -569,7 +532,7 @@ Column {
                     text: root.stamp(chart.hoverT)
                     color: Colors.fgSurfaceVariant
                     font.family: Config.font
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                 }
 
                 Text {
@@ -595,27 +558,15 @@ Column {
 
         readonly property var items: [
             {
-                icon: "trending_down",
-                label: I18n.tr("Verbrauch"),
-                value: root.stats.rate > 0 ? I18n.tr("%1 %/h").arg(root.number(root.stats.rate, root.stats.rate < 1 ? 2 : 1)) : "–",
-                hint: ""
-            },
-            {
                 icon: "hourglass_bottom",
                 label: I18n.tr("Reicht noch"),
                 value: root.charging ? I18n.tr("lädt") : root.stats.remaining > 0 ? `≈ ${root.duration(root.stats.remaining)}` : "–",
                 hint: !root.charging && root.stats.remaining > 0 && root.livePoint ? root.stamp(root.now + root.stats.remaining * 3600) : ""
             },
             {
-                icon: "bolt",
-                label: I18n.tr("Zuletzt geladen"),
-                value: root.stats.lastCharged > 0 ? root.ago(root.stats.lastCharged) : "–",
-                hint: root.stats.lastCharged > 0 ? root.stamp(root.stats.lastCharged) : ""
-            },
-            {
-                icon: "swap_vert",
-                label: I18n.tr("Spanne"),
-                value: root.stats.min >= 0 ? `${Math.round(root.stats.min)} – ${Math.round(root.stats.max)} %` : "–",
+                icon: "trending_down",
+                label: I18n.tr("Verbrauch"),
+                value: root.stats.rate > 0 ? I18n.tr("%1 %/h").arg(root.number(root.stats.rate, root.stats.rate < 1 ? 2 : 1)) : "–",
                 hint: ""
             }
         ]
@@ -628,7 +579,7 @@ Column {
 
                 required property var modelData
 
-                width: (tiles.width - tiles.spacing * 3) / 4
+                width: (tiles.width - tiles.spacing) / 2
                 height: 70
                 radius: 12
                 color: Colors.alpha(Colors.fgSurface, 0.04)
@@ -674,7 +625,7 @@ Column {
                         text: tile.modelData.hint
                         color: Colors.alpha(Colors.fgSurfaceVariant, 0.8)
                         font.family: Config.font
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         elide: Text.ElideRight
                     }
                 }

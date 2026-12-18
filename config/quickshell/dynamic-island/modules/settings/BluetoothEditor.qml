@@ -17,7 +17,7 @@ Item {
 
     // Aufgeklapptes Geraet (Adresse)
     property string open: ""
-    // Funde ohne Namen mitzeigen – davon gibt es schnell Dutzende
+    // Funde ohne Namen mitzeigen (Eintrag im Menue der Geraeteliste)
     property bool showUnnamed: false
 
     readonly property var paired: BluetoothService.enabled ? BluetoothService.devices.filter(d => d.paired) : []
@@ -140,46 +140,81 @@ Item {
             }
         }
 
-        SectionCard {
+        Item {
+            id: freshCard
+
             width: parent.width
             visible: BluetoothService.enabled
-            title: I18n.tr("Neue Geräte")
+            height: freshBox.y + freshBox.height
 
-            DeviceRow {
-                width: parent.width
-                first: true
-                last: editor.found.length === 0
-                icon: "bluetooth_searching"
-                title: BluetoothService.discovering ? I18n.tr("Suche nach Geräten…") : I18n.tr("Gerät hinzufügen")
-                busy: BluetoothService.discovering
-                action: I18n.tr("Suchen")
-                onTapped: BluetoothService.setDiscovering(!BluetoothService.discovering)
-                onActionTapped: BluetoothService.setDiscovering(true)
+            Text {
+                id: freshHeading
+
+                leftPadding: 4
+                width: parent.width - 40
+                text: I18n.tr("Neue Geräte")
+                color: Colors.fgSurfaceVariant
+                font.family: Config.font
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
 
-            Repeater {
-                model: ScriptModel {
-                    values: editor.fresh
-                }
-
-                BluetoothRow {
-                    required property var modelData
-                    required property int index
-
-                    width: parent?.width ?? 0
-                    device: modelData
-                    last: editor.unnamed === 0 && index === editor.fresh.length - 1
-                }
-            }
-
-            DeviceRow {
-                width: parent.width
+            // Funde ohne Namen mitzeigen – davon gibt es schnell Dutzende
+            SettingsMenuButton {
+                anchors.right: parent.right
+                y: (freshHeading.implicitHeight - height) / 2
                 visible: editor.unnamed > 0
-                last: true
-                icon: "help"
-                dim: true
-                title: editor.showUnnamed ? I18n.tr("Geräte ohne Namen ausblenden") : I18n.tr("Geräte ohne Namen anzeigen")
-                onTapped: editor.showUnnamed = !editor.showUnnamed
+                entries: [
+                    {
+                        text: editor.showUnnamed ? I18n.tr("Geräte ohne Namen ausblenden") : I18n.tr("Geräte ohne Namen anzeigen"),
+                        icon: "visibility",
+                        action: () => editor.showUnnamed = !editor.showUnnamed
+                    }
+                ]
+            }
+
+            Rectangle {
+                id: freshBox
+
+                y: freshHeading.implicitHeight + 8
+                width: parent.width
+                height: freshColumn.implicitHeight
+                radius: 16
+                color: Colors.alpha(Colors.fgSurface, 0.04)
+
+                Column {
+                    id: freshColumn
+
+                    width: parent.width
+
+                    DeviceRow {
+                        width: parent.width
+                        first: true
+                        last: editor.found.length === 0
+                        icon: "bluetooth_searching"
+                        title: BluetoothService.discovering ? I18n.tr("Suche nach Geräten…") : I18n.tr("Gerät hinzufügen")
+                        busy: BluetoothService.discovering
+                        action: I18n.tr("Suchen")
+                        onTapped: BluetoothService.setDiscovering(!BluetoothService.discovering)
+                        onActionTapped: BluetoothService.setDiscovering(true)
+                    }
+
+                    Repeater {
+                        model: ScriptModel {
+                            values: editor.fresh
+                        }
+
+                        BluetoothRow {
+                            required property var modelData
+                            required property int index
+
+                            width: parent?.width ?? 0
+                            device: modelData
+                            last: index === editor.fresh.length - 1
+                        }
+                    }
+                }
             }
         }
     }
