@@ -7,6 +7,7 @@ import qs.modules.services.notifications
 
 import qs
 import qs.modules.services.config
+import qs.modules.widgets
 
 // Eine Benachrichtigung: Bild/Icon, Titel, Text, Alter, Schliessen-Knopf –
 // und darunter die Aktionsknoepfe, falls die App welche mitschickt.
@@ -256,35 +257,14 @@ Item {
                 font.pixelSize: 10
             }
 
-            Rectangle {
+            IconButton {
                 anchors.verticalCenter: parent.verticalCenter
+                size: 30
+                icon: "close"
                 visible: !row.compact
-
-                width: 22
-                height: 22
-                radius: height / 2
-                color: closeArea.containsMouse ? Colors.alpha(Colors.fgSurface, 0.14) : "transparent"
-
-                Behavior on color {
-                    ColorAnimation { duration: 120 }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "close"
-                    color: Colors.fgSurfaceVariant
-                    font.family: "Material Symbols Outlined"
-                    font.pixelSize: 14
-                }
-
-                MouseArea {
-                    id: closeArea
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Notifications.dismiss(row.entry)
-                }
+                // Erscheint erst beim Ueberfahren der Zeile; der Platz bleibt
+                shown: rowHover.hovered
+                onClicked: Notifications.dismiss(row.entry)
             }
         }
     }

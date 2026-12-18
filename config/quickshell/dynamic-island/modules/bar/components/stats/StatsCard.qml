@@ -5,7 +5,7 @@ import qs.modules.services.system
 import qs
 import qs.modules.services.config
 
-// Inhalt der System-Karte: CPU-Name, Auslastung von CPU/GPU/VRAM/RAM/Platte,
+// Inhalt der System-Karte: Auslastung von CPU/GPU/VRAM/RAM/Platte,
 // weitere Temperaturen. Genutzt vom System-Untermenue der Notch
 // (SystemPanel).
 //
@@ -24,18 +24,6 @@ Column {
     property bool showDisk: true
     property bool showTemps: true
     property bool showThrottle: true
-
-    Text {
-        font.family: Config.font
-        width: parent.width
-        visible: card.showCpu
-        text: SystemStats.cpuName !== "" ? SystemStats.cpuName : "System"
-        color: Colors.fgSurfaceVariant
-        font.pixelSize: 10
-        font.weight: Font.Medium
-        elide: Text.ElideRight
-        bottomPadding: 4
-    }
 
     StatRow {
         width: parent.width
