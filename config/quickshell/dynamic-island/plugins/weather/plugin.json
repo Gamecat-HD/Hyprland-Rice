@@ -6,7 +6,7 @@
     "api": 1,
     "parent": "desktop",
     "icon": "partly_cloudy_day",
-    "description": "Wetter von open-meteo.com (ohne API-Key): jetzt, die nächsten Stunden, sieben Tage. Ort aus der IP oder fest: qs -c dynamic-island ipc call plugins call weather ort \"Köln\".",
+    "description": "Wetter von open-meteo.com (ohne API-Key): jetzt, die nächsten Stunden, sieben Tage. Ort aus der IP.",
     "author": "gamecat",
     "homepage": "https://open-meteo.com",
     "defaultEnabled": true,
