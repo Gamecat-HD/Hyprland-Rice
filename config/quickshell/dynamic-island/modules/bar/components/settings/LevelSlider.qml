@@ -15,6 +15,8 @@ import qs.modules.services.config
 //                      detailsAvailable
 //   Symbol links       `iconClicked` (z.B. stummschalten), wenn
 //                      iconClickable – die Zone setzt dann keinen Wert
+//   available: false   keine Quelle (z.B. Helligkeit ohne DDC/Backlight):
+//                      leere Spur, "Nicht verfuegbar", keine Eingabe
 Rectangle {
     id: root
 
@@ -25,6 +27,7 @@ Rectangle {
     property color foreground: Colors.fgPrimary
     property bool detailsAvailable: false
     property bool iconClickable: false
+    property bool available: true
 
     signal adjusted(real value)
     signal detailsRequested()
@@ -34,6 +37,9 @@ Rectangle {
     // die Fuellung bei kleinen Werten ein Strich mit Kachel-Radius, der aus
     // der Rundung ragt. Von dort waechst sie bis zum rechten Rand.
     readonly property real fillWidth: height + (width - height) * Math.max(0, Math.min(1, root.value))
+    // Der Wert ist ohne Quelle nur ein Platzhalter – nicht anzeigen und nicht
+    // verstellen lassen
+    enabled: root.available
     readonly property real detailsReserve: root.detailsAvailable ? 40 : 0
     readonly property real iconReserve: root.iconClickable ? 50 : 0
 
@@ -54,6 +60,7 @@ Rectangle {
 
     // ---- Fuellung ----
     Rectangle {
+        visible: root.available
         width: root.fillWidth
         height: parent.height
         radius: root.radius
@@ -102,7 +109,7 @@ Rectangle {
             text: root.icon
             font.family: "Material Symbols Outlined"
             font.pixelSize: 22
-            color: label.fg
+            color: root.available ? label.fg : label.fgDim
         }
 
         Text {
@@ -116,7 +123,7 @@ Rectangle {
             text: root.title
             font.pixelSize: 13
             font.weight: Font.DemiBold
-            color: label.fg
+            color: root.available ? label.fg : label.fgDim
         }
 
         Text {
@@ -127,7 +134,8 @@ Rectangle {
                 verticalCenter: parent.verticalCenter
             }
             // Anzeige immer 0-100, egal was der Dienst gerade liefert
-            text: `${Math.round(Math.max(0, Math.min(1, root.value)) * 100)} %`
+            text: root.available ? `${Math.round(Math.max(0, Math.min(1, root.value)) * 100)} %`
+                                 : I18n.tr("Nicht verfügbar")
             font.pixelSize: 12
             font.weight: Font.DemiBold
             color: label.fgDim
@@ -138,6 +146,7 @@ Rectangle {
 
     // ---- Beschriftung, Lage 2: auf der Fuellung, geclippt ----
     Item {
+        visible: root.available
         width: root.fillWidth
         height: parent.height
         clip: true

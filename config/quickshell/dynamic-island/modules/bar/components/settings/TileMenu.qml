@@ -10,11 +10,14 @@ import qs.modules.services.config
 // ein Controls-Popup bekaeme dort keine Klicks.
 //
 // entries: [{ text, icon?, current?, action }] bzw. { separator: true }
+// Ohne Symbole (z.B. No-Sleep-Dauer) keine leere Symbolspalte: der Text
+// beginnt links, der Haken des aktuellen Eintrags steht rechts.
 Rectangle {
     id: menu
 
     property var entries: []
     readonly property alias hovered: menuHover.hovered
+    readonly property bool iconColumn: menu.entries.some(e => (e.icon ?? "") !== "")
     // Nach jeder Wahl – die Kachel klappt das Menue dann zu
     signal picked()
 
@@ -73,9 +76,9 @@ Rectangle {
                 }
 
                 Text {
-                    x: 12
+                    x: menu.iconColumn ? 12 : parent.width - 12 - width
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !entry.separator
+                    visible: !entry.separator && (menu.iconColumn || entry.current)
                     text: entry.current ? "check" : (entry.modelData.icon ?? "")
                     color: entry.current ? Colors.primary : Colors.fgSurfaceVariant
                     font.family: "Material Symbols Outlined"
@@ -85,9 +88,9 @@ Rectangle {
                 Text {
                     anchors {
                         left: parent.left
-                        leftMargin: 40
+                        leftMargin: menu.iconColumn ? 40 : 14
                         right: parent.right
-                        rightMargin: 12
+                        rightMargin: menu.iconColumn ? 12 : 36
                         verticalCenter: parent.verticalCenter
                     }
                     visible: !entry.separator

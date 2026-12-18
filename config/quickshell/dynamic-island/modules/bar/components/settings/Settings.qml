@@ -441,6 +441,19 @@ Surface {
         }
     }
 
+    // Die Kachel-Menues ragen unten aus der Karte heraus: ohne diese Waechter
+    // ueberspringt Qt die Karte bei Klicks dort (siehe OverhangGuard). Einer
+    // landet in der Karte (default property), einer direkt an der Surface.
+    OverhangGuard {}
+
+    Component {
+        id: overhangGuard
+
+        OverhangGuard {}
+    }
+
+    Component.onCompleted: overhangGuard.createObject(settings)
+
     Loader {
         id: wifiLoader
 
