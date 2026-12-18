@@ -70,6 +70,11 @@ Popup {
         color: Colors.surfaceContainer
         border.width: 1
         border.color: Colors.outlineVariant
+
+        // Faengt Klicks auf den Rand (padding) ab, siehe TapHandler der Eintraege
+        TapHandler {
+            gesturePolicy: TapHandler.WithinBounds
+        }
     }
 
     // Misst den breitesten Eintrag
@@ -198,9 +203,17 @@ Popup {
                 cursorShape: entry.usable ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
 
+            // WithinBounds: greift den Druck exklusiv. Mit der Vorgabe
+            // (DragThreshold) greift er nur passiv – Qt liefert den Druck dann
+            // auch an die Handler unter der Liste (non-modal Popup), und ein
+            // Klick auf einen Eintrag loeste zusaetzlich den Knopf darunter
+            // aus. Auch auf Trennlinien/gesperrten Eintraegen aktiv, damit
+            // diese Klicks ebenfalls nicht durchfallen.
             TapHandler {
-                enabled: entry.usable
+                gesturePolicy: TapHandler.WithinBounds
                 onTapped: {
+                    if (!entry.usable)
+                        return;
                     menu.close();
                     entry.modelData.action?.();
                 }
