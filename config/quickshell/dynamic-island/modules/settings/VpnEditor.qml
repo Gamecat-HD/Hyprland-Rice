@@ -35,6 +35,8 @@ Column {
     // Fehlermeldung eines ungueltigen Regex, "" = in Ordnung. Ein kaputter
     // Regex passte nie – speichern liesse den Anbieter ewig "getrennt" zeigen
     readonly property string regexError: Vpn.regexError(editor.fRegex)
+    readonly property string regexErrorText: editor.regexError !== ""
+        ? I18n.tr("Ungültiger Ausdruck: %1").arg(editor.regexError) : ""
     readonly property bool canSave: editor.fName.trim() !== "" && editor.fConnect.trim() !== "" && editor.regexError === ""
     readonly property bool canTest: editor.fStatus.trim() !== "" && !(Vpn.testResult?.running ?? false)
 
@@ -88,6 +90,9 @@ Column {
         editor.trashArmed = "";
         Vpn.clearTest();
         editor.formOpen = true;
+        // Formular oeffnet sich unterhalb der Anbieterliste: Karte bis zum
+        // unteren Ende des VPN-Abschnitts nachfuehren
+        SettingsState.reveal("vpn", "", true);
     }
 
     function closeForm(): void {
@@ -309,6 +314,7 @@ Column {
                     icon: prow.armed ? "" : "delete"
                     label: prow.armed ? I18n.tr("Wirklich?") : ""
                     tint: prow.armed ? Colors.error : Colors.fgSurfaceVariant
+                    danger: prow.armed
                     onClicked: prow.armed ? editor.removeProvider(prow.pid) : editor.armTrash(prow.pid)
                 }
 
@@ -533,12 +539,12 @@ Column {
                 }
             }
 
-            // Ungueltiger Regex: Meldung der JS-Engine, eingerueckt unter dem Feld
+            // Ungueltiger Regex: deutsche Meldung vor der JS-Engine-Meldung
             Text {
                 width: parent.width
                 leftPadding: 120
-                visible: editor.regexError !== ""
-                text: editor.regexError
+                visible: editor.regexErrorText !== ""
+                text: editor.regexErrorText
                 color: Colors.error
                 font.family: Config.font
                 font.pixelSize: 10
@@ -633,7 +639,13 @@ Column {
                     ActionButton {
                         icon: "close"
                         label: I18n.tr("Abbrechen")
-                        onClicked: editor.closeForm()
+                        onClicked: {
+                            // Bei offener Loesch-Rueckfrage nur diese abbrechen
+                            if (editor.trashArmed !== "" && editor.trashArmed === editor.editing)
+                                editor.trashArmed = "";
+                            else
+                                editor.closeForm();
+                        }
                     }
                 }
 
@@ -644,6 +656,8 @@ Column {
                     icon: editor.trashArmed === editor.editing ? "warning" : "delete"
                     label: editor.trashArmed === editor.editing ? I18n.tr("Wirklich löschen?") : I18n.tr("Löschen")
                     tint: Colors.error
+                    filled: editor.trashArmed === editor.editing
+                    danger: editor.trashArmed === editor.editing
                     onClicked: editor.trashArmed === editor.editing ? editor.removeProvider(editor.editing)
                                                                     : editor.armTrash(editor.editing)
                 }
@@ -759,13 +773,16 @@ Column {
         required property string label
         property color tint: Colors.fgSurface
         property bool filled: false
+        property bool danger: false
         signal clicked()
 
         implicitWidth: buttonRow.implicitWidth + 22
         implicitHeight: 28
         radius: height / 2
         opacity: enabled ? 1 : 0.4
-        color: button.filled ? (buttonHover.hovered ? Colors.alpha(Colors.primary, 0.85) : Colors.primary)
+        color: button.danger && button.filled
+             ? (buttonHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
+             : button.filled ? (buttonHover.hovered ? Colors.alpha(Colors.primary, 0.85) : Colors.primary)
              : buttonHover.hovered ? Colors.alpha(Colors.fgSurface, 0.12)
              : Colors.alpha(Colors.fgSurface, 0.06)
 
@@ -783,7 +800,7 @@ Column {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: button.icon
-                color: button.filled ? Colors.fgPrimary : button.tint
+                color: button.danger && button.filled ? Colors.fgError : button.filled ? Colors.fgPrimary : button.tint
                 font.family: "Material Symbols Outlined"
                 font.pixelSize: 15
 
@@ -796,7 +813,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 font.family: Config.font
                 text: button.label
-                color: button.filled ? Colors.fgPrimary : button.tint
+                color: button.danger && button.filled ? Colors.fgError : button.filled ? Colors.fgPrimary : button.tint
                 font.pixelSize: 11
                 font.weight: button.filled ? Font.DemiBold : Font.Normal
 
@@ -825,13 +842,17 @@ Column {
         property string icon: ""
         property string label: ""
         property color tint: Colors.fgSurface
+        // Rueckfrage-Zustand ("Wirklich?"): rot gefuellt
+        property bool danger: false
         signal clicked()
 
         implicitWidth: quietRow.implicitWidth + (quiet.label === "" ? 12 : 18)
         implicitHeight: 26
         radius: 8
         opacity: enabled ? 1 : 0.4
-        color: quietHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1) : "transparent"
+        color: quiet.danger
+               ? (quietHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
+               : quietHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1) : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: Appearance.fadeDuration }
@@ -847,7 +868,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: quiet.icon !== ""
                 text: quiet.icon
-                color: quiet.tint
+                color: quiet.danger ? Colors.fgError : quiet.tint
                 font.family: "Material Symbols Outlined"
                 font.pixelSize: 16
             }
@@ -856,7 +877,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: quiet.label !== ""
                 text: quiet.label
-                color: quiet.tint
+                color: quiet.danger ? Colors.fgError : quiet.tint
                 font.family: Config.font
                 font.pixelSize: 11
                 font.weight: Font.DemiBold

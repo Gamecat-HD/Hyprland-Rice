@@ -21,7 +21,10 @@ Rectangle {
     implicitHeight: 30
     radius: 8
     opacity: enabled ? 1 : 0.4
-    color: button.filled ? Colors.alpha(Colors.primary, buttonHover.hovered ? 0.85 : 1)
+    color: button.filled
+         ? (button.danger
+            ? (buttonHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
+            : Colors.alpha(Colors.primary, buttonHover.hovered ? 0.85 : 1))
          : button.tonal ? Colors.alpha(Colors.primary, buttonHover.hovered ? 0.34 : 0.24)
          : button.danger ? Colors.alpha(Colors.error, buttonHover.hovered ? 0.3 : 0.2)
          : Colors.alpha(Colors.fgSurface, buttonHover.hovered ? 0.14 : 0.08)
@@ -36,7 +39,8 @@ Rectangle {
 
         anchors.centerIn: parent
         text: button.label
-        color: button.filled ? Colors.fgPrimary : button.tonal ? Colors.primary : button.danger ? Colors.error : Colors.fgSurface
+        color: button.filled ? (button.danger ? Colors.fgError : Colors.fgPrimary)
+             : button.tonal ? Colors.primary : button.danger ? Colors.error : Colors.fgSurface
         font.family: Config.font
         font.pixelSize: 12
         font.weight: Font.Medium

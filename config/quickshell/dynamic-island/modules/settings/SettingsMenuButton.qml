@@ -25,8 +25,8 @@ Rectangle {
     color: menu.opened ? Colors.alpha(Colors.fgSurface, 0.14)
          : buttonHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1)
          : "transparent"
-    border.width: button.activeFocus ? 1 : 0
-    border.color: Colors.alpha(Colors.primary, 0.5)
+    border.width: button.activeFocus ? 2 : 0
+    border.color: Colors.alpha(Colors.primary, 0.8)
     activeFocusOnTab: button.enabled && button.hasEntries
 
     Keys.onPressed: event => {

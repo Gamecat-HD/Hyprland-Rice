@@ -106,19 +106,76 @@ Surface {
     // Mehrere Abschnitte auf einer Seite: jeder bekommt eine Ueberschrift
     readonly property bool multiSection: !card.searching && card.currentSections.length > 1
     // Abschnitt, zu dem nach dem Aufbau gescrollt wird (openPage("vpn") u. a.),
-    // optional auf eine bestimmte Gruppe (Suchtreffer-Klick) begrenzt
+    // optional auf eine bestimmte Gruppe (Suchtreffer-Klick) begrenzt.
+    // Bleibt bis zu 1,5 s aktiv und folgt der Gruppe, bis sie (samt
+    // nachgeladener Listen oder aufgeklappter Formulare) stabil steht.
     property string scrollTarget: ""
     property string scrollTargetGroup: ""
+    property bool scrollTargetBottom: false
+    // Sichtbar? Steuert das Heranwachsen beim Oeffnen
+    property bool shown: true
+
     readonly property bool searching: card.filter.trim() !== ""
     // Eine laufende Suche soll nicht bei Hoehenaenderungen zurueckspringen
     onSearchingChanged: {
-        if (card.searching) {
-            card.scrollTarget = "";
-            card.scrollTargetGroup = "";
+        if (card.searching)
+            card.clearScrollTarget();
+    }
+
+    function clearScrollTarget(): void {
+        card.scrollTarget = "";
+        card.scrollTargetGroup = "";
+        card.scrollTargetBottom = false;
+        scrollFollower.stop();
+        scrollDeadline.stop();
+    }
+
+    function setScrollTarget(section: string, group: string, bottom: bool): void {
+        card.scrollTarget = section;
+        card.scrollTargetGroup = group;
+        card.scrollTargetBottom = bottom;
+        scrollFollower.stop();
+        scrollDeadline.stop();
+        if (section !== "") {
+            scrollFollower.restart();
+            scrollDeadline.restart();
+            Qt.callLater(card.scrollToTarget);
         }
     }
-    // Sichtbar? Steuert das Heranwachsen beim Oeffnen
-    property bool shown: true
+
+    Timer {
+        id: scrollFollower
+
+        interval: 60
+        repeat: true
+        onTriggered: card.scrollToTarget()
+    }
+
+    // Auch wenn eine Gruppe nie fertig wird, hoert das Nachfuehren auf
+    Timer {
+        id: scrollDeadline
+
+        interval: 1500
+        onTriggered: card.clearScrollTarget()
+    }
+
+    // Rueckfrage "Alles zuruecksetzen" und die gerade vom Menue geholte
+    // Tastatur: das erste Escape soll sofort abbrechen
+    onResetAskChanged: {
+        if (card.resetAsk) {
+            card.forceActiveFocus();
+            resetFocus.restart();
+        } else {
+            resetFocus.stop();
+        }
+    }
+
+    Timer {
+        id: resetFocus
+
+        interval: 120
+        onTriggered: if (card.resetAsk) card.forceActiveFocus()
+    }
 
     readonly property string managerKey: "@plugins"
     readonly property bool managing: !card.searching && card.section === card.managerKey
@@ -215,6 +272,11 @@ Surface {
             if (SettingsState.request)
                 card.applyRequest();
         }
+
+        function onRevealSerialChanged(): void {
+            if (SettingsState.revealSection !== "")
+                card.setScrollTarget(SettingsState.revealSection, SettingsState.revealGroup, SettingsState.revealBottom);
+        }
     }
 
     // Die gewaehlte Plugin-Gruppe verschwindet (Plugin aus oder entfernt):
@@ -302,8 +364,7 @@ Surface {
         if (!card.validSection(s))
             s = Plugins.isPluginSection(s) || Plugins.isPageSection(s) ? card.managerKey : "look";
         const cat = card.categories.some(c => c.key === s) ? "" : card.categoryOf(s);
-        card.scrollTarget = cat !== "" ? s : "";
-        card.scrollTargetGroup = "";
+        card.setScrollTarget(cat !== "" ? s : "", "", false);
         card.section = cat !== "" ? cat : s;
         if (card.searching) {
             search.text = "";
@@ -475,16 +536,34 @@ Surface {
         for (const g of cardColumn.children) {
             if (g.group?.page === card.scrollTarget
                 && (card.scrollTargetGroup === "" || g.group?.group === card.scrollTargetGroup)) {
-                // Erst springen/vergessen, wenn das Layout steht (nicht alle
-                // Gruppen bei y=0) – ausser die Zielgruppe ist ohnehin oben.
-                if (g.y <= 0 && g !== cardColumn.children[0])
+                // Erst springen, wenn das Layout steht (nicht alle Gruppen
+                // bei y=0 und die Hoehe der Zielgruppe steht).
+                if (g.height <= 0 || (g.y <= 0 && g !== cardColumn.children[0]))
                     return;
-                list.contentY = Math.max(0, Math.min(g.y, list.contentHeight - list.height));
-                card.scrollTarget = "";
-                card.scrollTargetGroup = "";
+                // Oben an der Gruppe ausrichten – oder (Formular) an ihrem
+                // unteren Ende, damit der neugeoeffnete Editor sichtbar wird
+                const wanted = card.scrollTargetBottom
+                    ? Math.min(g.y + g.height + 16 - list.height, list.contentHeight - list.height)
+                    : Math.min(g.y, list.contentHeight - list.height);
+                const targetY = Math.round(Math.max(0, wanted));
+                if (Math.abs(list.contentY - targetY) > 0.5)
+                    list.contentY = targetY;
                 return;
             }
         }
+    }
+
+    // Pfad kurz mit ~ statt HOME; Detailzeile "<Pfad>: <Meldung>"
+    function shortPath(path: string): string {
+        const home = Quickshell.env("HOME");
+        return home !== "" && path.startsWith(home) ? "~" + path.slice(home.length) : path;
+    }
+
+    function detailOf(path: string, error: string): string {
+        if (error === "")
+            return "";
+        const short = card.shortPath(path);
+        return error.startsWith(path) || error.startsWith(short) ? error : `${short}: ${error}`;
     }
 
     // Rueckfrage "Alles zuruecksetzen" (Leiste unten) offen?
@@ -796,15 +875,15 @@ Surface {
 
             readonly property string configError: Config.fileError ?? ""
             readonly property string pluginsError: Plugins.stateError ?? ""
+            readonly property string configDetail: card.detailOf(Config.path, configError)
+            readonly property string pluginsDetail: card.detailOf(Plugins.statePath, pluginsError)
 
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: header.bottom
-                leftMargin: 24
-                rightMargin: 20
-                topMargin: visible ? 8 : 0
-            }
+            // In der Spaltenbreite der Einstellungen bleiben (nicht ueber die
+            // ganze Fensterbreite laufen)
+            x: list.x + (list.width - width) / 2
+            width: Math.min(card.columnWidth, list.width)
+            anchors.top: header.bottom
+            anchors.topMargin: visible ? 8 : 0
             visible: configError !== "" || pluginsError !== ""
             height: visible ? bannerColumn.implicitHeight + 16 : 0
             radius: 12
@@ -843,7 +922,7 @@ Surface {
 
                     Text {
                         width: parent.width
-                        text: errorBanner.configError
+                        text: errorBanner.configDetail
                         color: Colors.fgSurfaceVariant
                         font.family: Config.font
                         font.pixelSize: 11
@@ -870,7 +949,7 @@ Surface {
 
                     Text {
                         width: parent.width
-                        text: errorBanner.pluginsError
+                        text: errorBanner.pluginsDetail
                         color: Colors.fgSurfaceVariant
                         font.family: Config.font
                         font.pixelSize: 11
@@ -1271,6 +1350,8 @@ Surface {
                     const pixels = event.pixelDelta.y + event.pixelDelta.x;
                     const delta = angle !== 0 ? angle / 120 : pixels / 40;
 
+                    // Eigene Scrollbewegung beendet das Nachfuehren eines Ziels
+                    card.clearScrollTarget();
                     const max = Math.max(0, list.contentHeight - list.height);
                     list.contentY = Math.max(0, Math.min(max, list.contentY - delta * 60));
                     event.accepted = true;
@@ -1301,9 +1382,7 @@ Surface {
                         onHeadingClicked: {
                             const page = group?.page ?? group?.section ?? "";
                             card.select(page, false);
-                            card.scrollTarget = page;
-                            card.scrollTargetGroup = group?.group ?? "";
-                            Qt.callLater(card.scrollToTarget);
+                            card.setScrollTarget(page, group?.group ?? "", false);
                         }
                     }
                 }
@@ -1355,71 +1434,103 @@ Surface {
                 bottom: parent.bottom
                 bottomMargin: 18
             }
-            width: resetRow.implicitWidth + 28
-            height: Math.max(48, resetRow.implicitHeight + 16)
+            // Hoechstens Spaltenbreite, 12 px Abstand zum Rand (auch schmal)
+            width: Math.min(card.columnWidth, list.width - 24)
+            height: resetColumn.implicitHeight + 24
             radius: 14
             visible: card.resetAsk
             color: Colors.surfaceContainer
             border.width: 1
             border.color: Colors.alpha(Colors.error, 0.4)
 
-            Row {
-                id: resetRow
+            Column {
+                id: resetColumn
 
-                anchors.centerIn: parent
-                spacing: 8
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    leftMargin: 14
+                    rightMargin: 14
+                    topMargin: 12
+                }
+                spacing: 10
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    rightPadding: 8
-                    width: Math.min(implicitWidth, Math.max(120, content.width - 240))
-                    wrapMode: Text.Wrap
-                    text: I18n.tr("Alle Einstellungen zurücksetzen? VPN-Anbieter, Bluetooth-Geräte und Sperrbildschirm-Widgets bleiben.")
-                    color: Colors.fgSurface
-                    font.family: Config.font
-                    font.pixelSize: 12
+                Column {
+                    width: parent.width
+                    spacing: 2
+
+                    Text {
+                        width: parent.width
+                        text: I18n.tr("Alle Einstellungen zurücksetzen?")
+                        color: Colors.fgSurface
+                        font.family: Config.font
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: I18n.tr("VPN-Anbieter, Bluetooth-Geräte und Sperrbildschirm-Widgets bleiben.")
+                        color: Colors.fgSurfaceVariant
+                        font.family: Config.font
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
                 }
 
-                Repeater {
-                    model: [
-                        { text: I18n.tr("Abbrechen"), danger: false },
-                        { text: I18n.tr("Zurücksetzen"), danger: true }
-                    ]
+                Item {
+                    width: parent.width
+                    height: 30
 
-                    Rectangle {
-                        id: askButton
+                    Row {
+                        anchors.right: parent.right
+                        spacing: 8
 
-                        required property var modelData
+                        Repeater {
+                            model: [
+                                { text: I18n.tr("Abbrechen"), danger: false },
+                                { text: I18n.tr("Zurücksetzen"), danger: true }
+                            ]
 
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: askLabel.implicitWidth + 24
-                        height: 30
-                        radius: 8
-                        color: askButton.modelData.danger ? Colors.alpha(Colors.error, askHover.hovered ? 0.3 : 0.2)
-                                                          : Colors.alpha(Colors.fgSurface, askHover.hovered ? 0.12 : 0.06)
+                            Rectangle {
+                                id: askButton
 
-                        Text {
-                            id: askLabel
+                                required property var modelData
 
-                            anchors.centerIn: parent
-                            text: askButton.modelData.text
-                            color: askButton.modelData.danger ? Colors.error : Colors.fgSurface
-                            font.family: Config.font
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
-                        }
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: askLabel.implicitWidth + 24
+                                height: 30
+                                radius: 8
+                                color: askButton.modelData.danger
+                                       ? (askHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
+                                       : Colors.alpha(Colors.fgSurface, askHover.hovered ? 0.14 : 0.06)
 
-                        HoverHandler {
-                            id: askHover
+                                Text {
+                                    id: askLabel
 
-                            cursorShape: Qt.PointingHandCursor
-                        }
+                                    anchors.centerIn: parent
+                                    text: askButton.modelData.text
+                                    color: askButton.modelData.danger ? Colors.fgError : Colors.fgSurface
+                                    font.family: Config.font
+                                    font.pixelSize: 12
+                                    font.weight: askButton.modelData.danger ? Font.DemiBold : Font.Medium
+                                }
 
-                        TapHandler {
-                            onTapped: {
-                                if (askButton.modelData.danger)
-                                    Config.resetAll();
-                                card.resetAsk = false;
+                                HoverHandler {
+                                    id: askHover
+
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+
+                                TapHandler {
+                                    onTapped: {
+                                        if (askButton.modelData.danger)
+                                            Config.resetAll();
+                                        card.resetAsk = false;
+                                    }
+                                }
                             }
                         }
                     }

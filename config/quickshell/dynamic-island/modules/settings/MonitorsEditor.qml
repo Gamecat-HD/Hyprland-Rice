@@ -302,13 +302,16 @@ Item {
         property string icon: ""
         property string label: ""
         property bool filled: false
+        property bool danger: false
         signal clicked()
 
         implicitWidth: button.icon !== "" ? 30 : buttonLabel.implicitWidth + 28
         implicitHeight: 30
         radius: 8
         opacity: enabled ? 1 : 0.4
-        color: button.filled ? (buttonHover.hovered ? Colors.alpha(Colors.primary, 0.85) : Colors.primary)
+        color: button.danger && button.filled
+             ? (buttonHover.hovered ? Colors.mix(Colors.error, Colors.background, 0.15) : Colors.error)
+             : button.filled ? (buttonHover.hovered ? Colors.alpha(Colors.primary, 0.85) : Colors.primary)
              : buttonHover.hovered ? Colors.alpha(Colors.fgSurface, 0.12)
              : Colors.alpha(Colors.fgSurface, 0.06)
 
@@ -322,10 +325,11 @@ Item {
 
             anchors.centerIn: parent
             text: button.icon !== "" ? button.icon : button.label
-            color: button.filled ? Colors.fgPrimary : Colors.fgSurface
+            color: button.danger && button.filled ? Colors.fgError
+                 : button.filled ? Colors.fgPrimary : Colors.fgSurface
             font.family: button.icon !== "" ? "Material Symbols Outlined" : Config.font
             font.pixelSize: button.icon !== "" ? 16 : 12
-            font.weight: button.filled ? Font.DemiBold : Font.Normal
+            font.weight: button.filled || button.danger ? Font.DemiBold : Font.Normal
         }
 
         HoverHandler {
@@ -943,6 +947,8 @@ Item {
                     onClicked: editor.applyPending()
                 }
 
+                // Zuruecksetzen ist hier die sichere Wahl (alter, funktionierender
+                // Stand) – deshalb links und neutral, Behalten rechts gefuellt
                 ActionButton {
                     visible: Monitors.confirming
                     label: I18n.tr("Zurücksetzen")

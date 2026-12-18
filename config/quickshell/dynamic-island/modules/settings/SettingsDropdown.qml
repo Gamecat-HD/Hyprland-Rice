@@ -40,6 +40,69 @@ Rectangle {
         return text === "" ? "—" : text;
     }
 
+    // Breite der laengsten Beschriftung (fett wie der aktive Eintrag), damit
+    // die Liste nichts abschneidet (SettingsMenu misst nur die normale Schrift)
+    readonly property real widestLabel: labelSizer.implicitWidth
+
+    Column {
+        id: labelSizer
+
+        visible: false
+
+        Repeater {
+            model: drop.options
+
+            Text {
+                required property var modelData
+
+                text: {
+                    const raw = drop.labelOf(modelData);
+                    return raw === undefined || raw === null ? "—" : String(raw);
+                }
+                font.family: drop.fontOf ? String(drop.fontOf(modelData)) : Config.font
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+        }
+
+        Repeater {
+            model: drop.extraEntries
+
+            Text {
+                required property var modelData
+
+                text: String(modelData?.text ?? "")
+                font.family: Config.font
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+        }
+    }
+
+    // Hoehe der Liste wie in SettingsMenu (Eintraege 32, Trennlinie 9, Rand 10)
+    readonly property real popupHeight: Math.min(380, drop.options.length * 32
+        + (drop.extraEntries.length > 0 ? 9 + drop.extraEntries.length * 32 : 0) + 10)
+    // Am unteren Rand (z. B. Visualiser-Stil) oeffnet die Liste oberhalb des
+    // Knopfs, statt von der Fensterkante auf ihn geschoben zu werden
+    property bool effectiveAbove: drop.above
+
+    function wantsAbove(): bool {
+        if (drop.above)
+            return true;
+        const p = drop.mapToItem(null, 0, 0);
+        const wh = drop.Window.height;
+        if (wh <= 0)
+            return false;
+        const margin = 8;
+        const roomBelow = wh - (p.y + drop.height) - margin;
+        const roomAbove = p.y - margin;
+        if (roomBelow >= drop.popupHeight)
+            return false;
+        if (roomAbove >= drop.popupHeight)
+            return true;
+        return roomAbove > roomBelow;
+    }
+
     implicitWidth: Math.min(drop.maxWidth, valueText.implicitWidth + 44)
     implicitHeight: 30
     radius: 8
@@ -48,8 +111,8 @@ Rectangle {
     color: menu.opened ? Colors.alpha(Colors.fgSurface, 0.12)
          : dropHover.hovered ? Colors.alpha(Colors.fgSurface, 0.1)
          : Colors.alpha(Colors.fgSurface, 0.06)
-    border.width: drop.activeFocus ? 1 : 0
-    border.color: Colors.alpha(Colors.primary, 0.5)
+    border.width: drop.activeFocus ? 2 : 0
+    border.color: Colors.alpha(Colors.primary, 0.8)
     activeFocusOnTab: drop.enabled && drop.hasEntries
 
     Keys.onPressed: event => {
@@ -114,8 +177,9 @@ Rectangle {
     SettingsMenu {
         id: menu
 
-        y: drop.above ? -menu.height - 4 : drop.height + 4
-        minWidth: drop.width
+        onAboutToShow: drop.effectiveAbove = drop.wantsAbove()
+        y: (drop.effectiveAbove ? -drop.popupHeight : drop.height) + (drop.effectiveAbove ? -4 : 4)
+        minWidth: Math.max(drop.width, drop.widestLabel + (drop.entryPreview !== "" ? 112 : 68))
         entries: drop.options.map(v => ({
             text: drop.labelOf(v),
             value: v,

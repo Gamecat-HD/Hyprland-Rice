@@ -31,17 +31,52 @@ LazyLoader {
         readonly property real inset: 28
         readonly property real grip: 6
         readonly property real corner: 18
+        // Bildschirmgroesse in logischen Pixeln (aendert sich bei Skalierung/Drehung)
+        readonly property real screenW: SettingsState.screen?.width ?? 0
+        readonly property real screenH: SettingsState.screen?.height ?? 0
+        readonly property real minW: Math.min(SettingsState.minimumSize.width + win.inset * 2,
+                                              screenW > 0 ? screenW : Infinity)
+        readonly property real minH: Math.min(SettingsState.minimumSize.height + win.inset * 2,
+                                              screenH > 0 ? screenH : Infinity)
+        // Nur die Anpassung ans Bildschirmende soll nicht als neue Wunschgroesse gelten
+        property bool fitting: false
+        // Fenster musste wegen kleinerem Bildschirm schrumpfen; bei groesserem
+        // Bildschirm (zurueckgedreht) wieder auf die Wunschgroesse wachsen
+        property bool clamped: false
+
+        function fitToScreen(recenter: bool): void {
+            if (win.screenW <= 0 || win.screenH <= 0)
+                return;
+            const naturalW = SettingsState.cardSize.width + win.inset * 2;
+            const naturalH = SettingsState.cardSize.height + win.inset * 2;
+            const fromW = win.clamped ? naturalW : win.width;
+            const fromH = win.clamped ? naturalH : win.height;
+            const w = Math.min(fromW, win.screenW);
+            const h = Math.min(fromH, win.screenH);
+            const changed = w !== win.width || h !== win.height;
+            if (changed) {
+                if (w < win.width || h < win.height || w === win.screenW)
+                    win.clamped = true;
+                saveSize.stop();
+                win.fitting = true;
+                SettingsState.resizeWindow(w, h);
+                win.fitting = false;
+            }
+            // Nach Drehung/Skalierung liegt das Fenster sonst ausserhalb des
+            // Bildschirms, obwohl es passt (Compositor merkt sich den Mittelpunkt)
+            if (recenter)
+                SettingsState.centerWindow();
+        }
 
         title: "dynamic-island-settings"
         color: "transparent"
 
         // Anfangsgroesse = zuletzt gewaehlte, hoechstens so gross wie der Monitor
         implicitWidth: Math.min(SettingsState.cardSize.width + win.inset * 2,
-                                SettingsState.screen?.width ?? Infinity)
+                                win.screenW > 0 ? win.screenW : Infinity)
         implicitHeight: Math.min(SettingsState.cardSize.height + win.inset * 2,
-                                 SettingsState.screen?.height ?? Infinity)
-        minimumSize: Qt.size(SettingsState.minimumSize.width + win.inset * 2,
-                             SettingsState.minimumSize.height + win.inset * 2)
+                                 win.screenH > 0 ? win.screenH : Infinity)
+        minimumSize: Qt.size(win.minW, win.minH)
 
         mask: Region {
             item: card
@@ -54,11 +89,34 @@ LazyLoader {
                 card.reset();
         }
         // Entsteht bereits sichtbar – dann kommt kein Wechsel-Signal
-        Component.onCompleted: if (visible) Qt.callLater(win.visibleChanged)
+        Component.onCompleted: {
+            if (visible)
+                Qt.callLater(win.visibleChanged);
+            Qt.callLater(() => win.fitToScreen(false));
+        }
 
-        // Neue Groesse merken, sobald das Ziehen vorbei ist
-        onWidthChanged: saveSize.restart()
-        onHeightChanged: saveSize.restart()
+        // Skalierung/Drehung aendert die logische Bildschirmgroesse: Fenster
+        // sofort wieder hineinpassen, damit die Leisten unten erreichbar bleiben
+        Connections {
+            target: SettingsState.screen
+
+            function onGeometryChanged(): void {
+                win.fitToScreen(true);
+            }
+        }
+
+        // Neue Groesse merken, sobald das Ziehen vorbei ist; die Anpassung
+        // ans Bildschirmende (auch asynchron per Compositor) zaehlt nicht
+        function scheduleSave(): void {
+            if (win.fitting)
+                return;
+            if (win.clamped && (win.width >= win.screenW || win.height >= win.screenH))
+                return;
+            saveSize.restart();
+        }
+
+        onWidthChanged: win.scheduleSave()
+        onHeightChanged: win.scheduleSave()
 
         Timer {
             id: saveSize
