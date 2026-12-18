@@ -7,9 +7,9 @@ import qs.modules.services.config
 import qs.modules.widgets
 
 // Sektion des Plugins in der Wallpaper-Auswahl (Manifest panels.wallpaper):
-// eigene Suchzeile mit Sortierung und darunter das Treffer-Karussell
-// (WallhavenList). Entsteht beim Aufklappen und wird beim Zuklappen wieder
-// zerstoert – Suchtext und Treffer liegen im Dienst (plugin.main, Main.qml).
+// eigene Suchzeile und darunter das Treffer-Karussell (WallhavenList).
+// Entsteht beim Aufklappen und wird beim Zuklappen wieder zerstoert – Suchtext
+// und Treffer liegen im Dienst (plugin.main, Main.qml).
 //
 // Vertrag mit dem Panel (plugins/README.md, "Sektionen"): `plugin` und
 // `host` kommen beim Laden; host.focused sagt, ob die Tastatur hier ist,
@@ -20,7 +20,6 @@ import qs.modules.widgets
 //   Links/Rechts, Tab blaettern
 //   Hoch/Runter       zurueck in die lokale Reihe
 //   Enter             herunterladen + setzen; Shift+Enter nur herunterladen
-//   Strg+Links/Rechts Stil des markierten lokalen Bilds (wie im Panel)
 //   Strg+W            Sektion zu (bzw. naechste)
 Item {
     id: section
@@ -31,7 +30,7 @@ Item {
     readonly property var wh: section.plugin.main
     readonly property bool focused: section.host.focused
 
-    implicitHeight: whRow.height + 1 + whWrapper.implicitHeight
+    implicitHeight: whRow.height + whWrapper.implicitHeight
 
     // Die Tastatur kommt (auch gleich beim Erzeugen): ins Suchfeld, und die
     // Vorschau der markierten Kachel nachholen. forceActiveFocus greift nur
@@ -47,9 +46,9 @@ Item {
     }
 
     function applyFocus(): void {
-        if (section.wantFocus && whSearch.visible) {
+        if (section.wantFocus && whRow.visible) {
             section.wantFocus = false;
-            whSearch.forceActiveFocus();
+            whRow.forceActiveFocus();
         }
     }
 
@@ -63,7 +62,7 @@ Item {
     Component.onCompleted: {
         // Der letzte Suchtext bleibt stehen – ohne neue Anfrage, der Dienst
         // kennt ihn schon (die Tipp-Pause darf davon nicht anspringen)
-        whSearch.text = section.wh.query;
+        whRow.text = section.wh.query;
         searchDelay.stop();
         section.wh.refresh();
         if (section.focused)
@@ -75,24 +74,11 @@ Item {
     function apply(set: bool): void {
         if (searchDelay.running) {
             searchDelay.stop();
-            section.wh.search(whSearch.text, false);
+            section.wh.search(whRow.text, false);
         } else {
             whList.item?.apply(set);
         }
     }
-
-    // Sortierung – dieselben Werte wie die Einstellung `sorting`. Zugeklappt
-    // steht nur die gewaehlte da; ein Klick klappt die Reihe in der Zeile auf
-    // (kein Popup: ausserhalb der Notch-Karte waere es nicht klickbar)
-    readonly property var sortings: [
-        { name: "relevanz", label: I18n.tr("Relevanz") },
-        { name: "neu", label: I18n.tr("Neu") },
-        { name: "zufall", label: I18n.tr("Zufall") },
-        { name: "views", label: I18n.tr("Aufrufe") },
-        { name: "favoriten", label: I18n.tr("Favoriten") },
-        { name: "top", label: "Top" }
-    ]
-    property bool sortOpen: false
 
     // Kurzer Stand rechts neben dem Suchfeld; die leeren Zustaende
     // (Suche, keine Treffer, Fehler) stehen gross im Karussellbereich
@@ -106,7 +92,7 @@ Item {
         return section.wh.searching && section.wh.items.count > 0 ? I18n.tr("lädt…") : "";
     }
 
-    Item {
+    SearchRow {
         id: whRow
 
         anchors {
@@ -114,160 +100,39 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 46
+        icon: "travel_explore"
+        placeholder: I18n.tr("Wallhaven suchen…")
+        arrowsNavigate: true
 
-        Text {
-            id: whIcon
+        // Tipp-Pause statt jeder Taste: die API erlaubt 45 Anfragen pro Minute
+        onTextChanged: searchDelay.restart()
+        // `visible` ist die wirksame Sichtbarkeit (samt Eltern)
+        onVisibleChanged: section.applyFocus()
 
-            anchors {
-                left: parent.left
-                leftMargin: 16
-                verticalCenter: parent.verticalCenter
-            }
-            text: "travel_explore"
-            font.family: "Material Symbols Outlined"
-            font.pixelSize: 19
-            color: Colors.primary
-        }
-
-        TextInput {
-            id: whSearch
-            font.family: Config.font
-
-            anchors {
-                left: whIcon.right
-                leftMargin: 12
-                right: whStatus.left
-                rightMargin: 12
-                verticalCenter: parent.verticalCenter
-            }
-            color: Colors.fgSurface
-            font.pixelSize: 14
-            selectionColor: Colors.alpha(Colors.primary, 0.35)
-            selectedTextColor: Colors.fgSurface
-            clip: true
-
-            // Tipp-Pause statt jeder Taste: die API erlaubt 45 Anfragen
-            // pro Minute
-            onTextChanged: searchDelay.restart()
-            // `visible` ist die wirksame Sichtbarkeit (samt Eltern)
-            onVisibleChanged: section.applyFocus()
-
-            Keys.onEscapePressed: section.host.close()
-            Keys.onReturnPressed: event => section.apply(!(event.modifiers & Qt.ShiftModifier))
-            Keys.onEnterPressed: event => section.apply(!(event.modifiers & Qt.ShiftModifier))
-            Keys.onLeftPressed: event => {
-                if (event.modifiers & Qt.ControlModifier)
-                    section.host.cycleStyle(-1);
-                else
-                    whList.item?.moveBy(-1);
-            }
-            Keys.onRightPressed: event => {
-                if (event.modifiers & Qt.ControlModifier)
-                    section.host.cycleStyle(1);
-                else
-                    whList.item?.moveBy(1);
-            }
-            Keys.onUpPressed: section.host.leaveFocus()
-            Keys.onDownPressed: section.host.leaveFocus()
-            Keys.onTabPressed: whList.item?.moveBy(1)
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_W && (event.modifiers & Qt.ControlModifier)) {
-                    section.host.toggle();
-                    event.accepted = true;
-                }
-            }
-
-            Text {
-                anchors.fill: parent
-                visible: whSearch.text === ""
-                text: I18n.tr("Wallhaven durchsuchen") + "…"
-                color: Colors.alpha(Colors.fgSurfaceVariant, 0.7)
-                font: whSearch.font
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+        onEscapePressed: section.host.close()
+        onSubmitted: modifiers => section.apply(!(modifiers & Qt.ShiftModifier))
+        onLeftPressed: whList.item?.moveBy(-1)
+        onRightPressed: whList.item?.moveBy(1)
+        onUpPressed: section.host.leaveFocus()
+        onDownPressed: section.host.leaveFocus()
+        onTabPressed: whList.item?.moveBy(1)
+        onKeyPressed: event => {
+            if (event.key === Qt.Key_W && (event.modifiers & Qt.ControlModifier)) {
+                section.host.toggle();
+                event.accepted = true;
             }
         }
 
+        // Kurzer Stand rechts neben dem Suchfeld; die leeren Zustaende
+        // (Suche, keine Treffer, Fehler) stehen gross im Karussellbereich
         Text {
             id: whStatus
 
-            anchors {
-                right: whChips.left
-                rightMargin: 14
-                verticalCenter: parent.verticalCenter
-            }
-            visible: !section.sortOpen
+            visible: text !== ""
             text: section.status
             font.family: Config.font
             font.pixelSize: 11
             color: section.wh.error !== "" ? Colors.error : Colors.fgSurfaceVariant
-        }
-
-        Row {
-            id: whChips
-
-            anchors {
-                right: parent.right
-                rightMargin: 14
-                verticalCenter: parent.verticalCenter
-            }
-            spacing: 2
-
-            Repeater {
-                model: section.sortings
-
-                delegate: Rectangle {
-                    id: sortChip
-
-                    required property var modelData
-
-                    readonly property bool selected: section.plugin.settings.sorting === sortChip.modelData.name
-
-                    visible: section.sortOpen || sortChip.selected
-                    implicitWidth: sortContent.implicitWidth + 18
-                    implicitHeight: 28
-                    radius: 8
-                    color: sortArea.containsMouse || !section.sortOpen ? Colors.alpha(Colors.fgSurface, 0.08) : "transparent"
-
-                    Row {
-                        id: sortContent
-
-                        anchors.centerIn: parent
-                        spacing: 2
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: sortChip.modelData.label
-                            font.family: Config.font
-                            font.pixelSize: 12
-                            color: section.sortOpen && sortChip.selected ? Colors.primary : Colors.fgSurface
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: !section.sortOpen
-                            text: "expand_more"
-                            font.family: "Material Symbols Outlined"
-                            font.pixelSize: 16
-                            color: Colors.fgSurfaceVariant
-                        }
-                    }
-
-                    MouseArea {
-                        id: sortArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (section.sortOpen)
-                                section.wh.setSorting(sortChip.modelData.name);
-                            section.sortOpen = !section.sortOpen;
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -275,26 +140,14 @@ Item {
         id: searchDelay
 
         interval: 500
-        onTriggered: section.wh.search(whSearch.text, false)
-    }
-
-    Rectangle {
-        id: whSeparator
-
-        anchors {
-            top: whRow.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: 1
-        color: Colors.alpha(Colors.outline, 0.2)
+        onTriggered: section.wh.search(whRow.text, false)
     }
 
     Item {
         id: whWrapper
 
         anchors {
-            top: whSeparator.bottom
+            top: whRow.bottom
             left: parent.left
             right: parent.right
         }
