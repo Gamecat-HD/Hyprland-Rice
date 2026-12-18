@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 
 import qs
 import qs.modules.services.config
@@ -13,8 +14,8 @@ import qs.modules.settings
 // Aufbau wie eine Gruppe im Einstellungsfenster (docs/settings-style.md):
 // Kopf (Titel, Duplizieren, Loeschen – Loeschen fragt im Kopf nach),
 // darunter Zeilen mit je einem Bedienelement (EditRow): Sichtbar, die
-// Optionen des Typs (Schalter bzw. Auswahlknopf), Groesse, Farbe/Akzent als
-// Farbtupfer, Monitor als Zweier-Segment.
+// Optionen des Typs (Schalter bzw. Auswahlknopf), Farbe/Akzent als
+// Farbtupfer, Monitor als Zweier-Segment (nur bei mehreren Monitoren).
 Rectangle {
     id: pop
 
@@ -23,22 +24,18 @@ Rectangle {
     // Wohin die Aenderungen gehen: Scenes (Desktop) oder LockLayout
     // (Sperrbildschirm) – beide haben patch/setOpt/duplicate/remove
     property var store: Scenes
-    // Zeile "Monitor" (nur der Desktop kennt Widgets je Monitor)
+    // Zeile "Monitor" (nur der Desktop kennt Widgets je Monitor, und nur
+    // sichtbar, wenn mehr als einer angeschlossen ist)
     property bool monitors: true
     // Auf einen Monitor festgelegt ("Nur <name>") statt auf beiden
     readonly property bool pinned: !!pop.widget?.monitor && pop.widget.monitor !== "*"
 
     readonly property var info: pop.widget ? DesktopWidgets.info(pop.widget.type) : null
-    readonly property real size: pop.widget?.size ?? 1
 
     // Rueckfrage "Wirklich loeschen?" im Kopf
     property bool confirmDelete: false
     // Offene Listen der Auswahlknoepfe in den Zeilen
     property int menusOpen: 0
-
-    function setSize(value: real): void {
-        pop.store.patch(pop.widget.id, { size: Number(Math.max(0.3, Math.min(8, value)).toFixed(3)) });
-    }
 
     // Anzeigename eines Auswahlwerts: uebersetzt und gross angefangen (wie
     // SettingsRow.optionLabel) – Werte sind Config-Schluessel ("mitte")
@@ -125,15 +122,15 @@ Rectangle {
 
                 EditButton {
                     visible: pop.confirmDelete
-                    text: I18n.tr("Löschen")
-                    danger: true
-                    onClicked: pop.store.remove(pop.widget.id)
+                    text: I18n.tr("Abbrechen")
+                    onClicked: pop.confirmDelete = false
                 }
 
                 EditButton {
                     visible: pop.confirmDelete
-                    text: I18n.tr("Abbrechen")
-                    onClicked: pop.confirmDelete = false
+                    text: I18n.tr("Löschen")
+                    danger: true
+                    onClicked: pop.store.remove(pop.widget.id)
                 }
             }
         }
@@ -184,41 +181,6 @@ Rectangle {
             }
         }
 
-        // ---- Groesse (auch: Griff an der Ecke, Tasten + / -) ----
-        EditRow {
-            label: I18n.tr("Größe")
-
-            EditButton {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "remove"
-                onClicked: pop.setSize(pop.size / 1.1)
-            }
-
-            // Klick auf den Wert: zurueck auf 100 %
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 50
-                horizontalAlignment: Text.AlignHCenter
-                text: Math.round(pop.size * 100) + " %"
-                color: Colors.fgSurface
-                font.family: Config.font
-                font.pixelSize: 12
-
-                HoverHandler {
-                    cursorShape: Qt.PointingHandCursor
-                }
-
-                TapHandler {
-                    onTapped: pop.setSize(1)
-                }
-            }
-
-            EditButton {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "add"
-                onClicked: pop.setSize(pop.size * 1.1)
-            }
-        }
 
         // ---- Farben ----
         Repeater {
@@ -285,7 +247,7 @@ Rectangle {
         // Genau einer an. Festgelegt heisst der zweite wie der Monitor des
         // Widgets – auch wenn es nur hierher ragt (halb links, halb rechts)
         EditRow {
-            visible: pop.monitors
+            visible: pop.monitors && Quickshell.screens.length > 1
             label: I18n.tr("Monitor")
 
             Rectangle {

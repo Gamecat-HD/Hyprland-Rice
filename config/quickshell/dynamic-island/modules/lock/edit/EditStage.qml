@@ -14,8 +14,8 @@ import qs.modules.services.media
 // rechts unten (LockEditBar.qml).
 //
 // Tasten: Pfeile verschieben das gewaehlte Element (Umschalt = grosse
-// Schritte), + / - aendern die Groesse, Entf loescht ein Widget bzw. blendet
-// Uhr/Karte aus und ein, Strg+Z / Strg+Umschalt+Z machen rueckgaengig / wieder
+// Schritte), + / - aendern die Groesse, Entf/Ruecktaste loescht ein Widget
+// bzw. blendet Uhr/Karte aus und ein, Strg+Z / Strg+Umschalt+Z machen rueckgaengig / wieder
 // her, Enter ist Fertig. Rechtsklick auf freie Flaeche: Widget an dieser
 // Stelle hinzufuegen.
 //
@@ -108,7 +108,7 @@ Item {
                 LockLayout.cancel();
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             LockLayout.done();
-        } else if (sel && event.key === Qt.Key_Delete) {
+        } else if (sel && (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace)) {
             stage.removeSelected();
         } else if (sel && event.key === Qt.Key_Left) {
             sel.nudge(-step, 0);
@@ -143,8 +143,8 @@ Item {
         onWidgetRevisionChanged: stage.handleRevision++
     }
 
-    // Drittel-Linien andeuten – kein Schleier: die Vorschau soll genau so
-    // aussehen wie nachher die Sperre. Die MouseArea nimmt jeden Druck an:
+    // Kein Schleier: die Vorschau soll genau so aussehen wie nachher die
+    // Sperre. Die MouseArea nimmt jeden Druck an:
     // nichts davon erreicht die Vorschau (Medien-Knoepfe, Fokus-Griff des
     // Sperrbildschirms). Die Griffe liegen darueber und holen sich das
     // Ziehen (DragHandler) von ihr.
@@ -177,31 +177,6 @@ Item {
             }
         }
 
-        Repeater {
-            model: [1 / 3, 1 / 2, 2 / 3]
-
-            Rectangle {
-                required property real modelData
-
-                x: Math.round(parent.width * modelData)
-                width: 1
-                height: parent.height
-                color: Colors.alpha("#ffffff", 0.07)
-            }
-        }
-
-        Repeater {
-            model: [1 / 3, 1 / 2, 2 / 3]
-
-            Rectangle {
-                required property real modelData
-
-                y: Math.round(parent.height * modelData)
-                height: 1
-                width: parent.width
-                color: Colors.alpha("#ffffff", 0.07)
-            }
-        }
     }
 
     // Hilfslinien beim Einrasten (setzt EditHandle waehrend des Ziehens)
@@ -311,6 +286,31 @@ Item {
             blocked: stage.overUi
             guideX: guideX
             guideY: guideY
+        }
+    }
+
+    // Stelle eines Rechtsklicks: hier landet das neue Widget (wie im
+    // Desktop-Editor)
+    Rectangle {
+        readonly property var at: LockLayout.adding ? LockLayout.addAt : null
+
+        visible: at !== null
+        z: 24
+        x: Math.round((at?.x ?? 0) * stage.width - width / 2)
+        y: Math.round((at?.y ?? 0) * stage.height - height / 2)
+        width: 22
+        height: 22
+        radius: 11
+        color: Colors.alpha(Colors.primary, 0.25)
+        border.width: 2
+        border.color: Colors.primary
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 6
+            height: 6
+            radius: 3
+            color: Colors.primary
         }
     }
 

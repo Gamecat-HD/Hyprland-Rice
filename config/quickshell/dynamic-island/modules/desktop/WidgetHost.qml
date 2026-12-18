@@ -258,16 +258,17 @@ Item {
         border.color: host.selected || host.matchedAxis !== "" ? Colors.primary
                     : Colors.alpha("#ffffff", hoverArea.hovered ? 0.6 : 0.3)
 
-        // Typ als kleines Etikett oben links (nicht, wenn das Feld dort andockt)
+        // Typ als kleines Etikett oben links: nur beim Ueberfahren eines nicht
+        // gewaehlten Widgets und beim Skalieren (nicht, wenn das Feld dort andockt)
         Rectangle {
-            visible: (host.selected || hoverArea.hovered || host.matchedAxis !== "")
+            visible: (host.resizing || (hoverArea.hovered && !host.selected))
                      && !(options.item && options.item.flushAbove)
             x: 10
             y: -height / 2
             width: label.implicitWidth + 12
             height: 18
             radius: 9
-            color: host.selected || host.matchedAxis !== "" ? Colors.primary : Colors.alpha("#000000", 0.6)
+            color: host.selected ? Colors.primary : Colors.alpha("#000000", 0.6)
 
             Text {
                 id: label
@@ -275,14 +276,11 @@ Item {
                 readonly property string title: I18n.tr(host.info?.title ?? host.widget?.type ?? "")
 
                 anchors.centerIn: parent
-                // Beim Skalieren: Groesse in Prozent, eingerastet auch woran
-                text: host.matchedAxis !== "" ? (host.matchedAxis === "breite" ? I18n.tr("%1 · gleiche Breite") : I18n.tr("%1 · gleiche Höhe")).arg(label.title)
-                    : !host.resizing ? label.title
-                    : `${label.title} · ${Math.round(host.liveSize * 100)} %`
-                      + (host.sizeMatch ? (host.sizeMatch.axis === "breite" ? I18n.tr(" · Breite wie %1") : I18n.tr(" · Höhe wie %1")).arg(I18n.tr(host.sizeMatch.title)) : "")
-                color: host.selected || host.matchedAxis !== "" ? Colors.fgPrimary : "#ffffff"
+                // Beim Skalieren: Groesse in Prozent
+                text: host.resizing ? `${label.title} · ${Math.round(host.liveSize * 100)} %` : label.title
+                color: host.selected ? Colors.fgPrimary : "#ffffff"
                 font.family: Config.font
-                font.pixelSize: 10
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
         }
