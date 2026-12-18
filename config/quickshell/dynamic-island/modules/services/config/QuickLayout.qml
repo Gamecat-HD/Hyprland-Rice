@@ -201,11 +201,41 @@ Singleton {
         return rows.filter(r => r.length > 0).map(r => r.map(t => `${t.id}:${t.span}`).join(","));
     }
 
+    // Eintraege mit (noch) unbekannter ID: Kachel eines ausgeschalteten
+    // Plugins, oder Plugins sind noch nicht geladen. parse() zeigt sie nicht,
+    // save() schreibt sie aber an ihre alte Stelle zurueck – sonst landete
+    // die Kachel nach dem Wiedereinschalten dauerhaft unter "ausgeblendet".
+    // Je Eintrag { line, pos, text }: Zeile und Position in der Datei.
+    function orphans(list: var): var {
+        const out = [];
+        const seen = new Set();
+        for (let line = 0; line < list.length; line++) {
+            const parts = String(list[line]).split(",");
+            for (let pos = 0; pos < parts.length; pos++) {
+                const id = (parts[pos].split(":")[0] ?? "").trim();
+                if (id === "" || id === root.gap || root.tiles[id] || seen.has(id))
+                    continue;
+                seen.add(id);
+                out.push({ line, pos, text: parts[pos].trim() });
+            }
+        }
+        return out;
+    }
+
     function save(rows: var): void {
         const clean = rows.map(r => root.tidy(r)).filter(r => r.length > 0);
         root.rows = clean;
         saveGuard.restart();
-        Config.set("quick", "rows", root.serialise(clean));
+        // Platzhalter aus dem bisherigen Stand wieder einsetzen (Zeile und
+        // Position nur ungefaehr – parse() teilt zu volle Reihen ohnehin auf)
+        const lines = root.serialise(clean).map(l => l.split(","));
+        for (const o of root.orphans(Config.quick.rows)) {
+            if (o.line < lines.length)
+                lines[o.line].splice(Math.min(o.pos, lines[o.line].length), 0, o.text);
+            else
+                lines.push([o.text]);
+        }
+        Config.set("quick", "rows", lines.map(l => l.join(",")));
     }
 
     function copy(): var {

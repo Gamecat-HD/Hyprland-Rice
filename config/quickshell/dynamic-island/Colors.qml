@@ -45,6 +45,10 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root.loadScheme(text())
+        // Geloescht (oder unlesbar): zurueck auf das Theme statt die alten
+        // Farben zu behalten. Kaputtes JSON behaelt sie dagegen (loadScheme) –
+        // das ist meist nur die halb geschriebene Datei beim Wallpaperwechsel
+        onLoadFailed: root.scheme = ({})
     }
 
     function loadScheme(data: string): void {
@@ -77,7 +81,7 @@ Singleton {
     // Rollen-Auflösung: Vorschau schlaegt dynamisch, dynamisch schlaegt Theme
     function pick(key: string, fallback: color): color {
         const colours = root.showPreview && root.previewScheme.colours ? root.previewScheme.colours
-                                                                       : root.scheme.colours;
+                                                                       : root.useDynamic ? root.scheme.colours : null;
         const c = colours ? colours[key] : null;
         return c ? ("#" + c) : fallback;
     }

@@ -39,6 +39,21 @@ Singleton {
     readonly property alias battery: adapter.battery
     readonly property alias system: adapter.system
     readonly property alias login: adapter.login
+    // Nur Anker-Gruppen der Editoren – ohne Alias fiele set()/get() durch
+    readonly property alias network: adapter.network
+    readonly property alias keybinds: adapter.keybinds
+    readonly property alias monitors: adapter.monitors
+    readonly property alias account: adapter.account
+    readonly property alias users: adapter.users
+
+    // Leer = alles gut. Sonst die Fehlermeldung zu shell.json (kaputtes JSON,
+    // keine Leserechte). Solange gesetzt, schreibt save() nichts: sonst
+    // ersetzten die Vorgaben plus die eine Aenderung die ganze Datei
+    property string fileError: ""
+    // Erst nach dem ersten Lesen (oder "Datei fehlt") schreiben: das
+    // loaded-Signal kommt nachgereicht, bis dahin weiss save() nicht, ob die
+    // Datei kaputt ist
+    property bool fileLoaded: false
 
     // Schrift fuer alle Texte der Shell (Icons behalten Material Symbols)
     readonly property string font: adapter.appearance.font
@@ -72,11 +87,13 @@ Singleton {
             title: "Workspaces je Monitor",
             min: 1, max: 10, step: 1, requires: "bar.workspaces"
         },
-        "bar.stats": { title: "System-Pille", group: "Module" },
-        "bar.tray": { title: "Systemtray", group: "Module" },
-        "bar.settings": { title: "Settings-Karte", group: "Module" },
-        "bar.media": { title: "Medien-Karte", group: "Module" },
-        "bar.notifications": { title: "Benachrichtigungen", group: "Module" },
+        // Die Pillen gibt es nur im Insel-Layout (Bar.qml baut sie im
+        // Notch-Layout gar nicht) – dort waeren die Schalter wirkungslos
+        "bar.stats": { title: "System-Pille", group: "Module", requires: { "appearance.layout": "insel" } },
+        "bar.tray": { title: "Systemtray", group: "Module", requires: { "appearance.layout": "insel" } },
+        "bar.settings": { title: "Settings-Karte", group: "Module", requires: { "appearance.layout": "insel" } },
+        "bar.media": { title: "Medien-Karte", group: "Module", requires: { "appearance.layout": "insel" } },
+        "bar.notifications": { title: "Benachrichtigungen", group: "Module", requires: { "appearance.layout": "insel" } },
         // Akku-Zeilen stehen auf der Seite "Akku" (meta.page), gespeichert
         // bleiben sie unter bar/notch
         "bar.battery": { title: "Akkuanzeige", group: "Anzeige", page: "battery" },
@@ -295,7 +312,8 @@ Singleton {
         "vpn.custom": { hidden: true },
         "notifications.peekSeconds": {
             title: "Anzeigedauer",
-            min: 2, max: 15, step: 1, unit: "s", requires: "bar.notifications"
+            // NotificationPill gibt es nur im Insel-Layout
+            min: 2, max: 15, step: 1, unit: "s", requires: { "appearance.layout": "insel", "bar.notifications": true }
         },
         // Sprache der Oberflaeche (I18n.qml). `labels` zeigt statt des Werts
         // einen Namen – Sprachnamen stehen immer in ihrer eigenen Sprache
@@ -485,10 +503,13 @@ Singleton {
                 const v = group[key];
                 if (key === "objectName" || typeof v === "function")
                     continue;
-                // Listen (list<string>) kopieren, andere Objekte ueberspringen
+                // Listen (list<string>) kopieren, einfache JS-Objekte (var,
+                // z. B. lock.layout) tief kopieren, QObjects ueberspringen
                 if (typeof v === "object" && v !== null) {
                     if (v.length !== undefined)
                         out[section][key] = Array.prototype.slice.call(v);
+                    else if (typeof v.objectName !== "string")
+                        out[section][key] = JSON.parse(JSON.stringify(v));
                     continue;
                 }
                 out[section][key] = v;
@@ -509,8 +530,14 @@ Singleton {
     function reset(section: string, key: string): void {
         const d = root.defaults[section]?.[key];
         if (d !== undefined)
-            root.set(section, key, d);
+            root.set(section, key, typeof d === "object" && d !== null ? JSON.parse(JSON.stringify(d)) : d);
     }
+
+    // Was der Nutzer angelegt hat, keine Einstellung: "Alles zuruecksetzen"
+    // laesst das stehen (eigene VPN-Anbieter samt Befehlen, Liste der
+    // automatisch verbundenen Bluetooth-Geraete, Widgets/Anordnung des
+    // Sperrbildschirms). Die Kachel-Anordnung (quick.rows) geht mit zurueck.
+    readonly property var userData: ["vpn.custom", "bluetooth.autoConnect", "lock.layout"]
 
     function resetAll(): void {
         const next = {};
@@ -520,7 +547,11 @@ Singleton {
                 continue;
             next[section] = Object.assign({}, root.raw[section] ?? {});
             for (const key in root.defaults[section]) {
-                target[key] = root.defaults[section][key];
+                if (root.userData.includes(`${section}.${key}`))
+                    continue;
+                // Kopie: sonst teilten sich Adapter und `defaults` ein Objekt
+                const d = root.defaults[section][key];
+                target[key] = typeof d === "object" && d !== null ? JSON.parse(JSON.stringify(d)) : d;
                 next[section][key] = root.defaults[section][key];
             }
         }
@@ -546,7 +577,30 @@ Singleton {
 
     function save(): void {
         saveDelay.stop();
+        if (!root.fileLoaded || root.fileError !== "") {
+            console.warn(`Config: ${root.path} nicht geschrieben – Datei ist nicht lesbar (${root.fileError || "noch nicht geladen"}). Erst die Datei reparieren.`);
+            return;
+        }
+        saveGuard.restart();
         file.writeAdapter();
+    }
+
+    // Nach dem eigenen Schreiben meldet der Watcher kurz noch den alten
+    // Dateistand (siehe QuickLayout.qml) – der wuerde Adapter und `raw` kurz
+    // zurueckdrehen. Waehrend der Sperre nur merken und danach einmal lesen:
+    // dann steht der neue Stand (oder eine echte Fremdaenderung) in der Datei.
+    property bool reloadPending: false
+
+    Timer {
+        id: saveGuard
+
+        interval: 400
+        onTriggered: {
+            if (root.reloadPending) {
+                root.reloadPending = false;
+                file.reload();
+            }
+        }
     }
 
     // Schieberegler rufen set() bei jedem Rasterschritt – sofort schreiben
@@ -560,7 +614,7 @@ Singleton {
         onTriggered: root.save()
     }
 
-    Component.onDestruction: if (saveDelay.running) file.writeAdapter()
+    Component.onDestruction: if (saveDelay.running && root.fileLoaded && root.fileError === "") file.writeAdapter()
 
     // Schluessel sortiert serialisieren: die Datei kommt alphabetisch zurueck,
     // `raw` in Einfuege-Reihenfolge – fuer den Vergleich in reread()
@@ -575,8 +629,10 @@ Singleton {
     // Wert setzen, ohne den Namen fest zu verdrahten
     function set(section: string, key: string, value: var): void {
         const target = root[section];
-        if (!target)
+        if (!target || typeof target !== "object") {
+            console.warn(`Config.set: unbekannte Gruppe "${section}" (${section}.${key}) – nichts gespeichert`);
             return;
+        }
         target[key] = value;
 
         // FileView writes asynchronously. Reflect the new value immediately
@@ -619,14 +675,47 @@ Singleton {
         return false;
     }
 
+    // Leere Datei (0 Bytes/nur Leerraum, z. B. Absturz mitten im Schreiben)
+    // gilt wie "Datei fehlt": anlegen statt sperren. Vorher einmal kurz
+    // nachsehen – ein Editor oder `>` kuerzt erst und schreibt dann.
+    property int emptyTries: 0
+
+    Timer {
+        id: emptyRetry
+
+        interval: 500
+        onTriggered: file.reload()
+    }
+
     function reread(): void {
+        if (file.text().trim() === "") {
+            if (root.emptyTries++ < 1) {
+                emptyRetry.restart();
+                return;
+            }
+            root.emptyTries = 0;
+            console.warn(`Config: ${root.path} ist leer – wird neu angelegt`);
+            root.fileError = "";
+            root.fileLoaded = true;
+            root.save();
+            return;
+        }
+        root.emptyTries = 0;
         let parsed;
         try {
             parsed = JSON.parse(file.text());
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+                throw new Error("kein JSON-Objekt");
         } catch (e) {
-            // Halb geschriebene Datei o.ae. – beim naechsten Mal wieder
+            // Kaputt (oder halb geschrieben): nicht mit den Vorgaben
+            // ueberschreiben. Schreiben sperren, bis ein Lesen wieder klappt
+            // (naechstes Watcher-Signal, z. B. nach dem Reparieren von Hand)
+            root.fileError = String(e?.message ?? e);
+            console.warn(`Config: ${root.path} unlesbar (${root.fileError}) – Schreiben gesperrt, bis die Datei wieder gueltig ist`);
             return;
         }
+        root.fileError = "";
+        root.fileLoaded = true;
         // Meist ist das nur das Echo des eigenen Schreibens: dann `raw` nicht
         // neu setzen, sonst baut z.B. das Einstellungs-Fenster jede Zeile neu
         if (root.canonical(parsed) !== root.canonical(root.raw))
@@ -635,7 +724,7 @@ Singleton {
         if (!root.normalised) {
             root.normalised = true;
             if (root.missingKeys())
-                file.writeAdapter();
+                root.save();
         }
     }
 
@@ -652,11 +741,23 @@ Singleton {
         // Beim allerersten Start gibt es die Datei noch nicht – das ist kein
         // Fehler, den man melden muesste (angelegt wird sie unten)
         printErrors: false
-        onFileChanged: reload()
-        // Beim ersten Start gibt es die Datei noch nicht – dann einmal anlegen
+        onFileChanged: {
+            if (saveGuard.running)
+                root.reloadPending = true;
+            else
+                reload();
+        }
+        // Beim ersten Start gibt es die Datei noch nicht – dann einmal anlegen.
+        // Jeder andere Fehler (z. B. keine Leserechte) sperrt das Schreiben
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                file.writeAdapter();
+            if (error === FileViewError.FileNotFound) {
+                root.fileError = "";
+                root.fileLoaded = true;
+                root.save();
+            } else {
+                root.fileError = `FileViewError ${error}`;
+                console.warn(`Config: ${root.path} nicht lesbar (${root.fileError}) – Schreiben gesperrt`);
+            }
         }
 
         adapter: JsonAdapter {

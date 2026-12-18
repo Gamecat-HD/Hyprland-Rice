@@ -312,7 +312,10 @@ Scope {
         // War die alte Gruppe per `enabled: false` aus, bleibt das Plugin aus
         if (old.enabled === false && next.enabled[root.pluginId] === undefined)
             next.enabled[root.pluginId] = false;
-        Plugins.commit(next);
+        // plugins.json gesperrt (kaputt): shell.json nicht anfassen, sonst
+        // waeren die alten Werte weg, ohne angekommen zu sein
+        if (!Plugins.commit(next))
+            return;
         // Die alte Gruppe aus shell.json werfen: writeAdapter schreibt nur,
         // was Config noch kennt
         Config.save();
