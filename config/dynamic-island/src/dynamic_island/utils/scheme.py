@@ -14,6 +14,7 @@ class Scheme:
     _mode: str
     _variant: str
     _colours: dict[str, str]
+    _mode_pinned: bool
     notify: bool
 
     def __init__(self, scheme_json: dict[str, Any] | None) -> None:
@@ -23,12 +24,14 @@ class Scheme:
             self._mode = "dark"
             self._variant = "tonalspot"
             self._colours = read_colours_from_file(self.get_colours_path())
+            self._mode_pinned = False
         else:
             self._name = scheme_json["name"]
             self._flavour = scheme_json["flavour"]
             self._mode = scheme_json["mode"]
             self._variant = scheme_json["variant"]
             self._colours = scheme_json["colours"]
+            self._mode_pinned = bool(scheme_json.get("modePinned", False))
         self.notify = False
         self._batch_depth = 0
         self._dirty = False
@@ -54,6 +57,7 @@ class Scheme:
             raise ValueError(f"Invalid scheme name: {name}")
 
         self._name = name
+        self._mode_pinned = False
         self._check_flavour()
         self._check_mode()
         self.update_colours()
@@ -116,6 +120,23 @@ class Scheme:
         self._variant = variant
         self.update_colours()
 
+    # Explizit gewaehlter Modus fuer das dynamische Schema: Smart darf ihn bei
+    # Wallpaperwechseln nicht mehr ueberschreiben
+    @property
+    def mode_pinned(self) -> bool:
+        return self._mode_pinned
+
+    @mode_pinned.setter
+    def mode_pinned(self, pinned: bool) -> None:
+        pinned = bool(pinned)
+        if pinned == self._mode_pinned:
+            return
+        self._mode_pinned = pinned
+        if self._batch_depth > 0:
+            self._dirty = True
+        else:
+            self.save()
+
     @property
     def colours(self) -> dict[str, str]:
         return self._colours
@@ -163,6 +184,7 @@ class Scheme:
                 "name": self.name,
                 "flavour": self.flavour,
                 "mode": self.mode,
+                "modePinned": self.mode_pinned,
                 "variant": self.variant,
                 "colours": self.colours,
             },
@@ -172,6 +194,7 @@ class Scheme:
         self._name = random.choice(get_scheme_names())
         self._flavour = random.choice(get_scheme_flavours(self.name))
         self._mode = random.choice(get_scheme_modes(self.name, self.flavour))
+        self._mode_pinned = False
         self.update_colours()
 
     def update_colours(self) -> None:

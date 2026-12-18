@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.services.config
 import qs.modules.services.theme
+import qs.modules.services.wallpaper
 import qs.modules.settings
 
 import qs
@@ -41,8 +42,12 @@ Item {
     readonly property int columns: Math.max(2, Math.floor((page.contentWidth + page.gap) / (150 + page.gap)))
     readonly property real cellWidth: Math.floor((page.contentWidth - (page.columns - 1) * page.gap) / page.columns)
 
+    // mode === "": Modus beibehalten, also nicht neu explizit gewaehlt
     function applyDynamic(flavour: string, mode: string): void {
-        Themes.apply({ name: "dynamic", flavour, mode });
+        const entry = { name: "dynamic", flavour };
+        if (mode !== "")
+            entry.mode = mode;
+        Themes.apply(entry);
     }
 
     Component.onCompleted: Themes.ensureLoaded()
@@ -134,7 +139,7 @@ Item {
                     entry: ({ mode: page.dynMode, background: "", primary: "", secondary: "", tertiary: "" })
                     title: I18n.tr("Dynamisch")
                     current: page.dynamicCurrent
-                    onClicked: page.applyDynamic(page.dynFlavour, page.dynMode)
+                    onClicked: page.applyDynamic(page.dynFlavour, "")
                 }
 
                 Column {
@@ -150,16 +155,26 @@ Item {
                         label: I18n.tr("Stil")
                         // Die Varianten wirken nur auf das dynamische Schema
                         enabled: page.dynamicCurrent
-                        options: Themes.variants.map(v => v.name)
-                        current: Themes.currentVariant
-                        onPicked: v => Themes.setVariant(v)
+                        options: ["auto"].concat(Themes.variants.map(v => v.name))
+                        current: Wallpapers.variantFor(Wallpapers.actualCurrent) || "auto"
+                        labelOf: v => v === "auto" ? I18n.tr("Automatisch (je Wallpaper)") : v
+                        // Stil gilt fuers aktuelle Bild (wie im Wallpaper-Menue),
+                        // sonst zeigte `current` gleich wieder "Automatisch"
+                        onPicked: v => {
+                            if (Wallpapers.actualCurrent !== "")
+                                Wallpapers.setVariant(Wallpapers.actualCurrent, v);
+                            else if (v !== "auto")
+                                Themes.setVariant(v);
+                        }
                     }
 
                     ColorsOption {
                         label: I18n.tr("Modus")
-                        options: ["dark", "light"]
-                        current: page.dynMode
-                        labelOf: v => v === "light" ? I18n.tr("Hell") : I18n.tr("Dunkel")
+                        // "Automatisch" loest einen festgelegten Modus, Smart
+                        // waehlt ihn dann wieder je Wallpaper (scheme set --mode auto)
+                        options: ["auto", "dark", "light"]
+                        current: page.dynamicCurrent && !Themes.currentModePinned ? "auto" : page.dynMode
+                        labelOf: v => v === "auto" ? I18n.tr("Automatisch") : v === "light" ? I18n.tr("Hell") : I18n.tr("Dunkel")
                         onPicked: v => page.applyDynamic(page.dynFlavour, v)
                     }
 
@@ -168,7 +183,7 @@ Item {
                         options: ["default", "hard"]
                         current: page.dynFlavour
                         labelOf: v => v === "hard" ? I18n.tr("Dunkler") : I18n.tr("Standard")
-                        onPicked: v => page.applyDynamic(v, page.dynMode)
+                        onPicked: v => page.applyDynamic(v, "")
                     }
                 }
             }

@@ -67,7 +67,12 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     set_parser.add_argument("-r", "--random", action="store_true", help="switch to a random scheme")
     set_parser.add_argument("-n", "--name", choices=get_scheme_names(), help="the name of the scheme to switch to")
     set_parser.add_argument("-f", "--flavour", help="the flavour to switch to")
-    set_parser.add_argument("-m", "--mode", choices=["dark", "light"], help="the mode to switch to")
+    set_parser.add_argument(
+        "-m",
+        "--mode",
+        choices=["dark", "light", "auto"],
+        help="the mode to switch to ('auto': dynamic scheme picks it from the wallpaper again)",
+    )
     set_parser.add_argument("-v", "--variant", choices=scheme_variants, help="the variant to switch to")
 
     # Create parser for screenshot opts

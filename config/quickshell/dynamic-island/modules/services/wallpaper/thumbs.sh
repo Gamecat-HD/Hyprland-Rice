@@ -55,7 +55,7 @@ while IFS= read -r -d '' rel; do
         missing+=("$rel")
     fi
 done < <(find . -type f -not -path '*/.*' \
-    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.jxl' -o -iname '*.gif' \) \
+    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.gif' \) \
     -printf '%P\0')
 
 ((${#missing[@]})) || exit 0

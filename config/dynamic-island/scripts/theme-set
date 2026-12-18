@@ -1,54 +1,48 @@
 #!/usr/bin/env bash
-# theme-set [name] — schaltet das Farbtheme für Quickshell (dynamic-island) und Hyprland um.
-# Themes: ~/.config/quickshell/dynamic-island/themes/<name>.json
+# theme-set — duenner Wrapper um `dynamic-island scheme set`.
+# Schreibt scheme.json; Shell und Hyprland folgen ueber ihre Watcher.
 set -euo pipefail
 
-THEMES="$HOME/.config/quickshell/dynamic-island/themes"
-HYPR_SCHEME="$HOME/.config/hypr/scheme/current.lua"
+usage() {
+    cat <<'EOF'
+theme-set — Farbtheme der Shell (dynamic-island) und Hyprland umschalten.
 
-if [[ $# -lt 1 ]]; then
-    cur=$(cat "$THEMES/current" 2>/dev/null || echo "-")
-    echo "Verfügbare Themes (aktiv: $cur):"
-    for f in "$THEMES"/*.json; do echo "  $(basename "${f%.json}")"; done
+Aufruf:
+  theme-set <schema> [--flavour F] [--mode M] [--variant V]
+  theme-set [Optionen von `scheme set`]   z.B. --random, --mode light
+  theme-set                               verfuegbare Schemata
+  theme-set --help
+
+Beispiele:
+  theme-set catppuccin --flavour mocha --mode dark
+  theme-set --name nord --mode dark
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
     exit 0
 fi
 
-name="$1"
-file="$THEMES/$name.json"
-[[ -f "$file" ]] || { echo "Theme '$name' nicht gefunden: $file" >&2; exit 1; }
+if [[ -x "$HOME/.local/bin/dynamic-island" ]]; then
+    cli="$HOME/.local/bin/dynamic-island"
+elif command -v dynamic-island >/dev/null 2>&1; then
+    cli="$(command -v dynamic-island)"
+else
+    echo "theme-set: dynamic-island nicht gefunden" >&2
+    exit 127
+fi
 
-# 1) Shell: folgt live über FileView.watchChanges
-printf '%s' "$name" > "$THEMES/current"
-
-# 2) Hyprland: Material-Keys aus dem JSON ableiten
-python3 - "$file" "$HYPR_SCHEME" "$name" <<'PY'
-import json, sys
-src, dst, name = sys.argv[1:4]
-t = json.load(open(src))
-h = lambda k: t[k].lstrip('#').upper()
-keys = {
-    "background": "background", "onBackground": "fgBackground",
-    "surface": "surface", "surfaceDim": "background", "surfaceBright": "surfaceBright",
-    "surfaceContainerLowest": "background", "surfaceContainerLow": "surface",
-    "surfaceContainer": "surfaceContainer", "surfaceContainerHigh": "surfaceBright",
-    "surfaceContainerHighest": "surfaceBright",
-    "onSurface": "fgBackground", "surfaceVariant": "surfaceBright", "onSurfaceVariant": "fgSurfaceVariant",
-    "outline": "outline", "outlineVariant": "surfaceBright",
-    "primary": "primary", "onPrimary": "fgPrimary", "primaryContainer": "primaryDim",
-    "onPrimaryContainer": "fgBackground", "inversePrimary": "primaryDim",
-    "secondary": "secondary", "onSecondary": "fgSecondary",
-    "tertiary": "tertiary", "onTertiary": "fgTertiary",
-    "error": "error", "onError": "fgError",
-    "inverseSurface": "fgBackground", "inverseOnSurface": "background",
-    "scrim": "background", "shadow": "background",
-}
-lines = [f"-- generiert von theme-set aus themes/{name}.json – nicht von Hand editieren"]
-lines.append("return {")
-for k, v in keys.items():
-    lines.append(f'    {k:<24}= "{h(v)}",')
-lines.append("}")
-open(dst, "w").write("\n".join(lines) + "\n")
-PY
-
-hyprctl reload >/dev/null
-echo "Theme '$name' aktiv (Shell + Hyprland)."
+case "${1:-}" in
+    "")
+        exec "$cli" scheme list --names
+        ;;
+    -*)
+        exec "$cli" scheme set "$@"
+        ;;
+    *)
+        name="$1"
+        shift
+        exec "$cli" scheme set --name "$name" "$@"
+        ;;
+esac

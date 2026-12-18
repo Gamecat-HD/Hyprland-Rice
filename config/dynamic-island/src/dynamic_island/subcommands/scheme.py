@@ -10,7 +10,7 @@ from dynamic_island.utils.scheme import (
     scheme_variants,
 )
 from dynamic_island.utils.theme import apply_colours
-from dynamic_island.utils.wallpaper import get_wallpaper, set_wall_variant
+from dynamic_island.utils.wallpaper import get_smart_mode, get_wallpaper, set_wall_variant
 
 
 class Set:
@@ -34,8 +34,16 @@ class Set:
                     scheme.name = self.args.name
                 if self.args.flavour:
                     scheme.flavour = self.args.flavour
-                if self.args.mode:
+                if self.args.mode == "auto":
+                    # Festgelegten Modus loesen: Smart bestimmt ihn wieder,
+                    # gleich jetzt fuer das aktuelle Wallpaper
+                    scheme.mode_pinned = False
+                    if scheme.name == "dynamic" and (wall := get_wallpaper()):
+                        scheme.mode = get_smart_mode(wall)
+                elif self.args.mode:
                     scheme.mode = self.args.mode
+                    # Explizite Moduswahl beim dynamischen Schema merken
+                    scheme.mode_pinned = scheme.name == "dynamic"
                 if self.args.variant:
                     scheme.variant = self.args.variant
             apply_colours(scheme.colours, scheme.mode)
