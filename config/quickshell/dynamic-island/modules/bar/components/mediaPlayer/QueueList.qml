@@ -7,8 +7,8 @@ import qs.modules.services.media
 import qs
 import "../wheel.js" as Wheel
 
-// Die aufgeklappte Warteschlange: alle weiteren Titel nach "Als Naechstes"
-// (MediaQueue.next ab Index 1) als kompakte Zeilen mit Positionsnummer.
+// Die aufgeklappte Warteschlange: alle weiteren Titel nach dem naechsten
+// Titel (MediaQueue.next ab Index 1) als kompakte Zeilen mit Positionsnummer.
 // Hoechstens `maxRows` Zeilen sind zu sehen, darueber hinaus scrollt die
 // Liste (Mausrad gleitet, Touchpad geht direkt – wie NotificationsPanel).
 // Ein Klick springt zu dem Titel (MediaQueue.skipTo).
@@ -25,7 +25,7 @@ ListView {
     readonly property int extra: Math.max(0, MediaQueue.next.length - 1)
     readonly property real wantedHeight: Math.min(list.maxRows, list.extra) * (list.rowHeight + list.spacing)
 
-    // Ab Index 1: der erste steht schon als "Als Naechstes" darueber
+    // Ab Index 1: der erste steht schon als naechster Titel darueber
     model: ScriptModel {
         values: MediaQueue.next.slice(1)
     }
