@@ -6,6 +6,7 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.hypr
 import qs.modules.settings.keybinds
+import qs.modules.settings.system
 import "keybinds/KeyLayout.js" as Layout
 
 // Einstellungsseite Tastenkürzel (Config.meta editor "keybinds").
@@ -13,8 +14,10 @@ import "keybinds/KeyLayout.js" as Layout
 // Oben die Tastatur-Vorschau: sie zeigt je Ebene (Modifier-Maske, Klick auf
 // Super/Strg/Alt/Shift schaltet) was auf jeder Taste liegt; die Tasten des
 // gewaehlten Befehls leuchten. Darunter links die Liste aller Befehle (Suche,
-// Filter), rechts der gewaehlte Befehl mit seinen Kombinationen und den
-// Knoepfen zum Neu-Belegen, An/Aus, Zuruecksetzen, Entfernen.
+// Filter), rechts der gewaehlte Befehl mit seinen Kombinationen: „Neu
+// aufnehmen“ als Knopf, alles andere (Auf Tastatur wählen, weitere Taste,
+// An/Aus, Zuruecksetzen, Loeschen …) im ⋮ – dasselbe Menue wie der Rechtsklick
+// (menuRows).
 //
 // Zwei Wege zu einer neuen Belegung: Aufnehmen (KeyCapture, Hyprland steht
 // solange in einer leeren Submap, Esc bricht ab) oder "Auf Tastatur wählen"
@@ -211,19 +214,24 @@ Item {
             Quickshell.execDetached(["wl-copy", text]);
     }
 
-    // Zeilen fuer einen Befehl und (optional) eine seiner Kombinationen
-    function menuRows(command: var, combo: var): var {
+    // Zeilen fuer einen Befehl und (optional) eine seiner Kombinationen.
+    // scope: "all" (Rechtsklick), "head" (⋮ im Detail-Kopf: ohne „Neu
+    // aufnehmen“, das steht dort als Knopf), "combo" (⋮ einer weiteren
+    // Kombination: nur, was diese Kombination betrifft)
+    function menuRows(command: var, combo: var, scope: string): var {
         const rows = [];
         const title = I18n.tr(command.title);
-        if (command.runnable)
-            rows.push({ title: I18n.tr("Ausführen"), icon: "play_arrow", action: () => HyprBinds.runCommand(command) });
+        const whole = scope !== "combo";
         if (combo && combo.editable) {
-            rows.push({ title: I18n.tr("Neu aufnehmen"), icon: "radio_button_checked", action: () => capture.start("set", combo.ref, title, null) });
+            if (scope !== "head")
+                rows.push({ title: I18n.tr("Neu aufnehmen"), icon: "radio_button_checked", action: () => capture.start("set", combo.ref, title, null) });
             rows.push({ title: I18n.tr("Auf Tastatur wählen"), icon: "ads_click", action: () => editor.startPick("set", combo.ref, title, null) });
         }
         const config = command.combos.find(c => c.source === "config") ?? null;
-        if (config && config.editable)
+        if (whole && config && config.editable) {
             rows.push({ title: I18n.tr("Weitere Taste aufnehmen"), icon: "add", action: () => capture.start("extra", config.ref, title, null) });
+            rows.push({ title: I18n.tr("Weitere Taste auf Tastatur wählen"), icon: "ads_click", action: () => editor.startPick("extra", config.ref, title, null) });
+        }
         if (combo && combo.editable)
             rows.push({
                 title: combo.disabled ? I18n.tr("Einschalten") : I18n.tr("Ausschalten"),
@@ -231,34 +239,36 @@ Item {
                 action: () => {
                     if (combo.disabled)
                         detail.actionError = HyprBinds.enableChecked(combo.ref);
-                    else
+                    else {
                         Keybinds.setDisabled(combo.ref, true);
+                        detail.actionError = "";
+                    }
                 }
             });
         if (combo && (combo.changed || combo.disabled) && (combo.source === "config" || combo.source === "plugin"))
             rows.push({ title: I18n.tr("Zurücksetzen"), icon: "undo", action: () => detail.actionError = HyprBinds.resetChecked(combo.ref) });
-        if (command.source === "custom") {
+        if (whole && command.source === "custom") {
             const ref = command.combos.find(c => c.source === "custom")?.ref ?? "";
             if (ref !== "")
                 rows.push({ title: I18n.tr("Kürzel löschen"), icon: "delete", danger: true, confirm: true, action: () => Keybinds.removeCustom(ref) });
         }
         if (combo && combo.source === "extra")
             rows.push({ title: I18n.tr("Zusatztaste löschen"), icon: "delete", danger: true, confirm: true, action: () => Keybinds.removeCustom(combo.ref) });
-        const origin = config ? HyprBinds.originOf(config.ref) : null;
+        const origin = whole && config ? HyprBinds.originOf(config.ref) : null;
         if (origin)
             rows.push({ title: I18n.tr("In Config öffnen"), icon: "open_in_new", action: () => Quickshell.execDetached(["kitty", "-e", "nvim", "+" + origin.line, origin.file]) });
-        const action = HyprBinds.actionOf(command);
+        const action = whole ? HyprBinds.actionOf(command) : null;
         if (action && action.text)
             rows.push({ title: I18n.tr("Befehl kopieren"), icon: "content_copy", action: () => editor.copyText(action.text) });
         return rows;
     }
 
     // Menue an einer Stelle des Overlays oeffnen; waehlt den Befehl mit aus
-    function openContextMenu(command: var, combo: var, x: real, y: real): void {
+    function openContextMenu(command: var, combo: var, x: real, y: real, scope: string): void {
         if (capture.active || !command)
             return;
         editor.select(command.id, true);
-        const rows = editor.menuRows(command, combo);
+        const rows = editor.menuRows(command, combo, scope || "all");
         if (rows.length === 0)
             return;
         menu.rows = rows;
@@ -406,7 +416,8 @@ Item {
                 }
             }
 
-            // Anleitung – oder der Fehler an ihrer Stelle; laeuft nie unter den Knopf
+            // Was gerade belegt wird – oder der Fehler an seiner Stelle; laeuft
+            // nie unter den Knopf
             Text {
                 anchors {
                     left: bannerCaps.visible ? bannerCaps.right : bannerIcon.right
@@ -420,9 +431,9 @@ Item {
                         return banner.error;
                     if (capture.active)
                         return capture.done !== "" ? I18n.tr("„%1“ liegt jetzt auf").arg(capture.title)
-                             : I18n.tr("Drücke die neue Kombination für „%1“ – Esc bricht ab").arg(capture.title);
+                             : I18n.tr("Neue Kombination für „%1“").arg(capture.title);
                     if (editor.pick)
-                        return I18n.tr("Klicke eine freie Taste für „%1“ – Super, Strg, Alt und Shift wechseln die Ebene").arg(editor.pick.title);
+                        return I18n.tr("Freie Taste für „%1“ wählen").arg(editor.pick.title);
                     return "";
                 }
                 color: banner.error !== "" ? Colors.error : Colors.fgSurface
@@ -432,16 +443,14 @@ Item {
                 elide: Text.ElideRight
             }
 
-            KbChip {
+            TextButton {
                 id: bannerCancel
 
                 anchors {
                     right: parent.right
-                    rightMargin: 8
+                    rightMargin: 9
                     verticalCenter: parent.verticalCenter
                 }
-                size: 26
-                icon: "close"
                 label: I18n.tr("Abbrechen")
                 onClicked: {
                     capture.cancel();
@@ -474,48 +483,7 @@ Item {
                     return;
                 const combo = c.combos.find(x => x.ref === info.ref) ?? c.combos[0];
                 const p = overlay.mapFromItem(item, item.width / 2, item.height + 4);
-                editor.openContextMenu(c, combo, p.x, p.y);
-            }
-        }
-
-        // Legende der Lichtfarben
-        Row {
-            anchors.right: parent.right
-            spacing: 14
-
-            Repeater {
-                model: [
-                    { color: Colors.primary, label: "Config" },
-                    { color: board.pluginLight, label: "Plugin" },
-                    { color: board.customLight, label: "Eigenes" },
-                    { color: board.changedLight, label: "Geändert" },
-                    { color: board.unnamedLight, label: "Ohne Beschreibung" },
-                    { color: Colors.error, label: "Aus" }
-                ]
-
-                Row {
-                    id: legend
-
-                    required property var modelData
-
-                    spacing: 5
-
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 7
-                        height: 7
-                        radius: 3.5
-                        color: legend.modelData.color
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: I18n.tr(legend.modelData.label)
-                        color: Colors.fgSurfaceVariant
-                        font.family: Config.font
-                        font.pixelSize: 10
-                    }
-                }
+                editor.openContextMenu(c, combo, p.x, p.y, "all");
             }
         }
 
@@ -568,23 +536,21 @@ Item {
                     onEscaped: editor.closeForm()
                 }
 
-                KbChip {
+                TextButton {
                     id: newRecord
 
                     anchors.verticalCenter: parent.verticalCenter
                     enabled: editor.formReady
-                    icon: "radio_button_checked"
                     label: I18n.tr("Aufnehmen")
-                    primary: true
+                    filled: true
                     onClicked: capture.start("new", "", newName.text.trim(), { title: newName.text.trim(), exec: newExec.text.trim() })
                 }
 
-                KbChip {
+                TextButton {
                     id: newPick
 
                     anchors.verticalCenter: parent.verticalCenter
                     enabled: editor.formReady
-                    icon: "ads_click"
                     label: I18n.tr("Auf Tastatur wählen")
                     onClicked: editor.startPick("new", "", newName.text.trim(), { title: newName.text.trim(), exec: newExec.text.trim() })
                 }
@@ -631,7 +597,7 @@ Item {
                         return;
                     const combo = c.combos.find(k => k.editable) ?? c.combos[0] ?? null;
                     const p = overlay.mapFromItem(list, x, y);
-                    editor.openContextMenu(c, combo, p.x, p.y);
+                    editor.openContextMenu(c, combo, p.x, p.y, "all");
                 }
                 onAddToggled: {
                     editor.adding = !editor.adding;
@@ -653,7 +619,13 @@ Item {
                 height: editor.paneHeight
                 command: editor.selected
                 capture: capture
-                onPickRequested: (mode, ref, title, payload) => editor.startPick(mode, ref, title, payload)
+                // ⋮ im Detail: dasselbe Menue wie der Rechtsklick, rechtsbuendig
+                // unter dem Knopf
+                onMenuRequested: (combo, scope, item) => {
+                    const p = overlay.mapFromItem(item, item.width, item.height + 4);
+                    editor.openContextMenu(editor.selected, combo, p.x - menu.width, p.y, scope);
+                }
+                menuEmpty: (combo, scope) => !editor.selected || editor.menuRows(editor.selected, combo, scope).length === 0
             }
         }
     }
