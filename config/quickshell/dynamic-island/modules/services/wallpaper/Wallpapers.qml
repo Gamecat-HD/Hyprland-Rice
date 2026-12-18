@@ -80,6 +80,8 @@ Singleton {
     property string actualCurrent: ""
     property string previewPath: ""
     property bool showPreview: false
+    // Letzter Fehler eines CLI-Aufrufs ("" = keiner)
+    property string lastError: ""
     readonly property string current: root.showPreview && root.previewPath !== "" ? root.previewPath
                                                                                   : root.actualCurrent
     // Die Vorschau ist nur ein kleines Bild (previewThumb): der Hintergrund
@@ -232,26 +234,6 @@ Singleton {
         return path.startsWith(prefix) ? path.slice(prefix.length) : "";
     }
 
-    // Anzeigename: Dateiname ohne Endung
-    function titleFor(path: string): string {
-        const base = path.slice(path.lastIndexOf("/") + 1);
-        const dot = base.lastIndexOf(".");
-        return dot > 0 ? base.slice(0, dot) : base;
-    }
-
-    // Unterordner relativ zum Wallpaper-Ordner ("" direkt darin); ausserhalb
-    // der ganze Ordner, mit ~ abgekuerzt
-    function folderFor(path: string): string {
-        if (path === "")
-            return "";
-        const name = root.nameFor(path);
-        if (name !== "")
-            return name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
-        const dir = path.slice(0, path.lastIndexOf("/"));
-        const home = Quickshell.env("HOME");
-        return dir.startsWith(home) ? "~" + dir.slice(home.length) : dir;
-    }
-
     // Vorschaubild zum Anzeigen: das aus thumbs.sh, beim gesetzten Bild
     // notfalls das der CLI. Leer, solange keins da ist – nie das Original.
     function displayThumbFor(path: string): string {
@@ -266,19 +248,6 @@ Singleton {
         return "";
     }
 
-    readonly property string currentName: root.titleFor(root.actualCurrent)
-    readonly property string currentFolder: root.folderFor(root.actualCurrent)
-    // Absoluter Ordner des gesetzten Bilds, wenn es in einem Unterordner des
-    // Wallpaper-Ordners liegt – sonst "" (fuer "Zufall aus diesem Ordner")
-    readonly property string currentDir: {
-        const name = root.nameFor(root.actualCurrent);
-        return name.includes("/") ? root.actualCurrent.slice(0, root.actualCurrent.lastIndexOf("/")) : "";
-    }
-    // Bilder der Liste in currentDir – die CLI laesst das aktuelle aus, unter
-    // zwei gibt es also nichts zu wuerfeln
-    readonly property int currentDirCount: root.currentDir === "" ? 0
-        : root.list.filter(w => w.path.startsWith(root.currentDir + "/")).length
-
     function search(needle: string): var {
         const query = needle.trim().toLowerCase();
         if (query === "")
@@ -287,27 +256,80 @@ Singleton {
     }
 
     // ---- Setzen ----
+    // Explizit gewaehlter Modus (scheme.json modePinned): der Wechsel darf ihn
+    // nicht vom Smart-Modus ueberschreiben lassen
+    readonly property string noSmartArg: Themes.currentModePinned ? "--no-smart" : ""
+
     function set(path: string): void {
         // Erst das neue Bild eintragen, dann die Vorschau beenden: andersherum
         // sprang `current` kurz aufs alte Bild zurueck, und der Hintergrund
         // blendete erst dorthin und dann wieder zum neuen.
+        const previous = root.actualCurrent;
         root.actualCurrent = path;          // sofort, der State zieht gleich nach
         root.stopPreview();
-        Quickshell.execDetached([root.cli, "wallpaper", "-f", path]);
+        root.lastError = "";
+        setProc.previous = previous;
+        setProc.target = path;
+        const args = [root.cli, "wallpaper", "-f", path];
+        if (root.noSmartArg !== "")
+            args.push(root.noSmartArg);
+        setProc.command = args;
+        setProc.running = true;
+    }
+
+    Process {
+        id: setProc
+
+        property string previous: ""
+        property string target: ""
+
+        stderr: StdioCollector {
+            id: setErr
+        }
+
+        onExited: (code, status) => {
+            if (code === 0) {
+                root.lastError = "";
+                return;
+            }
+            if (root.actualCurrent === setProc.target)
+                root.actualCurrent = setProc.previous;
+            const msg = setErr.text.trim() || "Exit-Code " + code;
+            root.lastError = msg;
+            console.warn("Wallpapers: wallpaper -f fehlgeschlagen (Code " + code + "): " + msg);
+            Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-u", "critical",
+                "Wallpaper", msg]);
+        }
     }
 
     function random(): void {
         root.stopPreview();
-        Quickshell.execDetached([root.cli, "wallpaper", "-r"]);
+        root.lastError = "";
+        const args = [root.cli, "wallpaper", "-r"];
+        if (root.noSmartArg !== "")
+            args.push(root.noSmartArg);
+        manualRandomProc.command = args;
+        manualRandomProc.running = true;
     }
 
-    // Zufallsbild aus einem bestimmten Ordner (Kopfzeile der Auswahl). Hat
-    // der nur das aktuelle Bild, tut die CLI nichts.
-    function randomIn(dir: string): void {
-        if (dir === "")
-            return;
-        root.stopPreview();
-        Quickshell.execDetached([root.cli, "wallpaper", "-r", dir]);
+    Process {
+        id: manualRandomProc
+
+        stderr: StdioCollector {
+            id: manualRandomErr
+        }
+
+        onExited: (code, status) => {
+            if (code === 0) {
+                root.lastError = "";
+                return;
+            }
+            const msg = manualRandomErr.text.trim() || "Exit-Code " + code;
+            root.lastError = msg;
+            console.warn("Wallpapers: wallpaper -r fehlgeschlagen (Code " + code + "): " + msg);
+            Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-u", "critical",
+                "Wallpaper", msg]);
+        }
     }
 
     // Ordner im Dateimanager zeigen (leer = der ganze Wallpaper-Ordner)
@@ -344,31 +366,35 @@ Singleton {
         return root.wallsDir;
     }
 
-    function randomTick(): void {
+    function randomTick(only: string): void {
         if (root.randomBusy) {
             root.randomPending = true;
+            root.randomPendingOnly = only;
             return;
         }
         root.randomPending = false;
-        randomProc.only = "";
+        root.randomPendingOnly = "";
+        randomProc.only = only;
         randomProc.running = true;
     }
 
     // Einmal je Hyprland-Instanz; der Abgleich mit der Merkdatei steckt im
-    // Skript, damit zwei Shell-Starts kurz nacheinander nicht doppelt wuerfeln
+    // Skript. Laeuft ueber denselben Weg wie der Timer, damit es nicht in
+    // Vollbild/Game-Mode/Auswahl hineinfaellt.
     function randomAtStart(): void {
         if (root.startChecked)
             return;
         root.startChecked = true;
         if (!root.randomOn)
             return;
-        randomProc.only = root.session;
-        randomProc.running = true;
+        root.randomTick(root.session);
     }
 
     // Verschobener Wechsel (Vollbild/Game-Mode/Auswahl offen): nachholen,
-    // sobald wieder frei ist
+    // sobald wieder frei ist. randomPendingOnly merkt sich, ob es der
+    // Startwurf (Sitzung) oder ein Timer-Lauf ("") war.
     property bool randomPending: false
+    property string randomPendingOnly: ""
 
     onRandomBusyChanged: {
         if (!root.randomBusy && root.randomPending)
@@ -381,7 +407,7 @@ Singleton {
         running: Config.wallpaper.random === "timer"
         repeat: true
         interval: Math.max(1, Config.wallpaper.randomMinutes) * 60000
-        onTriggered: root.randomTick()
+        onTriggered: root.randomTick("")
     }
 
     // Kurz warten, bevor ein verschobener Wechsel kommt: nach dem Schliessen
@@ -391,10 +417,8 @@ Singleton {
 
         interval: 5000
         onTriggered: {
-            if (Config.wallpaper.random === "timer")
-                root.randomTick();
-            else
-                root.randomPending = false;
+            if (root.randomPending)
+                root.randomTick(root.randomPendingOnly);
         }
     }
 
@@ -407,13 +431,17 @@ Singleton {
         // Laesst sich im Unterordner nichts Neues finden (nur ein Bild),
         // faellt es auf den ganzen Wallpaper-Ordner zurueck
         command: ["sh", "-c", `
-            mark="$1"; only="$2"; cli="$3"; dir="$4"; all="$5"
+            mark="$1"; only="$2"; cli="$3"; dir="$4"; all="$5"; noSmart="$6"
             if [ -n "$only" ]; then
                 [ "$(cat "$mark" 2>/dev/null)" = "$only" ] && exit 0
                 mkdir -p "$(dirname "$mark")" && printf '%s\n' "$only" > "$mark"
             fi
-            "$cli" wallpaper -r "$dir" 2>/dev/null || "$cli" wallpaper -r "$all"
-        `, "sh", root.randomSessionPath, randomProc.only, root.cli, root.randomDir(), root.wallsDir]
+            if [ -n "$noSmart" ]; then
+                "$cli" wallpaper --no-smart -r "$dir" 2>/dev/null || "$cli" wallpaper --no-smart -r "$all"
+            else
+                "$cli" wallpaper -r "$dir" 2>/dev/null || "$cli" wallpaper -r "$all"
+            fi
+        `, "sh", root.randomSessionPath, randomProc.only, root.cli, root.randomDir(), root.wallsDir, root.noSmartArg]
     }
 
     // ---- Vorschau ----
@@ -495,7 +523,8 @@ Singleton {
         // sonst laendet das .git des Wallpaper-Repos mit in der Liste.
         command: ["find", root.wallsDir, "-type", "f", "-not", "-path", "*/.*",
             "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png",
-            "-o", "-iname", "*.webp", "-o", "-iname", "*.jxl", "-o", "-iname", "*.gif", ")",
+            "-o", "-iname", "*.webp", "-o", "-iname", "*.tif", "-o", "-iname", "*.tiff",
+            "-o", "-iname", "*.gif", ")",
             "-printf", "%P\n"]
 
         stdout: StdioCollector {

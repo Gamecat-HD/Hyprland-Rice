@@ -48,7 +48,10 @@ def gen_scss(colours: dict[str, str]) -> str:
 
 def gen_replace(colours: dict[str, str], template: Path, hash: bool = False) -> str:
     new_template = template.read_text()
-    for name, colour in colours.items():
+    # primaryDim fehlt in den meisten Schemata (nur hyprlock braucht es)
+    values = dict(colours)
+    values.setdefault("primaryDim", values.get("primary", ""))
+    for name, colour in values.items():
         new_template = new_template.replace(f"{{{{ ${name} }}}}", f"#{colour}" if hash else colour)
     return new_template
 
@@ -326,7 +329,8 @@ def apply_gtk(colours: dict[str, str], mode: str, icon_theme: str | None = None)
         atomic_write(gtk_config_dir / "gtk.css", gtk_template)
         atomic_write(gtk_config_dir / "thunar.css", thunar_template)
 
-    subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/gtk-theme", "'adw-gtk3-dark'"])
+    gtk_theme = "adw-gtk3" if mode == "light" else "adw-gtk3-dark"
+    subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/gtk-theme", f"'{gtk_theme}'"])
     subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/color-scheme", f"'prefer-{mode}'"])
     gtk_icon_theme = icon_theme if icon_theme is not None else f"Papirus-{mode.capitalize()}"
     subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/icon-theme", f"'{gtk_icon_theme}'"])

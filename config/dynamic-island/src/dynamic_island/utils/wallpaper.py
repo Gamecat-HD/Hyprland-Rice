@@ -152,6 +152,15 @@ def get_smart_opts(wall: Path, cache: Path) -> dict:
     return opts
 
 
+def get_smart_mode(wall: Path | str) -> str:
+    """Modus, den Smart fuer dieses Bild waehlen wuerde (fuer `scheme set --mode auto`)."""
+    wall = Path(wall)
+    if wall.suffix.lower() == ".gif":
+        wall = convert_gif(wall)
+    cache = wallpapers_cache_dir / compute_hash(wall)
+    return get_smart_opts(wall, cache)["mode"]
+
+
 def get_colours_for_wall(wall: Path | str, no_smart: bool) -> dict:
     wall = Path(wall)
     scheme = get_scheme()
@@ -168,7 +177,10 @@ def get_colours_for_wall(wall: Path | str, no_smart: bool) -> dict:
     mode, variant = scheme.mode, scheme.variant
     if not no_smart:
         smart_opts = get_smart_opts(wall, cache)
-        mode, variant = smart_opts["mode"], smart_opts["variant"]
+        # Ein explizit gewaehlter Modus bleibt auch beim Wallpaperwechsel
+        if not scheme.mode_pinned:
+            mode = smart_opts["mode"]
+        variant = smart_opts["variant"]
     scheme = Scheme(
         {
             "name": name,
@@ -245,10 +257,15 @@ def set_wallpaper(wall: Path, no_smart: bool) -> None:
             pinned = get_wall_variant(wall)
             if not no_smart:
                 smart_opts = get_smart_opts(wall_cache, cache)
-                scheme.mode = smart_opts["mode"]
+                if not scheme.mode_pinned:
+                    scheme.mode = smart_opts["mode"]
                 scheme.variant = pinned or smart_opts["variant"]
             elif pinned:
                 scheme.variant = pinned
+            elif scheme.mode_pinned:
+                # -N haelt nur den Modus fest; der Stil folgt weiter dem Bild
+                smart_opts = get_smart_opts(wall_cache, cache)
+                scheme.variant = smart_opts["variant"]
 
         # Update colours
         scheme.update_colours()

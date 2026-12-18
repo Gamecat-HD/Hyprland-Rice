@@ -89,10 +89,20 @@ fn gen_scss(colours: &Colours) -> String {
 
 fn gen_replace(colours: &Colours, name: &str, hash: bool) -> Res<String> {
     let mut text = template(name)?;
+    let value = |colour: &str| {
+        if hash {
+            format!("#{colour}")
+        } else {
+            colour.to_owned()
+        }
+    };
     for (key, colour) in colours {
-        let colour = text_of(colour);
-        let value = if hash { format!("#{colour}") } else { colour };
-        text = text.replace(&format!("{{{{ ${key} }}}}"), &value);
+        text = text.replace(&format!("{{{{ ${key} }}}}"), &value(&text_of(colour)));
+    }
+    // primaryDim fehlt in den meisten Schemata (nur hyprlock braucht es)
+    if !colours.contains_key("primaryDim") {
+        let primary = colours.get("primary").map(text_of).unwrap_or_default();
+        text = text.replace("{{ $primaryDim }}", &value(&primary));
     }
     Ok(text)
 }
@@ -460,8 +470,13 @@ fn apply_gtk(colours: &Colours, mode: &str, icon_theme: Option<&str>) -> Res<()>
         || format!("Papirus-{}", capitalize(mode)),
         ToOwned::to_owned,
     );
+    let gtk_theme = if mode == "light" {
+        "'adw-gtk3'"
+    } else {
+        "'adw-gtk3-dark'"
+    };
     for (key, value) in [
-        ("gtk-theme", "'adw-gtk3-dark'".to_owned()),
+        ("gtk-theme", gtk_theme.to_owned()),
         ("color-scheme", format!("'prefer-{mode}'")),
         ("icon-theme", format!("'{icons}'")),
     ] {

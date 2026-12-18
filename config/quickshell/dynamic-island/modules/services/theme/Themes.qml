@@ -4,6 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import qs
+
 // Farbschema-Dienst: kennt die verfuegbaren Schemata der CLI, das aktuell
 // gesetzte und die Material-Varianten.
 //
@@ -31,6 +33,11 @@ Singleton {
     property string currentFlavour: ""
     property string currentMode: ""
     property string currentVariant: ""
+    // Explizit gewaehlter Modus beim dynamischen Schema (scheme.json modePinned):
+    // Wallpaperwechsel werden dann mit --no-smart aufgerufen
+    property bool currentModePinned: false
+    // Letzter Fehler eines CLI-Aufrufs ("" = keiner)
+    property string lastError: ""
 
     readonly property string currentKey: `${root.currentName}/${root.currentFlavour}/${root.currentMode}`
 
@@ -77,22 +84,118 @@ Singleton {
     function apply(entry: var): void {
         if (!entry)
             return;
+        const prevName = root.currentName;
+        const prevFlavour = root.currentFlavour;
+        const prevMode = root.currentMode;
+        const prevPinned = root.currentModePinned;
         // Sofort eintragen: die Markierung im Karussell springt so gleich um,
         // statt auf die CLI und den Dateiwaechter zu warten. scheme.json
-        // bestaetigt bzw. korrigiert es kurz danach.
+        // bestaetigt bzw. korrigiert es kurz danach; scheitert die CLI, nimmt
+        // onExited den vorherigen Stand zurueck.
+        const hasFlavour = entry.flavour !== undefined && entry.flavour !== null && entry.flavour !== "";
+        const hasMode = entry.mode !== undefined && entry.mode !== null && entry.mode !== "";
         root.currentName = entry.name;
-        root.currentFlavour = entry.flavour;
-        root.currentMode = entry.mode;
-        Quickshell.execDetached([root.cli, "scheme", "set",
-            "--name", entry.name, "--flavour", entry.flavour, "--mode", entry.mode]);
+        root.currentFlavour = hasFlavour ? entry.flavour : root.currentFlavour;
+        // mode "auto": festgelegten Modus loesen, Smart waehlt ihn aus dem
+        // Wallpaper (der echte Modus kommt mit scheme.json)
+        const autoMode = hasMode && entry.mode === "auto";
+        root.currentMode = hasMode && !autoMode ? entry.mode : root.currentMode;
+        const pins = entry.name === "dynamic" && hasMode && !autoMode;
+        if (entry.name !== prevName || pins || autoMode)
+            root.currentModePinned = pins;
+        root.lastError = "";
+        setProc.prevName = prevName;
+        setProc.prevFlavour = prevFlavour;
+        setProc.prevMode = prevMode;
+        setProc.prevPinned = prevPinned;
+        const args = [root.cli, "scheme", "set", "--name", entry.name];
+        if (hasFlavour)
+            args.push("--flavour", entry.flavour);
+        if (hasMode)
+            args.push("--mode", entry.mode);
+        setProc.command = args;
+        setProc.running = true;
+    }
+
+    Process {
+        id: setProc
+
+        property string prevName: ""
+        property string prevFlavour: ""
+        property string prevMode: ""
+        property bool prevPinned: false
+
+        stderr: StdioCollector {
+            id: setErr
+        }
+
+        onExited: (code, status) => {
+            if (code === 0) {
+                root.lastError = "";
+                return;
+            }
+            root.currentName = setProc.prevName;
+            root.currentFlavour = setProc.prevFlavour;
+            root.currentMode = setProc.prevMode;
+            root.currentModePinned = setProc.prevPinned;
+            const msg = setErr.text.trim() || "Exit-Code " + code;
+            root.lastError = msg;
+            console.warn("Themes: scheme set fehlgeschlagen (Code " + code + "): " + msg);
+            Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-u", "critical",
+                "Farbschema", msg]);
+        }
     }
 
     function setVariant(variant: string): void {
-        Quickshell.execDetached([root.cli, "scheme", "set", "--variant", variant]);
+        root.lastError = "";
+        variantProc.command = [root.cli, "scheme", "set", "--variant", variant];
+        variantProc.running = true;
+    }
+
+    Process {
+        id: variantProc
+
+        stderr: StdioCollector {
+            id: variantErr
+        }
+
+        onExited: (code, status) => {
+            if (code === 0) {
+                root.lastError = "";
+                return;
+            }
+            const msg = variantErr.text.trim() || "Exit-Code " + code;
+            root.lastError = msg;
+            console.warn("Themes: scheme set --variant fehlgeschlagen (Code " + code + "): " + msg);
+            Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-u", "critical",
+                "Farbschema", msg]);
+        }
     }
 
     function random(): void {
-        Quickshell.execDetached([root.cli, "scheme", "set", "--random"]);
+        root.lastError = "";
+        randomProc.command = [root.cli, "scheme", "set", "--random"];
+        randomProc.running = true;
+    }
+
+    Process {
+        id: randomProc
+
+        stderr: StdioCollector {
+            id: randomErr
+        }
+
+        onExited: (code, status) => {
+            if (code === 0) {
+                root.lastError = "";
+                return;
+            }
+            const msg = randomErr.text.trim() || "Exit-Code " + code;
+            root.lastError = msg;
+            console.warn("Themes: scheme set --random fehlgeschlagen (Code " + code + "): " + msg);
+            Quickshell.execDetached(["notify-send", "-a", "dynamic-island", "-u", "critical",
+                "Farbschema", msg]);
+        }
     }
 
     // ---- Einlesen ----
@@ -151,13 +254,15 @@ Singleton {
     }
 
     function makeEntry(name: string, flavour: string, mode: string): var {
+        const base = flavour === "default" ? name : `${name} ${flavour}`;
         return {
             key: `${name}/${flavour}/${mode}`,
             name,
             flavour,
             mode,
-            // "default" sagt nichts, das lassen wir im Titel weg
-            label: flavour === "default" ? name : `${name} ${flavour}`,
+            // "default" sagt nichts, das lassen wir im Titel weg; der Modus
+            // gehoert dazu, sonst haetten hell und dunkel dasselbe Label
+            label: `${base} · ${I18n.tr(mode === "light" ? "Hell" : "Dunkel")}`,
             background: "",
             primary: "",
             secondary: "",
@@ -178,6 +283,7 @@ Singleton {
                 root.currentFlavour = s.flavour ?? "";
                 root.currentMode = s.mode ?? "";
                 root.currentVariant = s.variant ?? "";
+                root.currentModePinned = s.modePinned === true;
             } catch (e) {
                 console.warn("Themes: scheme.json unparsebar:", e);
             }

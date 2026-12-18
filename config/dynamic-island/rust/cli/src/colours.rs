@@ -124,7 +124,7 @@ impl SchemeCli {
             && args
                 .mode
                 .as_deref()
-                .is_none_or(|m| m == "dark" || m == "light")
+                .is_none_or(|m| m == "dark" || m == "light" || m == "auto")
             && args
                 .variant
                 .as_deref()
@@ -361,6 +361,7 @@ pub struct Scheme {
     pub mode: String,
     pub variant: String,
     pub colours: Map<String, Value>,
+    mode_pinned: bool,
     notify: bool,
 }
 
@@ -383,6 +384,7 @@ impl Scheme {
                 mode: "dark".to_owned(),
                 variant: "tonalspot".to_owned(),
                 colours: Map::new(),
+                mode_pinned: false,
                 notify: false,
             };
             scheme.colours = read_colours_from_file(&scheme.colours_path())?;
@@ -405,6 +407,10 @@ impl Scheme {
             mode: field("mode")?,
             variant: field("variant")?,
             colours,
+            mode_pinned: data
+                .get("modePinned")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             notify: false,
         })
     }
@@ -415,8 +421,8 @@ impl Scheme {
             fs::create_dir_all(parent).map_err(err)?;
         }
         let doc = json!({
-            "name": self.name, "flavour": self.flavour, "mode": self.mode, "variant": self.variant,
-            "colours": self.colours,
+            "name": self.name, "flavour": self.flavour, "mode": self.mode,
+            "modePinned": self.mode_pinned, "variant": self.variant, "colours": self.colours,
         });
         atomic_dump(&path, &doc).map_err(err)?;
         Ok(())
@@ -460,6 +466,7 @@ impl Scheme {
             return Err(format!("Invalid scheme name: {name}"));
         }
         self.name = name.to_owned();
+        self.mode_pinned = false;
         let flavours = flavours_of(&self.name)?;
         if !flavours.contains(&self.flavour) {
             self.flavour = flavours.first().cloned().ok_or("Schema ohne Flavour")?;
@@ -696,6 +703,7 @@ fn scheme_set(args: &SetArgs) -> Res<()> {
         scheme.name = choose(&scheme_names()?)?;
         scheme.flavour = choose(&flavours_of(&scheme.name)?)?;
         scheme.mode = choose(&modes_of(&scheme.name, &scheme.flavour)?)?;
+        scheme.mode_pinned = false;
         scheme.update_colours()?;
         scheme.save()?;
         return theme::apply_colours(&scheme.colours, &scheme.mode, &scheme);
@@ -718,8 +726,27 @@ fn scheme_set(args: &SetArgs) -> Res<()> {
     if let Some(flavour) = &args.flavour {
         stale |= scheme.set_flavour(flavour)?;
     }
-    if let Some(mode) = &args.mode {
+    if args.mode.as_deref() == Some("auto") {
+        // Festgelegten Modus loesen: Smart bestimmt ihn wieder, gleich jetzt
+        // fuer das aktuelle Wallpaper
+        if scheme.mode_pinned {
+            scheme.mode_pinned = false;
+            stale = true;
+        }
+        if scheme.name == "dynamic"
+            && let Some(wall) = get_wallpaper().filter(|w| !w.is_empty())
+        {
+            let mode = smart_mode_for(Path::new(&wall))?;
+            stale |= scheme.set_mode(&mode)?;
+        }
+    } else if let Some(mode) = &args.mode {
         stale |= scheme.set_mode(mode)?;
+        // Explizite Moduswahl beim dynamischen Schema merken
+        let pinned = scheme.name == "dynamic";
+        if scheme.mode_pinned != pinned {
+            scheme.mode_pinned = pinned;
+            stale = true;
+        }
     }
     if let Some(variant) = &args.variant {
         stale |= scheme.set_variant(variant);
@@ -827,6 +854,20 @@ fn apply_wall_variant(variant: Option<&str>, target: Option<&str>) -> Res<()> {
     theme::apply_colours(&scheme.colours, &scheme.mode, &scheme)
 }
 
+/// Modus, den Smart fuer dieses Bild waehlen wuerde (fuer `scheme set --mode auto`).
+fn smart_mode_for(wall: &Path) -> Res<String> {
+    let wall = if is_gif(wall) {
+        convert_gif(wall)?
+    } else {
+        wall.to_path_buf()
+    };
+    let cache = wallpapers_cache_dir().join(compute_hash(&wall).map_err(err)?);
+    let opts = get_smart_opts(&wall, &cache)?;
+    opts.get("mode")
+        .map(text_of)
+        .ok_or_else(|| "smart.json: mode fehlt".to_owned())
+}
+
 fn colours_for_wall(wall: &str, no_smart: bool) -> Res<Value> {
     let wall = PathBuf::from(wall);
     let scheme = Scheme::load()?;
@@ -843,10 +884,13 @@ fn colours_for_wall(wall: &str, no_smart: bool) -> Res<Value> {
     let (mut mode, mut variant) = (scheme.mode.clone(), scheme.variant.clone());
     if !no_smart {
         let opts = get_smart_opts(&wall, &cache)?;
-        mode = opts
-            .get("mode")
-            .map(text_of)
-            .ok_or("smart.json: mode fehlt")?;
+        // Ein explizit gewaehlter Modus bleibt auch beim Wallpaperwechsel
+        if !scheme.mode_pinned {
+            mode = opts
+                .get("mode")
+                .map(text_of)
+                .ok_or("smart.json: mode fehlt")?;
+        }
         variant = opts
             .get("variant")
             .map(text_of)
@@ -909,18 +953,28 @@ fn set_wallpaper(wall: &str, no_smart: bool) -> Res<()> {
         let pinned = get_wall_variant(&wall).filter(|p| !p.is_empty());
         if !no_smart {
             let opts = get_smart_opts(&wall_cache, &cache)?;
-            let mode = opts
-                .get("mode")
-                .map(text_of)
-                .ok_or("smart.json: mode fehlt")?;
+            if !scheme.mode_pinned {
+                let mode = opts
+                    .get("mode")
+                    .map(text_of)
+                    .ok_or("smart.json: mode fehlt")?;
+                scheme.set_mode(&mode)?;
+            }
             let auto = opts
                 .get("variant")
                 .map(text_of)
                 .ok_or("smart.json: variant fehlt")?;
-            scheme.set_mode(&mode)?;
             scheme.set_variant(pinned.as_deref().unwrap_or(&auto));
         } else if let Some(pinned) = &pinned {
             scheme.set_variant(pinned);
+        } else if scheme.mode_pinned {
+            // -N haelt nur den Modus fest; der Stil folgt weiter dem Bild
+            let opts = get_smart_opts(&wall_cache, &cache)?;
+            let auto = opts
+                .get("variant")
+                .map(text_of)
+                .ok_or("smart.json: variant fehlt")?;
+            scheme.set_variant(&auto);
         }
     }
     scheme.finish_batch(true)?;

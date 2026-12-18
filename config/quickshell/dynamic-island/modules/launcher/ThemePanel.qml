@@ -211,6 +211,20 @@ Item {
             anchors.fill: themes
             fade: 200
         }
+
+        // Leerzustand: keine Treffer oder (noch) keine Schemata
+        Text {
+            anchors.centerIn: parent
+            width: parent.width - 32
+            visible: themes.item !== null && !Themes.loading && themes.item.entries.length === 0
+            text: search.text.trim() !== "" ? I18n.tr("Keine Treffer")
+                : I18n.tr("Keine Themes gefunden")
+            color: Colors.fgSurfaceVariant
+            font.family: Config.font
+            font.pixelSize: 12
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+        }
     }
 
     // ---- Material-Varianten ----
@@ -328,8 +342,9 @@ Item {
                         id: chipArea
 
                         anchors.fill: parent
+                        enabled: variantRow.relevant
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: Themes.setVariant(chip.modelData.name)
                     }
                 }

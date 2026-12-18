@@ -174,6 +174,8 @@ Item {
         : panel.targetPath === Wallpapers.actualCurrent ? Themes.currentVariant : ""
 
     function pickStyle(name: string): void {
+        if (Themes.currentName !== "dynamic")
+            return;
         Wallpapers.setVariant(panel.targetPath, name);
     }
 
@@ -451,6 +453,20 @@ Item {
             anchors.fill: walls
             fade: 200
         }
+
+        // Leerzustand: keine Wallpaper oder Suche ohne Treffer
+        Text {
+            anchors.centerIn: parent
+            width: parent.width - 32
+            visible: walls.item !== null && Wallpapers.loaded && walls.item.entries.length === 0
+            text: search.text.trim() !== "" ? I18n.tr("Keine Treffer")
+                : I18n.tr("Keine Wallpaper gefunden")
+            color: Colors.fgSurfaceVariant
+            font.family: Config.font
+            font.pixelSize: 12
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+        }
     }
 
     Rectangle {
@@ -482,7 +498,8 @@ Item {
         }
         height: 46
 
-        opacity: Themes.currentName === "dynamic" ? 1 : 0.45
+        readonly property bool relevant: Themes.currentName === "dynamic"
+        opacity: styleRow.relevant ? 1 : 0.45
 
         Behavior on opacity {
             NumberAnimation { duration: 160 }
@@ -593,8 +610,9 @@ Item {
                         id: chipArea
 
                         anchors.fill: parent
+                        enabled: styleRow.relevant
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: panel.pickStyle(chip.modelData.name)
                     }
                 }

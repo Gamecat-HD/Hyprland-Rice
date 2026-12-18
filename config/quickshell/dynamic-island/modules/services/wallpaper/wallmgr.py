@@ -41,7 +41,7 @@ CURRENT_LINK = STATE / "wallpaper/current"
 THUMBS = HOME / ".cache/dynamic-island/thumbs"
 FASTFETCH = Path(os.environ.get("DYNAMIC_ISLAND_FASTFETCH_DIR") or HOME / ".config/fastfetch")
 
-IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".jxl", ".gif"}
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".gif"}
 
 
 class Fail(Exception):
@@ -254,6 +254,41 @@ def trash(path: str):
     pairs = read_looks()
     if any(k == r for k, _ in pairs):
         write_looks([p for p in pairs if p[0] != r])
+
+    # Stil des Bilds faellt weg (Schluessel sind absolute Pfade)
+    keys = {str(WALLS / r), str(src.resolve())}
+    try:
+        variants = json.loads(VARIANTS_FILE.read_text())
+        if isinstance(variants, dict):
+            kept = {k: v for k, v in variants.items() if k not in keys}
+            if kept != variants:
+                write_atomic(VARIANTS_FILE, json.dumps(kept, indent=2, ensure_ascii=False) + "\n")
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+
+    # War es das aktuelle Wallpaper: auf ein anderes Bild wechseln oder leeren
+    try:
+        current = PATH_FILE.read_text().strip()
+    except FileNotFoundError:
+        current = ""
+    if current and Path(current).resolve() == src.resolve():
+        candidates = []
+        for root, dirs, files in os.walk(WALLS):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for name in files:
+                if name.startswith("."):
+                    continue
+                p = Path(root) / name
+                if p.suffix.lower() in IMAGE_EXT and p.is_file() and p.resolve() != src.resolve():
+                    candidates.append(p)
+        candidates.sort(key=lambda p: (p.parent != src.parent, str(p).lower()))
+        target = str(candidates[0].resolve()) if candidates else ""
+        write_atomic(PATH_FILE, target + "\n" if target else "")
+        if CURRENT_LINK.is_symlink() or CURRENT_LINK.exists():
+            CURRENT_LINK.unlink(missing_ok=True)
+        if target:
+            CURRENT_LINK.parent.mkdir(parents=True, exist_ok=True)
+            CURRENT_LINK.symlink_to(target)
     return {"path": str(src)}
 
 
