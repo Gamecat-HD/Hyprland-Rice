@@ -478,7 +478,12 @@ Item {
                 outlined: true
                 size: 20
                 active: Media.canPrevious
-                onTriggered: Media.previous()
+                // Wie "Zuvor" unten und Wischen in der Notch: erst an den
+                // Anfang, sonst startet Spotify nur den Titel neu
+                onTriggered: {
+                    Media.seek(0);
+                    Media.previous();
+                }
             }
 
             MediaButton {

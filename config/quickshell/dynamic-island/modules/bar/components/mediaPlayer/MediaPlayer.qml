@@ -233,9 +233,15 @@ Item {
 
             property real acc: 0
 
+            // Wie in NotchWorkspaces: auch pixelDelta und x (Touchpads)
             onWheel: event => {
-                acc += event.angleDelta.y;
-                if (Math.abs(acc) < 120)
+                const angle = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                const pixels = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x;
+                const delta = pixels !== 0 ? pixels / 60 : angle / 120;
+                if (acc !== 0 && Math.sign(delta) !== Math.sign(acc))
+                    acc = 0;
+                acc += delta;
+                if (Math.abs(acc) < 1)
                     return;
                 Media.cycle(acc > 0 ? -1 : 1);
                 acc = 0;

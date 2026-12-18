@@ -100,14 +100,24 @@ Item {
 
             property real acc: 0
 
+            // Wie in NotchWorkspaces: Touchpads liefern oft nur pixelDelta
+            // oder nur x – beides mitnehmen, eine Raste (120) = 1.
             onWheel: event => {
-                wheel.acc += event.angleDelta.y;
-                if (Math.abs(wheel.acc) < 120)
+                const angle = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                const pixels = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x;
+                const delta = pixels !== 0 ? pixels / 60 : angle / 120;
+                // Richtungswechsel verwirft den Rest
+                if (wheel.acc !== 0 && Math.sign(delta) !== Math.sign(wheel.acc))
+                    wheel.acc = 0;
+                wheel.acc += delta;
+                if (Math.abs(wheel.acc) < 1)
                     return;
 
                 const dir = wheel.acc > 0 ? "m-1" : "m+1";
                 wheel.acc = 0;
-                Hyprland.dispatch(`hl.dsp.focus({ workspace = "${dir}" })`);
+                Hyprland.dispatch(Hyprland.usingLua
+                    ? `hl.dsp.focus({ workspace = "${dir}" })`
+                    : `workspace ${dir}`);
             }
         }
 

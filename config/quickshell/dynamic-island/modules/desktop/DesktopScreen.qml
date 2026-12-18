@@ -31,11 +31,11 @@ PanelWindow {
 
     required property ShellScreen modelData
 
-    readonly property string screenName: win.modelData.name
+    readonly property string screenName: win.modelData?.name ?? ""
     readonly property bool editing: Scenes.editing
     readonly property bool focusHere: Scenes.editing && Scenes.editScreen === win.screenName
     // Grundeinheit: 16 px bei 1440p
-    readonly property real unit: 16 * win.modelData.height / 1440
+    readonly property real unit: 16 * (win.modelData?.height ?? 1440) / 1440
 
     readonly property HyprlandMonitor hyprMonitor: Hyprland.monitorFor(win.modelData)
     readonly property HyprlandWorkspace workspace: win.hyprMonitor?.activeWorkspace ?? null

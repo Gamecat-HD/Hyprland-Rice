@@ -46,7 +46,7 @@ Variants {
 
         readonly property bool shown: win.enabled && ((win.hovered && Config.osd.hover) || win.flashed)
 
-        readonly property string monitorName: win.modelData.name
+        readonly property string monitorName: win.modelData?.name ?? ""
         readonly property bool focused: Hyprland.focusedMonitor?.name === win.monitorName
         readonly property real brightness: Brightness.valueFor(win.monitorName)
         property real lastBrightness: -1
