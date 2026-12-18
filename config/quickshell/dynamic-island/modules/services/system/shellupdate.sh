@@ -76,27 +76,96 @@ say "PULLED $old $new $n"
 
 changed=$(git diff --name-only "$old" "$new")
 
-# ---- 2. Rust-Helfer, falls ihre Quellen dabei waren --------------------
+# ---- 2. Rust-Helfer, falls Quellen neu, Binaries alt oder fehlend -------
 # Wie install.sh (build_helpers): Binaries nach ~/.local/bin, die CLI
 # nach config/dynamic-island/bin. Ohne cargo bleibt alles beim Alten –
 # die Shell nimmt dann die Python-Fassungen. Kommen sie aus der Flake
 # (NixOS), wuerde ein Build sie in ~/.local/bin dauerhaft ueberdecken.
-if printf '%s\n' "$changed" | grep -q '^config/dynamic-island/rust/'; then
-    say "STEP build"
-    di="$repo/config/dynamic-island"
-    bin="$HOME/.local/bin"
-    if [ -x /run/current-system/sw/bin/dynamic-island ]; then
+#
+# Gebaut wird auch ohne Pull-Aenderung, wenn ein Binary fehlt, sich der
+# Quellbaum (Tree-Hash von HEAD:config/dynamic-island/rust) vom zuletzt
+# gebauten Stand in rust-build.stamp unterscheidet, oder eine Quelldatei
+# neuer ist als das aelteste installierte Binary (lokale Commits/Änderungen,
+# die nicht aus dem Pull stammen). Nach erfolgreicher Installation wird der
+# Stempel geschrieben.
+di="$repo/config/dynamic-island"
+bin="$HOME/.local/bin"
+stamp="$HOME/.local/state/dynamic-island/rust-build.stamp"
+rust_changed=0
+printf '%s\n' "$changed" | grep -q '^config/dynamic-island/rust/' && rust_changed=1
+tree=$(git rev-parse 'HEAD:config/dynamic-island/rust' 2>/dev/null) || tree=
+
+need_build() {
+    for h in dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks; do
+        [ -x "$bin/$h" ] || return 0
+    done
+    [ -x "$di/bin/dynamic-island-rs" ] || return 0
+    stored=$(head -n 1 "$stamp" 2>/dev/null) || stored=
+    if [ -n "$tree" ] && [ "$tree" != "$stored" ]; then
+        return 0
+    fi
+    oldest=
+    oldest_m=
+    for f in "$bin/dynamic-island-idle" "$bin/dynamic-island-bluetooth-agent" \
+             "$bin/dynamic-island-looks" "$di/bin/dynamic-island-rs"; do
+        m=$(stat -c %Y "$f" 2>/dev/null) || continue
+        if [ -z "$oldest" ] || [ "$m" -lt "$oldest_m" ]; then
+            oldest="$f"
+            oldest_m="$m"
+        fi
+    done
+    [ -n "$oldest" ] || return 0
+    if [ -n "$(find "$di/rust" -name target -prune -o -type f \
+            \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' \) \
+            -newer "$oldest" -print 2>/dev/null | head -n 1)" ]; then
+        return 0
+    fi
+    return 1
+}
+
+# Atomar: erst in eine Temp-Datei neben dem Ziel, dann umbenennen.
+install_bin() {
+    tmp="$2.tmp.$$"
+    if install -m755 "$1" "$tmp" && mv -f "$tmp" "$2"; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+if [ -x /run/current-system/sw/bin/dynamic-island ]; then
+    if [ "$rust_changed" = 1 ]; then
+        say "STEP build"
         say "E Helfer kommen aus der Flake – nix flake update und nixos-rebuild switch holen die neuen"
         say "WARN build"
-    elif ! command -v cargo >/dev/null 2>&1; then
+    fi
+elif [ "$rust_changed" = 1 ] || need_build; then
+    say "STEP build"
+    if ! command -v cargo >/dev/null 2>&1; then
         say "E cargo fehlt – ./install.sh baut die Helfer, sobald es da ist"
         say "WARN build"
     elif out=$(cargo build --release --quiet --manifest-path "$di/rust/Cargo.toml" --target-dir "$di/rust/target" 2>&1); then
         built="$di/rust/target/release"
+        ok=1
         for h in dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks; do
-            [ -x "$built/$h" ] && install -Dm755 "$built/$h" "$bin/$h"
+            if [ -x "$built/$h" ]; then
+                install_bin "$built/$h" "$bin/$h" || ok=0
+            else
+                ok=0
+            fi
         done
-        [ -x "$built/dynamic-island-rs" ] && install -Dm755 "$built/dynamic-island-rs" "$di/bin/dynamic-island-rs"
+        if [ -x "$built/dynamic-island-rs" ]; then
+            install_bin "$built/dynamic-island-rs" "$di/bin/dynamic-island-rs" || ok=0
+        else
+            ok=0
+        fi
+        if [ "$ok" = 1 ]; then
+            mkdir -p "$(dirname "$stamp")"
+            printf '%s\n' "$tree" > "$stamp.tmp.$$" && mv -f "$stamp.tmp.$$" "$stamp"
+        else
+            say "E nicht alle Helfer konnten installiert werden"
+            say "WARN build"
+        fi
     else
         dump "$(printf '%s\n' "$out" | tail -n 15)"
         say "WARN build"
