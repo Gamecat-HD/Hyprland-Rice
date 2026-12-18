@@ -50,57 +50,51 @@ Item {
         radius: 16
         color: Colors.alpha(Colors.fgBackground, 0.05)
 
-        // Nur laden, solange die Karte sichtbar ist – eingeklappt keine
-        // dauerhaften Blur-/Masken-FBOs je Monitor
-        Loader {
+        Item {
             anchors.fill: parent
-            active: card.visible && (card.filled ? card.artSource : Media.art) !== ""
+            visible: blendSource.status === Image.Ready
 
-            sourceComponent: Item {
-                visible: blendSource.status === Image.Ready
+            Image {
+                id: blendSource
 
-                Image {
-                    id: blendSource
+                anchors.fill: parent
+                source: card.filled ? card.artSource : Media.art
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                sourceSize.width: 48
+                sourceSize.height: 48
+                visible: false
+            }
 
-                    anchors.fill: parent
-                    source: card.filled ? card.artSource : Media.art
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    sourceSize.width: 48
-                    sourceSize.height: 48
-                    visible: false
-                }
+            Rectangle {
+                id: blendMask
 
-                Rectangle {
-                    id: blendMask
+                anchors.fill: parent
+                radius: bg.radius
+                color: "black"
+                layer.enabled: true
+                visible: false
+            }
 
-                    anchors.fill: parent
-                    radius: bg.radius
-                    color: "black"
-                    layer.enabled: true
-                    visible: false
-                }
+            MultiEffect {
+                anchors.fill: parent
+                source: blendSource
+                blurEnabled: true
+                blur: 1
+                blurMax: 32
+                maskEnabled: true
+                maskSource: blendMask
+                opacity: bg.strength
+            }
 
-                MultiEffect {
-                    anchors.fill: parent
-                    source: blendSource
-                    blurEnabled: true
-                    blur: 1
-                    blurMax: 32
-                    maskEnabled: true
-                    maskSource: blendMask
-                    opacity: bg.strength
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: bg.radius
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Colors.alpha(card.fadeColor, 0.15) }
-                        GradientStop { position: 0.55; color: Colors.alpha(card.fadeColor, 0.6) }
-                        GradientStop { position: 1.0; color: Colors.alpha(card.fadeColor, 0.85) }
-                    }
+            Rectangle {
+                anchors.fill: parent
+                radius: bg.radius
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Colors.alpha(card.fadeColor, 0.15) }
+                    GradientStop { position: 0.55; color: Colors.alpha(card.fadeColor, 0.6) }
+                    GradientStop { position: 1.0; color: Colors.alpha(card.fadeColor, 0.85) }
                 }
             }
         }
@@ -133,7 +127,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: !(artLoader.item?.ready ?? false)
+                    visible: artImage.status !== Image.Ready
                     text: "music_note"
                     color: Colors.fgSurfaceVariant
                     font.family: "Material Symbols Outlined"
@@ -141,45 +135,34 @@ Item {
                 }
             }
 
-            Loader {
-                id: artLoader
+            Image {
+                id: artImage
 
                 anchors.fill: parent
-                active: card.visible && card.showContent && card.artSource !== ""
+                source: card.artSource
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                sourceSize.width: card.artSize * 2
+                sourceSize.height: card.artSize * 2
+                visible: false
+            }
 
-                sourceComponent: Item {
-                    readonly property bool ready: artImage.status === Image.Ready
+            Rectangle {
+                id: artMask
 
-                    Image {
-                        id: artImage
+                anchors.fill: parent
+                radius: 10
+                color: "black"
+                layer.enabled: true
+                visible: false
+            }
 
-                        anchors.fill: parent
-                        source: card.artSource
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: card.artSize * 2
-                        sourceSize.height: card.artSize * 2
-                        visible: false
-                    }
-
-                    Rectangle {
-                        id: artMask
-
-                        anchors.fill: parent
-                        radius: 10
-                        color: "black"
-                        layer.enabled: true
-                        visible: false
-                    }
-
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: artImage
-                        maskEnabled: true
-                        maskSource: artMask
-                        visible: artImage.status === Image.Ready
-                    }
-                }
+            MultiEffect {
+                anchors.fill: parent
+                source: artImage
+                maskEnabled: true
+                maskSource: artMask
+                visible: artImage.status === Image.Ready
             }
         }
 

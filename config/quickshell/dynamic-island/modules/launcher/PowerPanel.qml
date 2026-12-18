@@ -88,9 +88,7 @@ Item {
             // Zeigerbewegung bei geschlossener Karte zaehlt nicht als Hover
             panel.lastPointer = Qt.point(-1, -1);
             settle.restart();
-            Qt.callLater(() => { if (panel.active) panel.forceActiveFocus(); });
-        } else {
-            panel.armed = -1;
+            panel.forceActiveFocus();
         }
     }
 

@@ -23,9 +23,8 @@ Surface {
     readonly property bool typingPassword: wifiOpen && (wifi?.passwordSsid ?? "") !== ""
     readonly property bool typingPin: bluetoothOpen && (bluetooth?.pairingInputOpen ?? false)
 
-    // Die Unterseiten werden erst beim Oeffnen gebaut (und nach dem Ausblenden
-    // wieder entladen). Ihre bekannte Mindesthoehe reserviert Settings selbst,
-    // damit die Karte beim Wechsel nicht springt.
+    // Die Unterseiten leben mit, weil die Notch immer die groesste Ansicht
+    // reserviert – das Untermenue selbst entsteht ohnehin erst beim Oeffnen.
     readonly property Item wifi: wifiLoader.item
     readonly property Item bluetooth: bluetoothLoader.item
     readonly property Item audio: audioLoader.item
@@ -33,8 +32,6 @@ Surface {
     readonly property real expandedWidth: 520
     // Feste Listenhoehe aller Unteransichten (WLAN, Bluetooth, Ton)
     readonly property real listHeight: 268
-    // Mindesthoehe einer Unteransicht (PanelHeader 36 + 6 Abstand + Liste)
-    readonly property real subPanelMinHeight: 36 + 6 + settings.listHeight
 
     // Groesster Fall der WLAN-Ansicht – so viel reserviert die Steuerung
     // (ControlPanel.maxContentHeight), sonst schneidet sie die Liste ab.
@@ -60,9 +57,8 @@ Surface {
     width: expandedWidth
     // Immer gleich hoch: die groesste Ansicht (Kacheln bzw. WLAN/BT/Audio).
     // Unterseiten und Dropdowns lassen die Notch so nicht springen.
-    height: 20 + Math.max(tiles.implicitHeight, settings.subPanelMinHeight,
-                          wifiLoader.implicitHeight, bluetoothLoader.implicitHeight,
-                          audioLoader.implicitHeight)
+    height: 20 + Math.max(tiles.implicitHeight, wifiLoader.implicitHeight,
+                          bluetoothLoader.implicitHeight, audioLoader.implicitHeight)
 
     maxRadius: cardRadius
     clipContent: false   // muss offen sein: das Dropdown haengt unten raus
@@ -131,7 +127,6 @@ Surface {
             right: parent.right
             margins: 10
         }
-        active: settings.wifiOpen || opacity > 0
         opacity: settings.wifiOpen ? 1 : 0
         visible: opacity > 0
 
@@ -156,7 +151,6 @@ Surface {
             right: parent.right
             margins: 10
         }
-        active: settings.bluetoothOpen || opacity > 0
         opacity: settings.bluetoothOpen ? 1 : 0
         visible: opacity > 0
 
@@ -181,7 +175,6 @@ Surface {
             right: parent.right
             margins: 10
         }
-        active: settings.audioOpen || opacity > 0
         opacity: settings.audioOpen ? 1 : 0
         visible: opacity > 0
 

@@ -3,6 +3,10 @@
 **Stand:** Worktree `/home/gamecat/hyprland-rice-pakete/perf` (Branch `mm-perf`), Zielplattform Quickshell / Qt 6.12 / Hyprland.  
 **Basiscode:** `config/quickshell/dynamic-island/`
 
+> **Hinweis:** Die Abschnitte 1–5 sind der ungepruefte Rohbericht. Was davon
+> zurueckgenommen oder geaendert wurde, steht in Abschnitt 6 „Review“ – der
+> gilt im Zweifel.
+
 ## 1. Ausgangsmessung & Architektur-Einordnung
 
 Beobachtung der laufenden Shell (`qs -c dynamic-island -n`, lesend via `ps` und `/proc/<pid>`):
@@ -143,3 +147,68 @@ Nach einem Shell-Reload (`dynamic-island shell -r` bzw. Hot-Reload durch den Nut
    - *Grund für Nicht-Umsetzung:* `extraPoll` liefert Akku-Warnungen und -Verlauf für KDE Connect und Arctis Nova Pro; Änderungen daran könnten Meldungen verzögern oder Verlaufslücken erzeugen. `Recorder.qml`s 30-s-Fallback kostet minimal und deckt extern gestartete Recorder ab.
 7. **`ColorsPage.qml` (`Flow` + `Repeater`)**
    - *Grund für Nicht-Umsetzung:* Die Seite wird selten geöffnet und zählt typischerweise ~30–60 Kacheln; ein Umbau auf `GridView` innerhalb des kombinierten Scroll-Layouts (Kopf + Dynamisch-Karte + Schemata) wäre invasiv bei kleinem Nutzen.
+
+---
+
+## 6. Review
+
+Geprueft wurde `git diff e503f91 9125af6` Datei fuer Datei. Massstab: keine
+Funktion faellt weg, kein sichtbares Verhalten aendert sich. Was das nicht
+sicher erfuellt und dafuer wenig bringt, ist zurueckgenommen.
+
+### 6.1 Zurueckgenommen
+
+| Aenderung | Grund |
+| --- | --- |
+| `LazyPanel.keepAlive` (30 s Warmhalten) samt `keepAlive`/`active: <x>.open` in `Notch.qml`, `Qt.callLater`-Fokus in `LauncherPanel`/`PowerPanel`/`ViewPanel`, `armed`-Reset in `PowerPanel`, `closeMenus()` in `SettingsTiles` | Aendert Verhalten: Ansichten behielten bis 30 s ihren Zustand (Scrollposition, aufgeklappte Eintraege, Unterseiten), Zeilen-Intros spielten beim Wiederoeffnen nicht mehr. Nutzen nur beim Wiederoeffnen binnen 30 s, im Leerlauf 0. Die Begleitaenderungen waren nur fuer das Warmhalten noetig. |
+| Lazy-Unterseiten WLAN/Bluetooth/Ton in `Settings.qml` | Die Hoehe der Steuerung haengt an `WifiPanel.implicitHeight`, das die Statuszeile mitzaehlt (z. B. WLAN aus). Ohne geladene Unterseite waere die Karte niedriger und spraenge beim Oeffnen von WLAN. Ausserdem ginge der Zustand einer Unterseite beim Zurueckwechseln verloren. |
+| 15-s-Cooldown und `scanOnly` in `Wallpapers.ensureLoaded()` | Bilder, die ausserhalb der Shell in den Ordner kommen (`wallmgr.py import` per CLI, Dateimanager), waeren beim Oeffnen binnen 15 s nicht sichtbar; ersetzte Dateien behielten alte Thumbs. Gespart wurden nur Hintergrundprozesse, die das Oeffnen nicht blockieren. |
+| `Vpn.qml`: 10-min-`recheckTools` nur bei offener Kachel | Die VPN-Seite der Einstellungen zeigt `Vpn.statusText` ohne Kachel-Demand und haette eine nachinstallierte CLI nie erkannt. Nutzen: ein `sh` alle 10 min. |
+| `Demand` fuer das Wetter-Plugin (`Main.qml`, `WeatherWidget.qml`) | Das Widget ist bei Vollbild bzw. Pause „fenster“ inaktiv; jedes Wieder-Aktivwerden haette den Poll mit `triggeredOnStart` neu gestartet, also mehr statt weniger `weather.py`-Starts. Ohne Widget lieferte der IPC-Status `null`. |
+| `Osd.qml`: Fenster bei `osd.hover: false` unmappen | Bei der Live-Konfiguration (`osd.hover: true`) ohne Wirkung; bei `false` haette jede Anzeige ein neues Wayland-Surface gemappt (Verzoegerung im ersten Frame des Einfahrens). |
+| Loader um Cover/Blur in `NowPlayingCard`, Ghost-Karte in `NowPlayingRow`, `mediaArt` in `Notch.qml` | Die Bilder (asynchron) wuerden bei jedem Auf-/Zuklappen neu geladen: kurz Platzhalter „music_note“, Blur springt ein. Unsichtbare `MultiEffect`s zeichnen ohnehin nicht, die Ersparnis ist minimal. |
+| Loader um Kreismaske in `WallpaperPlane.qml` | Widerspricht dem dokumentierten Qt-Layer-Workaround an genau dieser Stelle; im Software-Renderer nicht pruefbar (keine Masken). Ersparnis hoechstens wenige MB. |
+| Loader um `NotchBatteryRing` | Haette die Shapes bei jedem Zuklappen der Notch mitten in der Animation neu gebaut. Der billige Schutz `if (!ring.visible) return ""` in `buildPath()` bleibt. |
+
+### 6.2 Korrigiert
+
+- `Surface.qml`: Der Schatten-Loader hing an `shadow && shadowStrength > 0`. Die Notch blendet `shadowStrength` bei jedem Aufklappen ein, der `MultiEffect` waere also jedes Mal mitten in der Animation neu entstanden. Jetzt haengt er nur am festen `shadow`; `shadowStrength > 0` schaltet wie vorher `visible`. Flaechen mit `shadow: false` (Steuerung, OSD) sparen den Effekt weiter.
+
+### 6.3 Behalten (geprueft)
+
+| Aenderung | Erwarteter Nutzen |
+| --- | --- |
+| `bar.covered` (DPMS aus oder echtes Vollbild) + `Cava.demand` nur bei eingeklappter Notch bzw. sichtbarem Verbraucher (`wantsVisualizer` nur mit Jetzt-laeuft bzw. Medien-Ring) | Groesster Leerlauf-Hebel bei laufender Musik: `cava` (30 fps, ~17 MB) stoppt nach 5 s im Vollbild, bei DPMS aus und bei offenen Menues ohne Pegel. |
+| `DesktopScreen.covered` inkl. `Idle.screensOff` | Desktop-Widgets (Visualiser, Matrix, Bonsai …) pausieren bei abgeschalteten Monitoren. |
+| `VisualizerWidget`: `insel`-Zweig und `welle`-Shape per Loader | Bis zu 64 unsichtbare, 30x/s neu gebundene Balken je Widget entfallen bei Stil `kapseln`/`unten`/`welle`. Stil `insel` existiert weiter (Visualiser und Uhr). |
+| `ClockWidget`: Freistehend- und Insel-Zweig per Loader | Ein ungenutzter Zweig samt Layer/Schatten weniger je Uhr. |
+| `BatteryGlance` `visible: opacity > 0` | Verhindert die Dauer-Animation von `BatteryGlyph` bei eingeklappter Notch (`notch.batteries` + Laden). |
+| `Surface`: Ohren/Konturen per Loader (feste `docked`/`dockedRight`) | Keine Pfadneuberechnung unsichtbarer Shapes beim Morph. |
+| Launcher-Index, Favoriten-Set, Icon-Pfad-Cache | Oeffnen und Tippen im Launcher ohne `toLowerCase`/`join`/Sortieren ueber alle Apps; gleiche Reihenfolge (Punkte, dann Name). Der Index wird wie vorher bei jeder Aenderung von `DesktopEntries` (80 ms gesammelt) neu gebaut, neue Apps/geaenderte `.desktop` kommen also an. |
+| `SettingsCard`: `movedIndex`, `rankMap`, `groupRank`, `catText` nur bei Suche | Gleiches Ergebnis, weniger Arbeit je Such-Tastendruck. |
+| `HyprBinds.ensureOrigins()` nur im Tastenkuerzel-Editor | `SUPER+K` ohne Lua-Quell-Pipeline; `originOf`/`actionOf` nutzen nur `KeybindsEditor`/`CommandDetail`, die beide `ensureOrigins()` ausloesen. |
+| `Notifications.demand` (30-s-Tick nur bei offenem Panel) | Altersangaben werden nur in `NotificationsPanel` angezeigt; beim Oeffnen sofort frisch. |
+| `BonsaiWidget`-Timer nur aktiv | `onActiveChanged` holt verpasste Wechsel nach. |
+| `SystemStats.cpuName` erst bei Bedarf | Ein Prozess weniger beim Start. |
+| `DatePanel` ohne eigene `SystemClock` | Tages-Spalten rechnen nur noch um Mitternacht neu. |
+| `IdleDim` per `LazyLoader` | Overlay-Fenster samt GL-Kontext existiert nur waehrend der Warnphase. |
+
+### 6.4 Sandbox-Pruefung
+
+- Alle 45 Zustaende aus `docs/mockups/menues-minimal/nachher/` neu gerendert (`notch-shot`, `settings-shot`, `lock-shot`, `desktop-shot`): pixelgleich mit `nachher/` und mit einem frischen Render von `e503f91`.
+- Eigener Harness fuer Uhr (6 Stile) und Visualiser (4 Stile, `editing`): pixelgleich zu `e503f91`, Groessen identisch.
+- Logs: gegenueber `e503f91` nur andere Zeilennummern/Zeitstempel; keine neuen Fehler, Warnungen oder Binding-Loops (der Loop `launcherOpen` in `Notch` besteht schon in `e503f91`).
+- Volle `shell.qml` unter `sway` headless (pixman, 2 Ausgaben) in derselben bwrap-Sandbox: laedt fehlerfrei, Log identisch zu `e503f91`. Messung nach 40 s Ruhe, 30 s: RSS 594/632 MB (vorher) gegen 614/621 MB (nachher), je 11 Threads, 0–1 Ticks. Ohne Musik, Hyprland und GL-Render-Threads misst die Sandbox die Hebel nicht; die Werte liegen im Rauschen.
+
+### 6.5 Live zu pruefen
+
+1. Musik an: eingeklappte Notch zeigt Pegel; Launcher bzw. Steuerung >6 s offen → `cava` endet, beim Schliessen laufen die Pegel wieder an (kurz flach, bis `cava` startet). Uebersicht mit Jetzt-laeuft und Medien-Menue mit Ring zeigen Pegel.
+2. Vollbild (F11, Spiel) >6 s → `cava` endet; nach Verlassen laufen die Pegel wieder. Monitor per DPMS aus → `cava` endet, Desktop-Widgets pausieren, nach dem Aufwachen laufen sie wieder.
+3. Idle-Warnung: Bildschirm dunkelt weich ab, hellt bei Bewegung weich auf; mehrmals hintereinander ausloesen.
+4. Launcher: Reihenfolge, Favoriten, Suche, Icons wie vorher; eine App installieren bzw. eine `.desktop` aendern → erscheint ohne Neustart.
+5. `SUPER+K` zeigt alle Kuerzel; Einstellungen → Tastenkuerzel: Herkunft/Aktion eines Befehls werden angezeigt.
+6. `SUPER+N`: Altersangaben stimmen beim Oeffnen und laufen weiter, solange offen.
+7. `notch.batteries` bei ladendem Geraet: Akkus in der Uebersicht; Ring-Stil ein-/ausgeklappt.
+8. Kalender der Notch nach Mitternacht: „heute“ wechselt.
+9. Desktop-Uhr und -Visualiser in allen Stilen: Schatten/Masken (zeichnet die Sandbox nicht).
+10. Nachmessung: RSS, Threads (`/proc/<pid>/task/*/comm`), Leerlauf-CPU ueber 30 s, mit und ohne Musik.
