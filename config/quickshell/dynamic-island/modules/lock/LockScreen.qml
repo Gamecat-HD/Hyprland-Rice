@@ -64,7 +64,8 @@ Item {
     // verschwindet, sobald getippt wird. Nur Anzeige – PAM/der Puffer in
     // LockContext bleiben unberuehrt.
     property bool hintShown: false
-    readonly property bool hintVisible: view.hintShown && view.shown && !view.preview
+    readonly property bool hintVisible: Config.lock.hint
+        && view.hintShown && view.shown && !view.preview
         && view.context.buffer.length === 0 && view.context.phase === "idle"
         && !notch.open
 
