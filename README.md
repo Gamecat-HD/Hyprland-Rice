@@ -17,8 +17,8 @@ The colors follow the wallpaper (Material You), and every wallpaper can have
 its own desktop widgets. On top of that, the `dynamic-island` CLI handles
 color schemes, wallpapers, screenshots and screen recording.
 
-This is the config exactly as it runs on my machines — including two profiles that need shells not included here (see
-[Profiles](#profiles)).
+This is the config exactly as it runs on my machines — one Hyprland config in
+`config/hypr/rice.lua`, no variants.
 
 The interface speaks **English** (default) and **German** — switch it under
 Settings > Language & region.
@@ -108,11 +108,15 @@ set in the settings window stays. To edit the configs themselves, leave
 Optional, from the clone. They replace your login manager and Plymouth theme; how
 to go back is at the top of each script. The animations need the `plymouth` hook
 in `/etc/mkinitcpio.conf` and `quiet splash` on the kernel command line.
+`gpu-ready` and `amdgpu-initrd` exist only in the Nix module, not here. On AMD
+graphics add `MODULES+=(amdgpu)` to `/etc/mkinitcpio.conf` and run `mkinitcpio -P`
+so the driver is loaded early enough for the animations.
 
 ```sh
-sudo pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick jq plymouth python-numpy python-pillow
-sudo arch/login-screen/install.sh   # login screen (greetd)
-sudo arch/boot-splash/install.sh    # boot, shutdown and reboot animations
+pkexec pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick \
+  jq quickshell breeze plymouth python-numpy python-pillow
+pkexec arch/login-screen/install.sh   # login screen (greetd)
+pkexec arch/boot-splash/install.sh    # boot, shutdown and reboot animations
 ```
 
 ### Shell only
@@ -139,7 +143,9 @@ hl.bind("SUPER + L", hl.dsp.exec_cmd(home .. "/.config/dynamic-island/scripts/lo
 Turn off your bar, notification daemon, wallpaper tool, polkit agent and
 hypridle — the shell brings all of them. The colors still go to GTK, Qt, btop
 and Discord (`theme` in `~/.config/dynamic-island/cli.json` turns that off).
-Monitor settings and the keybind editor need the full rice.
+Monitor settings and the keybind editor need the full rice. `--extras` is
+ignored with `--shell-only`, and `--monitors` refuses to combine with it (it
+would write into your `~/.config/hypr`).
 
 ### Options
 
@@ -148,11 +154,12 @@ Monitor settings and the keybind editor need the full rice.
 | `--install-deps` | also install missing packages with `paru`/`yay` |
 | `--copy` | copy instead of symlink (run again after `git pull`) |
 | `--shell-only` | only the shell, keeps your own Hyprland config (see [Shell only](#shell-only)) |
-| `--extras` | also link my hyprlock layouts, nvim, spicetify and spotify-launcher configs (replaces yours, backed up to `~/backups/`) |
+| `--extras` | also link my nvim, spicetify and spotify-launcher configs (replaces yours, backed up to `~/backups/`); ignored with `--shell-only` |
 | `--check` | only check, change nothing |
 | `--monitors` | only (re)write `~/.config/hypr/monitors.lua` from the connected monitors |
 | `--dry-run` | show what would happen |
-| `-y` | run without asking |
+| `-y`, `--yes` | run without asking |
+| `-h`, `--help` | show this help |
 
 ## First steps after installing
 
@@ -227,9 +234,8 @@ Edgerunners, Miku, Lord of the Mysteries, …) and is copied to
 
 ## Keybinds
 
-`SUPER` is the Windows key. Applies to the `simple` profile. `SUPER + K`
-shows all keybinds; rebind or disable them under Settings > Keyboard shortcuts
-(`Ctrl + E` in the overview).
+`SUPER` is the Windows key. `SUPER + K` shows all keybinds; rebind or disable
+them under Settings > Keyboard shortcuts (`Ctrl + E` in the overview).
 
 | Keybind | What happens |
 | --- | --- |
@@ -261,7 +267,7 @@ shows all keybinds; rebind or disable them under Settings > Keyboard shortcuts
 | `CTRL + ALT + R` | start/stop screen recording |
 | `SUPER + SHIFT + W` | random wallpaper |
 | `CTRL + SUPER + SHIFT + T` | random color scheme |
-| `SUPER + ALT + W` | search wallpapers on wallhaven.cc |
+| `SUPER + ALT + W` | search wallpapers on wallhaven.cc (only if the Wallhaven plugin is enabled) |
 | `SUPER + ALT + D` | arrange desktop widgets (`Esc` = done) |
 | `CTRL + SUPER + ALT + R` | restart the shell |
 
@@ -329,7 +335,7 @@ own changes on GitHub: click **Fork** at the top right, then clone your fork.
 * **Error in `rice.lua`:** you only get `SUPER + Q` (terminal) and
   `CTRL + ALT + Delete` (log out). Fix the error, then `hyprctl reload`.
 * **Empty boxes instead of icons:** the Material Symbols font is missing
-  (`ttf-material-symbols-variable-git` from the AUR).
+  (`ttf-material-symbols-variable` from the extra repo).
 * **Notifications don't arrive:** another daemon (mako, dunst, swaync) owns
   the DBus name — turn it off, the shell brings its own.
 * **Screen sharing (Discord, OBS) doesn't work:** Hyprland starts

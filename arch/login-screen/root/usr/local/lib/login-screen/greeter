@@ -6,9 +6,12 @@ set -a; [ -r /etc/login-screen/env ] && . /etc/login-screen/env; set +a
 ok=$XDG_RUNTIME_DIR/login-screen-ok
 rm -f "$ok"
 # / ist fuer greeter nicht beschreibbar, das KDE-Theme meldet das sonst im Fenster
-export HOME="$XDG_RUNTIME_DIR/home" XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
+export HOME="$XDG_RUNTIME_DIR/home" XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache" \
+    XCURSOR_PATH=/usr/share/icons
 mkdir -p "$HOME/.config"
 export QS_DISABLE_CRASH_HANDLER=1 LOGIN_SESSIONS="$XDG_RUNTIME_DIR/login-sessions.json"
+# nur fuer Rechner ohne GPU (VM); mit GPU wirkungslos
+export WLR_RENDERER_ALLOW_SOFTWARE=1
 "$lib/session" list > "$LOGIN_SESSIONS"
 # Laeuft noch die Startanimation (../../boot-splash): alles einmal unsichtbar
 # starten, damit es gleich aus dem Speicher kommt, erst dann uebernehmen

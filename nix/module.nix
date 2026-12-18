@@ -1,6 +1,6 @@
 # NixOS-Modul: Pakete, Dienste und Schriften der Rice, dazu fuer die Benutzer in
 # rice.users die Configs. Die liegen als Kopie in ~/.config - Shell und CLI
-# schreiben dort hinein (Farben, Profil, Monitore), im Store ginge das nicht.
+# schreiben dort hinein (Farben, Einstellungen, Monitore), im Store ginge das nicht.
 self:
 { config, lib, pkgs, ... }:
 
@@ -31,7 +31,7 @@ in
     # Monitoraufnahme ohne Passwortabfrage (cap_sys_admin fuer gsr-kms-server)
     programs.gpu-screen-recorder.enable = true;
     # PAM-Dienst des Sperrbildschirms. Nicht programs.hyprlock: das startet
-    # hypridle mit, im Profil "simple" sperrt aber die Shell
+    # hypridle mit, hier sperrt aber die Shell (hyprlock bleibt Rueckfall)
     security.pam.services.hyprlock = { };
 
     networking.networkmanager.enable = mkDefault true;
@@ -123,7 +123,7 @@ in
       # optional: ohne sie fehlt nur die jeweilige Einzelheit
       cava ddcutil brightnessctl pulseaudio (tesseract.override { enableLanguages = [ "deu" "eng" ]; })
       trash-cli ffmpeg zbar wtype ydotool glib vips zenity lm_sensors
-      hypridle # nur fuer das andere Hypr-Profil, kein Dienst
+      hypridle # Idle-Daemon, kein Dienst
       openssl psmisc # Nutzerverwaltung, Theme
       (writeShellScriptBin "qdbus6" ''exec ${kdePackages.qttools}/bin/qdbus "$@"'')
       # Terminal

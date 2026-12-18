@@ -1,9 +1,18 @@
 #!/bin/sh
 # Login-Screen (nix/login-screen) unter Arch/CachyOS einrichten, als root:
-#   pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick jq
+#   pacman -S --needed greetd greetd-regreet cage sway swaybg imagemagick jq quickshell breeze
 #   pkexec /pfad/zum/repo/arch/login-screen/install.sh
 # Wirkt ab dem naechsten Start. Zurueck zum alten Login (Name wie ausgegeben):
-#   systemctl disable greetd; systemctl enable plasmalogin
+#   systemctl disable greetd login-screen-users.path login-screen-users.service
+#   systemctl --global disable login-screen-sync.path login-screen-sync.service
+#   systemctl enable <bisheriger-Login>; systemctl daemon-reload
+#   rm -rf /etc/login-screen /etc/greetd/config.toml /etc/pam.d/greetd /etc/pam.d/greetd-greeter \
+#     /usr/local/bin/login-screen /usr/local/lib/login-screen \
+#     /usr/local/lib/systemd/system/login-screen-users.path \
+#     /usr/local/lib/systemd/system/login-screen-users.service \
+#     /usr/local/lib/systemd/user/login-screen-sync.path \
+#     /usr/local/lib/systemd/user/login-screen-sync.service \
+#     /usr/local/lib/tmpfiles.d/login-screen.conf /var/lib/login-screen
 set -eu
 umask 022
 here=$(dirname "$(readlink -f "$0")")

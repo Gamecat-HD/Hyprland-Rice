@@ -5,5 +5,17 @@ case $1 in
     list)
         python3 /usr/local/lib/login-screen/sessions.py /usr |
             jq 'sort_by(.id) | map(.exec = ["/usr/local/lib/login-screen/session"] + .exec)' ;;
-    *) exec "$SHELL" -l -c "exec $*" ;;
+    *)
+        [ $# -gt 0 ] || exit 2
+        # Argumente als Argumente durchreichen statt in einen Befehlstext zu
+        # quoten: kein Shell-eigenes Quoting (printf %q ist Bash-Syntax, fish
+        # versteht $'…' nicht), Pfade mit Leerzeichen bleiben ganz.
+        # POSIX-Shells/zsh: erstes Argument nach dem Befehl wird $0, der Rest
+        # "$@". fish: alles nach dem Befehl landet in $argv ("--" beendet die
+        # Optionen von fish selbst).
+        shell=${SHELL:-/bin/sh}
+        case ${shell##*/} in
+            fish) exec "$shell" -l -c 'exec $argv' -- "$@" ;;
+            *) exec "$shell" -l -c 'exec "$0" "$@"' "$@" ;;
+        esac ;;
 esac

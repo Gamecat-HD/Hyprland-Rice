@@ -20,12 +20,13 @@
 #   ./install.sh                 einrichten (fragt vorher nach)
 #   ./install.sh --copy          Dateien kopieren statt verlinken
 #   ./install.sh --shell-only    nur die Shell, die eigene Hyprland-Config bleibt
-#   ./install.sh --extras        auch hyprlock, nvim, spicetify, spotify-launcher
+#   ./install.sh --extras        auch nvim, spicetify, spotify-launcher
 #   ./install.sh --install-deps  fehlende Pakete gleich mitinstallieren
 #   ./install.sh --check         nur pruefen, nichts aendern
 #   ./install.sh --monitors      nur ~/.config/hypr/monitors.lua neu erzeugen
 #   ./install.sh --dry-run       zeigen was passieren wuerde
-#   ./install.sh -y              ohne Rueckfrage durchlaufen
+#   ./install.sh -y, --yes       ohne Rueckfrage durchlaufen
+#   ./install.sh -h, --help      diese Hilfe anzeigen
 set -uo pipefail
 
 # Das Repo ist der Ordner dieses Skripts – egal wohin geklont wurde
@@ -59,7 +60,7 @@ NIX_CLI=/run/current-system/sw/bin/dynamic-island
 DEPLOY_PATHS=(hypr quickshell/dynamic-island dynamic-island)
 # Optional (--extras): eigene Configs, die die Notch nicht braucht. Auf einem
 # fremden Rechner ersetzen sie dessen nvim/spicetify, darum nicht standardmaessig.
-EXTRA_PATHS=(hyprlock nvim spicetify spotify-launcher.conf)
+EXTRA_PATHS=(nvim spicetify spotify-launcher.conf)
 
 # ---------------------------------------------------------------- Ausgabe ---
 c_reset=$'\033[0m'; c_blue=$'\033[1;34m'; c_green=$'\033[1;32m'
@@ -86,12 +87,13 @@ install.sh — richtet den Dynamic-Island-Rice auf diesem Rechner ein.
   ./install.sh                 einrichten (fragt vorher nach)
   ./install.sh --copy          Dateien kopieren statt verlinken
   ./install.sh --shell-only    nur die Shell, die eigene Hyprland-Config bleibt
-  ./install.sh --extras        auch hyprlock, nvim, spicetify, spotify-launcher
+  ./install.sh --extras        auch nvim, spicetify, spotify-launcher
   ./install.sh --install-deps  fehlende Pakete gleich mitinstallieren
   ./install.sh --check         nur pruefen, nichts aendern
   ./install.sh --monitors      nur ~/.config/hypr/monitors.lua neu erzeugen
   ./install.sh --dry-run       zeigen was passieren wuerde
-  ./install.sh -y              ohne Rueckfrage durchlaufen
+  ./install.sh -y, --yes       ohne Rueckfrage durchlaufen
+  ./install.sh -h, --help      diese Hilfe anzeigen
 EOF
 }
 
@@ -110,6 +112,13 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+if [ "$SHELL_ONLY" = 1 ] && [ "$EXTRAS" = 1 ]; then
+    printf 'Hinweis: --extras gilt nur fuer die volle Rice und wird mit --shell-only ignoriert.\n' >&2
+fi
+if [ "$MONITORS_ONLY" = 1 ] && [ "$SHELL_ONLY" = 1 ]; then
+    echo "--monitors und --shell-only passen nicht zusammen: --monitors schreibt ~/.config/hypr/monitors.lua, das --shell-only unangetastet laesst." >&2
+    exit 1
+fi
 [ "$CHECK_ONLY" = 1 ] && DRY_RUN=1
 
 # --------------------------------------------------------------- Warnung ---
@@ -127,7 +136,7 @@ ki_warnung() {
       (mit --copy stattdessen kopieren); was dort im Weg liegt, wandert
       vorher nach ~/backups/
 EOF
-    [ "$EXTRAS" = 1 ] && printf '    - dazu (--extras): %s\n' "${EXTRA_PATHS[*]}"
+    [ "$EXTRAS" = 1 ] && [ "$SHELL_ONLY" = 0 ] && printf '    - dazu (--extras): %s\n' "${EXTRA_PATHS[*]}"
     cat <<EOF
     - Symlinks in ~/.local/bin (dynamic-island, theme-set)
       und in ~/.config/fish/completions
@@ -206,6 +215,14 @@ copy_tracked() {  # copy_tracked <rel> <ziel> — config/<rel> nach <ziel> kopie
     fi
     while IFS= read -r -d '' f; do
         f="${f#config/$rel/}"
+        # Getrackter Symlink auf ein nicht versioniertes, erzeugtes Ziel
+        # (config/spicetify/Themes/Island/color.ini -> ../dynamic-island/color.ini):
+        # im frischen Klon haengt er. Solche Links nicht als kaputte Kopie
+        # ausrollen; das Ziel schreibt spaeter die CLI (Scheme/Wallpaper).
+        if [ -L "$SRC_DIR/$rel/$f" ] && [ ! -e "$SRC_DIR/$rel/$f" ]; then
+            warn "$(short "$dst/$f") uebersprungen: Symlink ins Leere ($(readlink "$SRC_DIR/$rel/$f"))"
+            continue
+        fi
         n=$((n + 1))
         [ "$DRY_RUN" = 1 ] && continue
         mkdir -p "$dst/$(dirname "$f")"
@@ -236,7 +253,8 @@ deploy() {
     step "Konfiguration nach ~/.config bringen"
 
     local paths=("${DEPLOY_PATHS[@]}")
-    [ "$EXTRAS" = 1 ] && paths+=("${EXTRA_PATHS[@]}")
+    # --shell-only fasst nur Shell und dynamic-island an, keine Extras
+    [ "$EXTRAS" = 1 ] && [ "$SHELL_ONLY" = 0 ] && paths+=("${EXTRA_PATHS[@]}")
 
     local rel src dst
     for rel in "${paths[@]}"; do
@@ -308,7 +326,8 @@ check_deploy() {
         fi
     done
 
-    # Optional: nur melden, nie als Fehler werten
+    # Optional: nur melden, nie als Fehler werten; mit --shell-only gar nicht
+    [ "$SHELL_ONLY" = 1 ] && return 0
     for rel in "${EXTRA_PATHS[@]}"; do
         dst="$CONFIG_DIR/$rel"
         if same_path "$dst" "$SRC_DIR/$rel"; then
@@ -364,6 +383,7 @@ declare -A OPTIONAL=(
     # Screenshot -> Text erkennen (OCR), braucht dazu tesseract-data-deu/-eng
     [tesseract]=tesseract
     # Die VPN-Kachel kann zwischen NordVPN und Cloudflare WARP wechseln
+    # (beide Pakete gibt es nur im AUR)
     [nordvpn]=nordvpn-bin
     [warp-cli]=cloudflare-warp-bin
     # Baut die Rust-Helfer (dynamic-island/rust), ohne cargo laufen die Python-Fassungen
@@ -412,8 +432,13 @@ check_deps() {
         if python -c "import $mod" >/dev/null 2>&1; then
             ok "python: $mod"
         else
-            fail "python-Modul $mod fehlt"
-            [ "$mod" = PIL ] && missing+=(python-pillow) || missing+=(python-materialyoucolor)
+            if [ "$mod" = PIL ]; then
+                fail "python-Modul $mod fehlt (Paket: python-pillow)"
+                missing+=(python-pillow)
+            else
+                fail "python-Modul $mod fehlt (Paket: python-materialyoucolor, AUR)"
+                missing+=(python-materialyoucolor)
+            fi
         fi
     done
 
@@ -422,7 +447,7 @@ check_deps() {
         if command -v "$bin" >/dev/null 2>&1; then
             ok "$bin"
         elif [[ " ${NO_AUTO_INSTALL[*]} " == *" $bin "* ]]; then
-            skip "$bin fehlt (${OPTIONAL[$bin]}, nur fuer die VPN-Kachel, wird nie automatisch installiert)"
+            skip "$bin fehlt (${OPTIONAL[$bin]}, AUR, nur fuer die VPN-Kachel, wird nie automatisch installiert)"
         else
             warn "$bin fehlt (Paket: ${OPTIONAL[$bin]}) — nur diese Einzelheit faellt aus"
             [ "$INSTALL_DEPS" = 1 ] && missing+=("${OPTIONAL[$bin]}")
@@ -432,14 +457,14 @@ check_deps() {
     if [ -n "$(fc-list 2>/dev/null | grep -i "material symbols")" ]; then
         ok "Schrift: Material Symbols"
     else
-        warn "Material Symbols nicht gefunden — die Bar zeigt sonst leere Kaestchen"
-        missing+=(ttf-material-symbols-variable-git)
+        warn "Material Symbols nicht gefunden — die Bar zeigt sonst leere Kaestchen (Paket: ttf-material-symbols-variable)"
+        missing+=(ttf-material-symbols-variable)
     fi
     # Voreingestellte Schrift der Shell; fehlt sie, nimmt Qt die Systemschrift.
     if fc-list : family 2>/dev/null | grep -i "Rubik" >/dev/null; then  # kein -q: pipefail + SIGPIPE
         ok "Schrift: Rubik"
     else
-        warn "Rubik nicht gefunden — die Shell nimmt sonst die Systemschrift"
+        warn "Rubik nicht gefunden — die Shell nimmt sonst die Systemschrift (Paket: ttf-rubik-vf, AUR)"
         missing+=(ttf-rubik-vf)
     fi
 
@@ -659,9 +684,18 @@ kitty_setup() {
         return 0
     fi
 
-    local included=0
+    local included=0 kc_in_repo=0 kc_target=""
     [ -f "$kc" ] && grep -qE "^[[:space:]]*include[[:space:]]+(\\./)?dynamic-island\\.conf[[:space:]]*\$" "$kc" \
         && included=1
+    # ~/.config/kitty/kitty.conf kann ein Symlink ins Repo sein (der Rice-Klon
+    # verlinkt config/kitty mit). Ein Anhaengen wuerde dann die versionierte
+    # Repo-Datei aendern; der Include gehoert dort hinein, nicht hier.
+    if [ -L "$kc" ]; then
+        kc_target="$(readlink -f "$kc" 2>/dev/null || true)"
+        case "$kc_target" in
+            "$REPO_DIR"/*) kc_in_repo=1 ;;
+        esac
+    fi
 
     if [ "$CHECK_ONLY" = 1 ]; then
         if same_path "$dst" "$src"; then ok "$(short "$dst") zeigt auf das Repo"
@@ -686,6 +720,8 @@ kitty_setup() {
 
     if [ "$included" = 1 ]; then
         skip "$(short "$kc") bindet dynamic-island.conf schon ein"
+    elif [ "$kc_in_repo" = 1 ]; then
+        warn "$(short "$kc") ist ein Symlink ins Repo und bindet dynamic-island.conf nicht ein — nichts angehaengt (Include in der Repo-Datei ergaenzen)"
     elif [ "$DRY_RUN" = 1 ]; then
         printf '  %s[dry-run]%s include dynamic-island.conf an %s anhaengen\n' "$c_dim" "$c_reset" "$(short "$kc")"
     else
@@ -729,6 +765,14 @@ build_helpers() {
     # Symlink zieht erst um, wenn das Binary wirklich dort liegt.
     if run install -Dm755 "$built/dynamic-island-rs" "$DI_DIR/bin/dynamic-island-rs"; then
         link "$DI_DIR/bin/dynamic-island-rs" "$BIN_DIR/dynamic-island"
+        # Stempel fuer shellupdate.sh: gebauter Quellbaum (Tree-Hash)
+        local tree
+        tree=$(git -C "$REPO_DIR" rev-parse 'HEAD:config/dynamic-island/rust' 2>/dev/null) || tree=
+        if [ -n "$tree" ]; then
+            mkdir -p "$STATE_DIR/dynamic-island"
+            printf '%s\n' "$tree" > "$STATE_DIR/dynamic-island/rust-build.stamp.tmp" &&
+                mv -f "$STATE_DIR/dynamic-island/rust-build.stamp.tmp" "$STATE_DIR/dynamic-island/rust-build.stamp"
+        fi
     else
         warn "dynamic-island-rs nicht installiert, die CLI bleibt bei Python"
     fi
