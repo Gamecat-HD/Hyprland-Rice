@@ -4,8 +4,9 @@ import QtQuick
 import qs
 import qs.modules.services.config
 import qs.modules.services.hypr
+import qs.modules.settings
 
-// Liste aller Befehle (HyprBinds.commands) mit Suche und Filter-Chips,
+// Liste aller Befehle (HyprBinds.commands) mit Suche und Filter-Dropdown,
 // gruppiert nach `group`. Ein Klick waehlt den Befehl (selected) – der
 // Editor zeigt ihn rechts und auf der Tastatur.
 Item {
@@ -17,7 +18,7 @@ Item {
     // Volltext je Befehl, einmal gebaut (Editor): { <id>: "…" }
     property var searchIndex: ({})
     property alias queryText: search.text
-    // Formular "Eigenes Kürzel" offen (Chip am Ende der Filterzeile)
+    // Formular "Eigenes Kürzel" offen (Plus neben dem Filter)
     property bool adding: false
 
     signal selected(string id)
@@ -85,60 +86,55 @@ Item {
             view.positionViewAtIndex(i, ListView.Contain);
     }
 
+    // Suche, Filter, Eigenes Kuerzel
     KbField {
         id: search
 
         anchors {
             top: parent.top
             left: parent.left
-            right: parent.right
+            right: filterDrop.left
+            rightMargin: 6
         }
         icon: "search"
-        placeholder: I18n.tr("Befehl, Gruppe oder Taste suchen")
+        placeholder: I18n.tr("Tastenkürzel suchen…")
     }
 
-    Flow {
-        id: chips
+    SettingsDropdown {
+        id: filterDrop
 
         anchors {
-            top: search.bottom
-            topMargin: 8
-            left: parent.left
+            right: addBtn.left
+            rightMargin: 4
+            verticalCenter: search.verticalCenter
+        }
+        // Fest auf den laengsten Eintrag: das Suchfeld springt nicht mit dem Filter
+        width: Math.min(filterDrop.maxWidth, filterDrop.widestLabel + 44)
+        options: list.filters.map(f => f.id)
+        current: list.filter
+        labelOf: v => I18n.tr(list.filters.find(f => f.id === v)?.label ?? "")
+        onPicked: v => list.filter = v
+    }
+
+    KbIconButton {
+        id: addBtn
+
+        anchors {
             right: parent.right
+            verticalCenter: search.verticalCenter
         }
-        spacing: 4
-
-        Repeater {
-            model: list.filters
-
-            KbChip {
-                id: chip
-
-                required property var modelData
-
-                size: 24
-                label: I18n.tr(chip.modelData.label)
-                checked: list.filter === chip.modelData.id
-                onClicked: list.filter = chip.modelData.id
-            }
-        }
-
-        KbIconButton {
-            id: addBtn
-
-            size: 24
-            icon: "add"
-            hint: I18n.tr("Eigenes Kürzel anlegen")
-            checked: list.adding
-            onClicked: list.addToggled()
-        }
+        size: 30
+        icon: "add"
+        hint: I18n.tr("Eigenes Kürzel anlegen")
+        checked: list.adding
+        onClicked: list.addToggled()
     }
 
     Rectangle {
         id: frame
 
         anchors {
-            top: chips.bottom
+            top: search.bottom
             topMargin: 8
             left: parent.left
             right: parent.right

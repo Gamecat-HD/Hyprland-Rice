@@ -23,7 +23,8 @@ Rectangle {
     readonly property real pad: 5
 
     visible: opacity > 0
-    width: 230
+    // Breit genug fuer „Weitere Taste auf Tastatur wählen“
+    width: 260
     height: column.implicitHeight + menu.pad * 2
     radius: 12
     color: Colors.surfaceContainer
