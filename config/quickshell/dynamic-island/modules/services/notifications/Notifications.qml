@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.modules.services.config
+import qs.modules.services.core
 
 import qs
 
@@ -53,8 +54,14 @@ Singleton {
         Config.set("notifications", "dnd", !root.dnd);
     }
 
+    // Altersangaben ("5m") nur auffrischen, solange das Benachrichtigungs-Panel offen ist
+    readonly property Demand demand: Demand {}
+    readonly property bool watching: root.demand.active
+
     // Zaehlt hoch, damit sich die Altersangaben ("5m") von selbst auffrischen
     property int tick: 0
+
+    onWatchingChanged: if (root.watching) root.tick++
 
     // Die Pille haengt daran und klappt kurz auf
     signal arrived(var entry)
@@ -157,7 +164,7 @@ Singleton {
 
     Timer {
         interval: 30000
-        running: root.count > 0
+        running: root.watching && root.count > 0
         repeat: true
         onTriggered: root.tick++
     }

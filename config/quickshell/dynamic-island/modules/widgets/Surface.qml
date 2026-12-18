@@ -66,96 +66,113 @@ Item {
     readonly property alias card: card
 
     // ---- Schatten ----
-    Item {
-        id: shadowShape
-
+    // Nur gebaut, wenn die Flaeche ueberhaupt Schatten wirft (shadow: false
+    // ist je Flaeche fest). Haengt bewusst nicht an shadowStrength: die
+    // Notch blendet den Schatten bei jedem Aufklappen ein, ein Neubau des
+    // MultiEffect fiele dann genau in die Animation.
+    Loader {
         anchors.fill: card
-        visible: false
+        active: surface.shadow
 
-        Rectangle {
-            anchors.fill: parent
-            radius: card.radius
-            topLeftRadius: surface.docked ? 0 : card.radius
-            topRightRadius: surface.docked || surface.dockedRight ? 0 : card.radius
-            bottomRightRadius: surface.dockedRight ? 0 : card.radius
-            color: "black"
+        sourceComponent: Item {
+            Item {
+                id: shadowShape
+
+                anchors.fill: parent
+                visible: false
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: card.radius
+                    topLeftRadius: surface.docked ? 0 : card.radius
+                    topRightRadius: surface.docked || surface.dockedRight ? 0 : card.radius
+                    bottomRightRadius: surface.dockedRight ? 0 : card.radius
+                    color: "black"
+                }
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                source: shadowShape
+                visible: surface.shadowStrength > 0
+                opacity: surface.shadowStrength
+
+                shadowEnabled: true
+                shadowColor: Appearance.shadowColor
+                shadowBlur: Appearance.shadowBlur
+                blurMax: 32
+                shadowOpacity: Appearance.shadowOpacity
+                shadowVerticalOffset: Appearance.shadowOffset
+                // Der Effekt darf ueber die Form hinauswachsen – genau das ist der
+                // Schatten. Die schwarze Form selbst liegt exakt unter der Karte.
+                autoPaddingEnabled: true
+            }
         }
-    }
-
-    MultiEffect {
-        anchors.fill: card
-        source: shadowShape
-        visible: surface.shadow && surface.shadowStrength > 0
-        opacity: surface.shadowStrength
-
-        shadowEnabled: true
-        shadowColor: Appearance.shadowColor
-        shadowBlur: Appearance.shadowBlur
-        blurMax: 32
-        shadowOpacity: Appearance.shadowOpacity
-        shadowVerticalOffset: Appearance.shadowOffset
-        // Der Effekt darf ueber die Form hinauswachsen – genau das ist der
-        // Schatten. Die schwarze Form selbst liegt exakt unter der Karte.
-        autoPaddingEnabled: true
     }
 
     // ---- Ohren beim Andocken rechts ----
     // Ein Quadrat an der Kante, aus dem ein Viertelkreis ausgespart ist:
     // uebrig bleibt die Hohlkehle zwischen Kartenecke und Bildschirmkante.
-    Shape {
-        id: earTop
-
-        visible: surface.dockedRight
+    Loader {
+        active: surface.dockedRight
         anchors {
             right: card.right
             bottom: card.top
         }
         width: surface.earRadius
         height: surface.earRadius
-        preferredRendererType: Shape.CurveRenderer
 
-        ShapePath {
-            strokeWidth: -1
-            fillColor: Colors.shade(surface.baseColor, surface.lift)
+        sourceComponent: Shape {
+            id: earTop
 
-            startX: earTop.width
-            startY: 0
-            PathLine { x: earTop.width; y: earTop.height }   // die Kante hinunter zur Kartenecke
-            PathLine { x: 0; y: earTop.height }              // auf der Kartenoberkante nach links
-            PathQuad {                                       // zurueck zur Kante, Kurve zur Ecke hin
-                x: earTop.width                              // (dieselbe Kurve wie NotchShoulder)
-                y: 0
-                controlX: earTop.width
-                controlY: earTop.height
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Colors.shade(surface.baseColor, surface.lift)
+
+                startX: earTop.width
+                startY: 0
+                PathLine { x: earTop.width; y: earTop.height }   // die Kante hinunter zur Kartenecke
+                PathLine { x: 0; y: earTop.height }              // auf der Kartenoberkante nach links
+                PathQuad {                                       // zurueck zur Kante, Kurve zur Ecke hin
+                    x: earTop.width                              // (dieselbe Kurve wie NotchShoulder)
+                    y: 0
+                    controlX: earTop.width
+                    controlY: earTop.height
+                }
             }
         }
     }
 
-    Shape {
-        id: earBottom
-
-        visible: surface.dockedRight
+    Loader {
+        active: surface.dockedRight
         anchors {
             right: card.right
             top: card.bottom
         }
         width: surface.earRadius
         height: surface.earRadius
-        preferredRendererType: Shape.CurveRenderer
 
-        ShapePath {
-            strokeWidth: -1
-            fillColor: surface.baseColor
+        sourceComponent: Shape {
+            id: earBottom
 
-            startX: earBottom.width
-            startY: earBottom.height
-            PathLine { x: earBottom.width; y: 0 }             // die Kante hinauf zur Kartenecke
-            PathLine { x: 0; y: 0 }                           // auf der Kartenunterkante nach links
-            PathQuad {
-                x: earBottom.width
-                y: earBottom.height
-                controlX: earBottom.width
-                controlY: 0
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: surface.baseColor
+
+                startX: earBottom.width
+                startY: earBottom.height
+                PathLine { x: earBottom.width; y: 0 }             // die Kante hinauf zur Kartenecke
+                PathLine { x: 0; y: 0 }                           // auf der Kartenunterkante nach links
+                PathQuad {
+                    x: earBottom.width
+                    y: earBottom.height
+                    controlX: earBottom.width
+                    controlY: 0
+                }
             }
         }
     }
@@ -191,95 +208,101 @@ Item {
     // Ueber der Karte, damit sie wie der Rand die Kante sauber schliesst. Die
     // Linie liegt um die halbe Breite nach innen versetzt, genau wie ein
     // Rectangle-Rand.
-    Shape {
-        id: outlineTop
-
-        readonly property real half: surface.borderWidth / 2
-        readonly property real corner: card.radius
-        readonly property real sideStart: Math.min(surface.shoulder, height - corner)
-
+    Loader {
         anchors.fill: card
-        visible: surface.docked && surface.borderWidth > 0
-        preferredRendererType: Shape.CurveRenderer
+        active: surface.docked && surface.borderWidth > 0
 
-        ShapePath {
-            strokeWidth: surface.borderWidth
-            strokeColor: surface.borderColor
-            fillColor: "transparent"
-            capStyle: ShapePath.FlatCap
+        sourceComponent: Shape {
+            id: outlineTop
 
-            // linke Seite ab der Schulter hinunter, unten herum, rechts hinauf
-            startX: outlineTop.half
-            startY: outlineTop.sideStart
-            PathLine { x: outlineTop.half; y: outlineTop.height - outlineTop.corner }
-            PathArc {
-                x: outlineTop.corner
-                y: outlineTop.height - outlineTop.half
-                radiusX: Math.max(0, outlineTop.corner - outlineTop.half)
-                radiusY: radiusX
-                direction: PathArc.Counterclockwise
+            readonly property real half: surface.borderWidth / 2
+            readonly property real corner: card.radius
+            readonly property real sideStart: Math.min(surface.shoulder, height - corner)
+
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: surface.borderWidth
+                strokeColor: surface.borderColor
+                fillColor: "transparent"
+                capStyle: ShapePath.FlatCap
+
+                // linke Seite ab der Schulter hinunter, unten herum, rechts hinauf
+                startX: outlineTop.half
+                startY: outlineTop.sideStart
+                PathLine { x: outlineTop.half; y: outlineTop.height - outlineTop.corner }
+                PathArc {
+                    x: outlineTop.corner
+                    y: outlineTop.height - outlineTop.half
+                    radiusX: Math.max(0, outlineTop.corner - outlineTop.half)
+                    radiusY: radiusX
+                    direction: PathArc.Counterclockwise
+                }
+                PathLine { x: outlineTop.width - outlineTop.corner; y: outlineTop.height - outlineTop.half }
+                PathArc {
+                    x: outlineTop.width - outlineTop.half
+                    y: outlineTop.height - outlineTop.corner
+                    radiusX: Math.max(0, outlineTop.corner - outlineTop.half)
+                    radiusY: radiusX
+                    direction: PathArc.Counterclockwise
+                }
+                PathLine { x: outlineTop.width - outlineTop.half; y: outlineTop.sideStart }
             }
-            PathLine { x: outlineTop.width - outlineTop.corner; y: outlineTop.height - outlineTop.half }
-            PathArc {
-                x: outlineTop.width - outlineTop.half
-                y: outlineTop.height - outlineTop.corner
-                radiusX: Math.max(0, outlineTop.corner - outlineTop.half)
-                radiusY: radiusX
-                direction: PathArc.Counterclockwise
-            }
-            PathLine { x: outlineTop.width - outlineTop.half; y: outlineTop.sideStart }
         }
     }
 
-    Shape {
-        id: outlineRight
-
-        readonly property real half: surface.borderWidth / 2
-        readonly property real corner: card.radius
-        readonly property real ear: surface.earRadius
-
+    Loader {
         anchors.fill: card
-        visible: surface.dockedRight && surface.borderWidth > 0
-        preferredRendererType: Shape.CurveRenderer
+        active: surface.dockedRight && surface.borderWidth > 0
 
-        ShapePath {
-            strokeWidth: surface.borderWidth
-            strokeColor: surface.borderColor
-            fillColor: "transparent"
-            capStyle: ShapePath.FlatCap
+        sourceComponent: Shape {
+            id: outlineRight
 
-            // von der Kante das obere Ohr hinunter, links um die Karte, das
-            // untere Ohr zurueck an die Kante
-            startX: outlineRight.width
-            startY: -outlineRight.ear
-            PathQuad {
-                x: outlineRight.width - outlineRight.ear
-                y: outlineRight.half
-                controlX: outlineRight.width
-                controlY: outlineRight.half
-            }
-            PathLine { x: outlineRight.corner; y: outlineRight.half }
-            PathArc {
-                x: outlineRight.half
-                y: outlineRight.corner
-                radiusX: Math.max(0, outlineRight.corner - outlineRight.half)
-                radiusY: radiusX
-                direction: PathArc.Counterclockwise
-            }
-            PathLine { x: outlineRight.half; y: outlineRight.height - outlineRight.corner }
-            PathArc {
-                x: outlineRight.corner
-                y: outlineRight.height - outlineRight.half
-                radiusX: Math.max(0, outlineRight.corner - outlineRight.half)
-                radiusY: radiusX
-                direction: PathArc.Counterclockwise
-            }
-            PathLine { x: outlineRight.width - outlineRight.ear; y: outlineRight.height - outlineRight.half }
-            PathQuad {
-                x: outlineRight.width
-                y: outlineRight.height + outlineRight.ear
-                controlX: outlineRight.width
-                controlY: outlineRight.height - outlineRight.half
+            readonly property real half: surface.borderWidth / 2
+            readonly property real corner: card.radius
+            readonly property real ear: surface.earRadius
+
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: surface.borderWidth
+                strokeColor: surface.borderColor
+                fillColor: "transparent"
+                capStyle: ShapePath.FlatCap
+
+                // von der Kante das obere Ohr hinunter, links um die Karte, das
+                // untere Ohr zurueck an die Kante
+                startX: outlineRight.width
+                startY: -outlineRight.ear
+                PathQuad {
+                    x: outlineRight.width - outlineRight.ear
+                    y: outlineRight.half
+                    controlX: outlineRight.width
+                    controlY: outlineRight.half
+                }
+                PathLine { x: outlineRight.corner; y: outlineRight.half }
+                PathArc {
+                    x: outlineRight.half
+                    y: outlineRight.corner
+                    radiusX: Math.max(0, outlineRight.corner - outlineRight.half)
+                    radiusY: radiusX
+                    direction: PathArc.Counterclockwise
+                }
+                PathLine { x: outlineRight.half; y: outlineRight.height - outlineRight.corner }
+                PathArc {
+                    x: outlineRight.corner
+                    y: outlineRight.height - outlineRight.half
+                    radiusX: Math.max(0, outlineRight.corner - outlineRight.half)
+                    radiusY: radiusX
+                    direction: PathArc.Counterclockwise
+                }
+                PathLine { x: outlineRight.width - outlineRight.ear; y: outlineRight.height - outlineRight.half }
+                PathQuad {
+                    x: outlineRight.width
+                    y: outlineRight.height + outlineRight.ear
+                    controlX: outlineRight.width
+                    controlY: outlineRight.height - outlineRight.half
+                }
             }
         }
     }

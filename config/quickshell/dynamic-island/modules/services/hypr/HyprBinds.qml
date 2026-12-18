@@ -63,12 +63,17 @@ Singleton {
     property bool stale: false
 
     function refresh(): void {
-        if (Object.keys(root.origins.refs).length === 0)
-            root.refreshOrigins();
         if (proc.running)
             root.stale = true;
         else
             proc.running = true;
+    }
+
+    // Herkunfts-Dateien (Lua-Config) werden nur im KeybindsEditor gebraucht,
+    // nicht beim Oeffnen der Tastenkuerzel-Uebersicht (SUPER+K)
+    function ensureOrigins(): void {
+        if (Object.keys(root.origins.refs).length === 0 && !originProc.running)
+            root.refreshOrigins();
     }
 
     function run(entry: var): void {
@@ -418,7 +423,8 @@ Singleton {
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name === "configreloaded" && root.loaded) {
                 root.refresh();
-                root.refreshOrigins();
+                if (Object.keys(root.origins.refs).length > 0)
+                    root.refreshOrigins();
             }
         }
     }

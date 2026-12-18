@@ -25,6 +25,8 @@ Item {
     id: notch
 
     required property real cardRadius
+    // Leiste durch Vollbild-Fenster oder ausgeschalteten Monitor verdeckt (Bar.qml)
+    property bool covered: false
 
     readonly property bool containsMouse: hoverSensor.hovered
     readonly property alias clock: clock
@@ -99,7 +101,8 @@ Item {
     readonly property real panelBottom: collapsedHeight + clockDropMax + (showCalendar ? panel.outerHeight : 0)
     readonly property bool showNowPlaying: Media.available && Config.notch.nowPlaying
     readonly property bool showStats: Config.notch.stats
-    readonly property real overviewBottom: batteryGlance.visible ? batteryGlance.y + batteryGlance.height
+    readonly property bool showBatteries: Config.notch.batteries && batteryGlance.batteries.length > 0
+    readonly property real overviewBottom: showBatteries ? batteryGlance.y + batteryGlance.height
                                          : showStats ? systemGlance.y + systemGlance.height
                                          : showNowPlaying ? nowPlaying.y + nowPlaying.height
                                          : panelBottom
@@ -185,7 +188,8 @@ Item {
 
     // Was die Bar zentral einschaltet (Bar.qml): Visualiser, Systemwerte,
     // Medien-Position, Tastaturfokus fuers WLAN-Passwort in der Steuerung
-    readonly property bool wantsVisualizer: (overviewShown && Media.available) || mediaOpen
+    readonly property bool wantsVisualizer: (overviewShown && showNowPlaying)
+        || (mediaOpen && Media.available && Config.notch.mediaCover && Config.notch.mediaRing)
     readonly property bool wantsStats: (overviewShown && showStats) || systemOpen
     readonly property bool wantsMediaPosition: mediaOpen
     readonly property bool controlTyping: controlOpen && (controlView?.typing ?? false)
@@ -664,7 +668,7 @@ Item {
                 height: notch.mediaArtSize - 4
                 count: 5
                 barWidth: 3
-                active: Media.playing
+                active: Media.playing && !notch.covered
             }
         }
 
@@ -788,9 +792,9 @@ Item {
              : notch.showNowPlaying ? nowPlaying.y + nowPlaying.height + 8
              : notch.panelBottom + 8
             width: parent.width - 2 * notch.overviewInset
-            visible: Config.notch.batteries && batteries.length > 0
-            height: visible ? 30 : 0
-            opacity: notch.overviewShown ? 1 : 0
+            height: notch.showBatteries ? 30 : 0
+            opacity: notch.overviewShown && notch.showBatteries ? 1 : 0
+            visible: opacity > 0
             enabled: notch.overviewShown
 
             Fade on opacity {}
@@ -1032,6 +1036,7 @@ Item {
             id: panel
             transform: Translate { x: notch.slide }
 
+            currentDate: clock.date
             topOffset: notch.collapsedHeight + notch.clockDrop
             cardRadius: notch.cardRadius
             // Mausrad nur auf dem Streifen selbst – sonst blaettert das Rad

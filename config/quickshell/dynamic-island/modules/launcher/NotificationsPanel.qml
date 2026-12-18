@@ -4,6 +4,7 @@ import Quickshell
 
 import qs
 import qs.modules.services.config
+import qs.modules.services.core
 import qs.modules.services.notifications
 import qs.modules.bar.components.notifications
 import qs.modules.widgets
@@ -31,6 +32,12 @@ ViewPanel {
     contentWidth: 380
     contentHeight: root.toolbarHeight + root.listHeight
     maxContentHeight: root.toolbarHeight + root.maxListHeight
+
+    // Altersangaben ("5m") nur aktualisieren, solange das Panel sichtbar ist
+    DemandRequest {
+        demand: Notifications.demand
+        active: root.visible
+    }
 
     // ---- Schalterzeile ----
     Item {

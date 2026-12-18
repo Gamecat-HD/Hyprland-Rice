@@ -44,8 +44,8 @@ Item {
     readonly property string minutes: Qt.formatDateTime(clock.date, "mm")
     readonly property string dateLine: I18n.date(clock.date, "dddd · d. MMMM", "dddd · MMMM d")
 
-    implicitWidth: root.island ? card.width : body.width
-    implicitHeight: root.island ? card.height : body.height
+    implicitWidth: root.island ? (islandLoader.item?.implicitWidth ?? 0) : (bodyLoader.item?.implicitWidth ?? 0)
+    implicitHeight: root.island ? (islandLoader.item?.implicitHeight ?? 0) : (bodyLoader.item?.implicitHeight ?? 0)
 
     SystemClock {
         id: clock
@@ -121,41 +121,48 @@ Item {
     }
 
     // ---- Freistehend ----
-    Item {
-        id: body
+    Loader {
+        id: bodyLoader
 
-        visible: !root.island
-        width: content.implicitWidth
-        height: content.implicitHeight
+        active: !root.island
 
-        Item {
-            id: content
+        sourceComponent: Item {
+            id: body
 
-            implicitWidth: loader.item?.implicitWidth ?? 0
-            implicitHeight: loader.item?.implicitHeight ?? 0
-            layer.enabled: true
-            visible: false
+            implicitWidth: content.implicitWidth
+            implicitHeight: content.implicitHeight
+            width: implicitWidth
+            height: implicitHeight
 
-            Loader {
-                id: loader
+            Item {
+                id: content
 
-                sourceComponent: root.style === "kontrast" ? contrast
-                               : root.style === "gestapelt" ? stacked
-                               : root.style === "analog" || root.style === "worte" ? face
-                               : lockscreen
+                implicitWidth: loader.item?.implicitWidth ?? 0
+                implicitHeight: loader.item?.implicitHeight ?? 0
+                layer.enabled: true
+                visible: false
+
+                Loader {
+                    id: loader
+
+                    sourceComponent: root.style === "kontrast" ? contrast
+                                   : root.style === "gestapelt" ? stacked
+                                   : root.style === "analog" || root.style === "worte" ? face
+                                   : lockscreen
+                }
             }
-        }
 
-        MultiEffect {
-            source: content
-            anchors.fill: content
-            shadowEnabled: true
-            shadowColor: "#000000"
-            shadowOpacity: 0.45
-            shadowBlur: 0.8
-            shadowVerticalOffset: Math.round(root.unit * 0.15)
-            blurMax: 48
-            autoPaddingEnabled: true
+            MultiEffect {
+                source: content
+                anchors.fill: content
+                shadowEnabled: true
+                shadowColor: "#000000"
+                shadowOpacity: 0.45
+                shadowBlur: 0.8
+                shadowVerticalOffset: Math.round(root.unit * 0.15)
+                blurMax: 48
+                autoPaddingEnabled: true
+            }
         }
     }
 
@@ -260,79 +267,90 @@ Item {
     }
 
     // ---- Insel: schwarze Pille wie die Notch ----
-    RectangularShadow {
-        visible: root.island
-        anchors.fill: card
-        radius: card.radius
-        offset.y: root.unit * 0.25
-        blur: root.unit * 1.6
-        spread: 0
-        color: Colors.alpha("#000000", 0.45)
-    }
+    Loader {
+        id: islandLoader
 
-    Rectangle {
-        id: card
+        active: root.island
 
-        visible: root.island
-        width: islandRow.implicitWidth + root.unit * 2.6
-        height: islandRow.implicitHeight + root.unit * 1.5
-        radius: height / 2
-        color: Appearance.notchColor
-        border.width: 1
-        border.color: Colors.alpha("#ffffff", 0.08)
+        sourceComponent: Item {
+            implicitWidth: card.width
+            implicitHeight: card.height
+            width: implicitWidth
+            height: implicitHeight
 
-        Row {
-            id: islandRow
-
-            anchors.centerIn: parent
-            spacing: root.unit * 1.1
-
-            Digits {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.hours + ":" + root.minutes
-                px: root.unit * 3.2
-                w: Font.DemiBold
-                tint: "#f5f5f7"
+            RectangularShadow {
+                anchors.fill: card
+                radius: card.radius
+                offset.y: root.unit * 0.25
+                blur: root.unit * 1.6
+                spread: 0
+                color: Colors.alpha("#000000", 0.45)
             }
 
             Rectangle {
-                visible: root.showDate
-                anchors.verticalCenter: parent.verticalCenter
-                width: 1
-                height: root.unit * 2.2
-                color: Colors.alpha("#ffffff", 0.14)
-            }
+                id: card
 
-            Column {
-                visible: root.showDate
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: root.unit * 0.15
-
-                Text {
-                    text: clock.date.toLocaleDateString(I18n.locale, "dddd")
-                    color: "#f5f5f7"
-                    font.family: Config.font
-                    font.pixelSize: root.unit * 1.0
-                    font.weight: Font.DemiBold
-                }
+                width: islandRow.implicitWidth + root.unit * 2.6
+                height: islandRow.implicitHeight + root.unit * 1.5
+                radius: height / 2
+                color: Appearance.notchColor
+                border.width: 1
+                border.color: Colors.alpha("#ffffff", 0.08)
 
                 Row {
-                    spacing: root.unit * 0.4
+                    id: islandRow
 
-                    Rectangle {
+                    anchors.centerIn: parent
+                    spacing: root.unit * 1.1
+
+                    Digits {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: root.unit * 0.4
-                        height: width
-                        radius: width / 2
-                        color: root.accent
+                        text: root.hours + ":" + root.minutes
+                        px: root.unit * 3.2
+                        w: Font.DemiBold
+                        tint: "#f5f5f7"
                     }
 
-                    Text {
-                        text: I18n.date(clock.date, "d. MMMM", "MMMM d")
-                        color: Colors.alpha("#f5f5f7", 0.55)
-                        font.family: Config.font
-                        font.pixelSize: root.unit * 0.85
-                        font.weight: Font.Medium
+                    Rectangle {
+                        visible: root.showDate
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 1
+                        height: root.unit * 2.2
+                        color: Colors.alpha("#ffffff", 0.14)
+                    }
+
+                    Column {
+                        visible: root.showDate
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: root.unit * 0.15
+
+                        Text {
+                            text: clock.date.toLocaleDateString(I18n.locale, "dddd")
+                            color: "#f5f5f7"
+                            font.family: Config.font
+                            font.pixelSize: root.unit * 1.0
+                            font.weight: Font.DemiBold
+                        }
+
+                        Row {
+                            spacing: root.unit * 0.4
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: root.unit * 0.4
+                                height: width
+                                radius: width / 2
+                                color: root.accent
+                            }
+
+                            Text {
+                                text: I18n.date(clock.date, "d. MMMM", "MMMM d")
+                                color: Colors.alpha("#f5f5f7", 0.55)
+                                font.family: Config.font
+                                font.pixelSize: root.unit * 0.85
+                                font.weight: Font.Medium
+                            }
+                        }
                     }
                 }
             }

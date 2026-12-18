@@ -326,19 +326,36 @@ Surface {
         return Plugins.isPluginSection(s) ? Plugins.raw[s] : Config.raw[s];
     }
 
-    // Zeilen anderer Gruppen, die per meta.page auf Seite `s` stehen:
-    // [{ section, key, value }]
-    function movedInto(s: string): var {
-        const out = [];
+    // Einmal vorindiziert statt je Seite ueber ganz Config.meta zu laufen
+    readonly property var movedIndex: {
+        const byPage = {};
         for (const id in Config.meta) {
-            if (Config.meta[id]?.page !== s)
+            const page = Config.meta[id]?.page;
+            if (!page)
                 continue;
             const dot = id.indexOf(".");
             const section = id.slice(0, dot);
             const key = id.slice(dot + 1);
-            const values = card.valuesOf(section);
-            if (section !== s && values && values[key] !== undefined)
-                out.push({ section, key, value: values[key] });
+            if (section === page)
+                continue;
+            if (!byPage[page])
+                byPage[page] = [];
+            byPage[page].push({ section, key });
+        }
+        return byPage;
+    }
+
+    // Zeilen anderer Gruppen, die per meta.page auf Seite `s` stehen:
+    // [{ section, key, value }]
+    function movedInto(s: string): var {
+        const refs = card.movedIndex[s];
+        if (!refs)
+            return [];
+        const out = [];
+        for (const r of refs) {
+            const values = card.valuesOf(r.section);
+            if (values && values[r.key] !== undefined)
+                out.push({ section: r.section, key: r.key, value: values[r.key] });
         }
         return out;
     }
@@ -393,9 +410,13 @@ Surface {
         // vor, Unbekanntes hinten. Plugin-Gruppen: Reihenfolge wie im
         // Manifest (Plugins.meta)
         const order = Object.keys(Config.meta).concat(Object.keys(Plugins.meta));
+        const rankMap = {};
+        for (let i = 0; i < order.length; i++)
+            rankMap[order[i]] = i;
+        const fallbackRank = order.length;
         const rank = id => {
-            const i = order.indexOf(id);
-            return i < 0 ? order.length : i;
+            const r = rankMap[id];
+            return r === undefined ? fallbackRank : r;
         };
 
         // Die Formulare der Nutzer-Seite sind keine Suchtreffer
@@ -407,8 +428,11 @@ Surface {
                 continue;
 
             // Zur Suche auch Kategorie-Titel und -Beschreibung (z.B. "Aussehen")
-            const cat = card.categories.find(c => c.key === card.categoryOf(section)) ?? null;
-            const catText = cat ? `${I18n.tr(cat.title)} ${I18n.tr(cat.desc)}`.toLowerCase() : "";
+            let catText = "";
+            if (needle !== "") {
+                const cat = card.categories.find(c => c.key === card.categoryOf(section)) ?? null;
+                catText = cat ? `${I18n.tr(cat.title)} ${I18n.tr(cat.desc)}`.toLowerCase() : "";
+            }
 
             // Zeilen dieser Seite: die eigenen Schluessel ohne die, die per
             // meta.page woanders stehen, plus die von anderswo hierher
@@ -422,11 +446,15 @@ Surface {
                 rank(`${a.section}.${a.key}`) - rank(`${b.section}.${b.key}`) || a.key.localeCompare(b.key));
             // Zeilen einer Karte (meta.group) zusammenziehen, Karten in der
             // Reihenfolge ihrer ersten Zeile
-            const groupOf = item => Plugins.metaFor(`${item.section}.${item.key}`)?.group ?? "";
-            const groupOrder = [...new Set(sorted.map(groupOf))];
-            const rows = sorted.map((item, i) => ({ item, i }))
-                .sort((a, b) => groupOrder.indexOf(groupOf(a.item)) - groupOrder.indexOf(groupOf(b.item)) || a.i - b.i)
-                .map(r => r.item);
+            const groupRank = {};
+            let nextGroup = 0;
+            const rows = sorted.map((item, i) => {
+                const g = Plugins.metaFor(`${item.section}.${item.key}`)?.group ?? "";
+                if (groupRank[g] === undefined)
+                    groupRank[g] = nextGroup++;
+                return { item, i, gr: groupRank[g] };
+            }).sort((a, b) => a.gr - b.gr || a.i - b.i)
+              .map(r => r.item);
             for (const row of rows) {
                 const key = row.key;
                 const id = `${row.section}.${key}`;
