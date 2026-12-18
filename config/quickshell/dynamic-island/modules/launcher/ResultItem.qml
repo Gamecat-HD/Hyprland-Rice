@@ -7,7 +7,7 @@ import qs
 import qs.modules.services.config
 
 // Eine Zeile in der Trefferliste: Icon, Name, Beschreibung.
-// Die ausgewählte Zeile bekommt Fläche und einen Balken an der linken Kante.
+// Die ausgewählte Zeile bekommt nur eine Fläche (docs/menu-style.md 3.4).
 Rectangle {
     id: item
 
@@ -21,8 +21,13 @@ Rectangle {
 
     readonly property bool isCommand: modelData.kind !== "app"
     readonly property bool favoritable: modelData.kind === "app"
+    // Beschreibung nur für Apps und nur mit Config.launcher.descriptions;
+    // Aktionen und „Als Befehl ausführen“ behalten sie immer
+    readonly property bool showDescription: modelData.kind !== "app" || Config.launcher.descriptions
+    readonly property string description: showDescription ? (modelData.desc ?? "") : ""
+    readonly property bool hasDescription: description !== ""
 
-    implicitHeight: 44
+    implicitHeight: hasDescription ? 44 : 36
     radius: 10
 
     // Beim Tippen bauen sich die Treffer gestaffelt auf
@@ -63,23 +68,6 @@ Rectangle {
 
     Behavior on color {
         ColorAnimation { duration: 90 }
-    }
-
-    Rectangle {
-        anchors {
-            left: parent.left
-            leftMargin: 4
-            verticalCenter: parent.verticalCenter
-        }
-        width: 3
-        height: 22
-        radius: 1.5
-        color: Colors.primary
-        opacity: item.selected ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: 120 }
-        }
     }
 
     MouseArea {
@@ -182,8 +170,8 @@ Rectangle {
         Text {
             font.family: Config.font
             width: parent.width
-            visible: text !== ""
-            text: item.modelData.desc ?? ""
+            visible: item.hasDescription
+            text: item.description
             color: Colors.fgSurfaceVariant
             font.pixelSize: 11
             elide: Text.ElideRight
