@@ -146,17 +146,17 @@ Rectangle {
         }
 
         EditButton {
+            text: I18n.tr("Abbrechen")
+            onClicked: bar.confirmDrop = false
+        }
+
+        EditButton {
             text: I18n.tr("Löschen")
             danger: true
             onClicked: {
                 bar.confirmDrop = false;
                 Scenes.dropTarget();
             }
-        }
-
-        EditButton {
-            text: I18n.tr("Abbrechen")
-            onClicked: bar.confirmDrop = false
         }
     }
 }

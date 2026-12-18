@@ -17,7 +17,7 @@ import qs.modules.settings
 Rectangle {
     id: bar
 
-    // Rueckfrage "Uhr und Medien zuruecksetzen?" statt der Knoepfe
+    // Rueckfrage "Anordnung zuruecksetzen?" statt der Knoepfe
     property bool confirmReset: false
     // Rueckfrage vor dem Verwerfen per Escape (EditStage) oder "Abbrechen",
     // wenn es einen Verlauf gibt – gleicher Platz wie die Zuruecksetzen-Frage
@@ -135,11 +135,9 @@ Rectangle {
         Text {
             Layout.leftMargin: 8
             Layout.rightMargin: 10
-            // Liegen Widgets, gehen sie beim Zuruecksetzen mit
+            // Ein Text ohne Zaehler, auch wenn Widgets mit zurueckgesetzt werden
             text: bar.confirmDiscard ? I18n.tr("Änderungen verwerfen?")
-                : LockLayout.widgets.length > 1 ? I18n.tr("Uhr, Medien und %1 Widgets zurücksetzen?").arg(LockLayout.widgets.length)
-                : LockLayout.widgets.length === 1 ? I18n.tr("Uhr, Medien und 1 Widget zurücksetzen?")
-                : I18n.tr("Uhr und Medien zurücksetzen?")
+                : I18n.tr("Anordnung zurücksetzen?")
             color: Colors.fgSurface
             font.family: Config.font
             font.pixelSize: 12
