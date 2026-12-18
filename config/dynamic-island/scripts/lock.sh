@@ -8,9 +8,10 @@
 
 pidof hyprlock >/dev/null && exit 0
 
-if out=$(qs -c dynamic-island ipc call lock isLocked 2>/dev/null); then
+# Zeitlimit: haengt die Shell, soll trotzdem gesperrt werden (hyprlock)
+if out=$(timeout 2 qs -c dynamic-island ipc call lock isLocked 2>/dev/null); then
     [ "$out" = "true" ] && exit 0
-    qs -c dynamic-island ipc call lock lock && exit 0
+    timeout 2 qs -c dynamic-island ipc call lock lock && exit 0
 fi
 
 exec hyprlock

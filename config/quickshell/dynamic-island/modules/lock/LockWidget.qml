@@ -27,14 +27,19 @@ Item {
     readonly property var opts: Object.assign(DesktopWidgets.defaults(host.widget?.type ?? ""), host.widget?.opts ?? {})
     // Angedockte Widgets (Visualiser "unten") bekommen die volle Breite
     readonly property string dock: loader.item?.dock ?? ""
+    // Plugin fehlt (entfernt) oder ist auf der Sperre ausgeschlossen: auf
+    // der Sperre unsichtbar, im Editor ein Platzhalter – greifbar und loeschbar
+    readonly property bool unknown: host.widget !== null
+        && (host.info === null || LockLayout.excluded.includes(host.widget.type ?? ""))
+    readonly property bool showPlaceholder: host.preview && host.unknown
 
-    width: loader.item?.implicitWidth ?? 0
-    height: loader.item?.implicitHeight ?? 0
+    width: loader.item?.implicitWidth ?? (host.showPlaceholder ? placeholder.width : 0)
+    height: loader.item?.implicitHeight ?? (host.showPlaceholder ? placeholder.height : 0)
     x: host.dock !== "" ? 0 : Math.round((host.widget?.x ?? 0.5) * host.areaW - host.width / 2)
     y: host.dock === "unten" ? host.areaH - host.height
      : host.dock === "oben" ? 0
      : Math.round((host.widget?.y ?? 0.5) * host.areaH - host.height / 2)
-    visible: host.widget !== null && host.info !== null && (host.preview || !host.widget.hidden)
+    visible: host.widget !== null && (host.preview || (host.info !== null && !host.widget.hidden))
     enabled: false
 
     Loader {
@@ -45,6 +50,31 @@ Item {
         active: host.info !== null && !LockLayout.excluded.includes(host.widget?.type ?? "")
         source: host.info?.url ?? ""
         asynchronous: false
+    }
+
+    Rectangle {
+        id: placeholder
+
+        anchors.centerIn: parent
+        visible: host.showPlaceholder
+        width: Math.max(placeholderText.implicitWidth + 24, Math.round(host.unit * host.size * 10))
+        height: Math.max(placeholderText.implicitHeight + 16, Math.round(host.unit * host.size * 3))
+        radius: 10
+        opacity: host.widget?.hidden ? 0.35 : 1
+        color: Colors.alpha("#000000", 0.35)
+        border.width: 1
+        border.color: Colors.alpha("#ffffff", 0.35)
+
+        Text {
+            id: placeholderText
+
+            anchors.centerIn: parent
+            // Vorhanden, aber auf der Sperre ausgeschlossen: das sagen statt "unbekannt"
+            text: host.info !== null ? I18n.tr("Hier nicht verfügbar (%1)").arg(host.widget?.type ?? "")
+                : I18n.tr("Unbekanntes Widget") + (host.widget?.type ? ` (${host.widget.type})` : "")
+            color: "#ffffff"
+            font.pixelSize: 12
+        }
     }
 
     Binding {
