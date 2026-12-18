@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import qs.modules.services.core
+
 // Wetter-Dienst: holt alle 15 min ueber weather.py (open-meteo, Cache in
 // ~/.cache/dynamic-island/plugins/weather) und haelt das Ergebnis fuer die
 // Widgets bereit (plugin.main.data, Format im Kopf von weather.py).
@@ -13,6 +15,12 @@ QtObject {
     id: root
 
     required property var plugin
+
+    // Nur abfragen, solange mindestens ein aktives Wetter-Widget laeuft
+    readonly property Demand demand: Demand {}
+    readonly property bool watching: root.demand.active
+
+    onWatchingChanged: if (!root.watching) retry.stop()
 
     // Letztes Ergebnis von `weather.py get` (null bis zum ersten Abruf)
     property var data: null
@@ -61,8 +69,8 @@ QtObject {
                 } catch (e) {
                     root.plugin.log(`weather.py: ${e}`);
                 }
-                // Fehlschlag: in 2 min noch einmal statt erst in 15
-                retry.running = !(root.data?.ok) || root.data?.stale === true;
+                // Fehlschlag: in 2 min noch einmal statt erst in 15 (nur bei Bedarf)
+                retry.running = root.watching && (!(root.data?.ok) || root.data?.stale === true);
             }
         }
     }
@@ -83,7 +91,7 @@ QtObject {
 
     property Timer poll: Timer {
         interval: 15 * 60 * 1000
-        running: true
+        running: root.watching
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh(false)

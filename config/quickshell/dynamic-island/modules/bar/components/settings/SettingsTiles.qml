@@ -229,6 +229,8 @@ ColumnLayout {
         root.powerMenuOpen = false;
     }
 
+    onVisibleChanged: if (!visible) root.closeMenus()
+
     function toggleGameMode(): void {
         SessionModes.toggleGameMode();
     }

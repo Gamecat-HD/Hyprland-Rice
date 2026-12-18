@@ -4,6 +4,7 @@ import QtQuick.Effects
 
 import qs
 import qs.modules.services.config
+import qs.modules.services.core
 
 // Wetter auf dem Desktop, in der Sprache der Notch: frei stehende, monochrome
 // Typografie direkt auf dem Wallpaper (keine Karte), Config.displayFont fuer die
@@ -64,6 +65,16 @@ Item {
 
     implicitWidth: body.width
     implicitHeight: body.height
+
+    Instantiator {
+        active: !!(root.plugin?.main?.demand)
+        model: 1
+
+        delegate: DemandRequest {
+            demand: root.plugin.main.demand
+            active: root.active
+        }
+    }
 
     function deg(t): string {
         return (t === undefined || t === null) ? "–" : Math.round(t) + "°";

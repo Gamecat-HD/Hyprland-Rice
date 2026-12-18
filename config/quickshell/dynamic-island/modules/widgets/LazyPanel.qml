@@ -20,12 +20,40 @@ Loader {
     id: root
 
     property bool open: false
+    // Nach dem Schliessen noch so viele ms warmhalten (0 = sofort entladen).
+    // Fuer haeufig geoeffnete Ansichten (Launcher, Untermenues): sofortiges
+    // Wieder-Oeffnen/Blaettern ohne dauerhaften Speicherverbrauch im Leerlauf.
+    property int keepAlive: 0
 
     readonly property real outerWidth: root.item?.outerWidth ?? 0
     readonly property real outerHeight: root.item?.outerHeight ?? 0
 
+    property bool keeping: false
+
+    // keeping bereits beim Oeffnen setzen: beim Schliessen wird die active-
+    // Bindung sonst moeglicherweise vor onOpenChanged neu ausgewertet und
+    // entlaedt das Panel sofort statt es warmzuhalten.
+    Component.onCompleted: if (root.open && root.keepAlive > 0) root.keeping = true
+
+    onOpenChanged: {
+        if (root.open) {
+            keepTimer.stop();
+            if (root.keepAlive > 0)
+                root.keeping = true;
+        } else if (root.keeping) {
+            keepTimer.restart();
+        }
+    }
+
+    Timer {
+        id: keepTimer
+
+        interval: root.keepAlive
+        onTriggered: root.keeping = false
+    }
+
     width: parent?.width ?? 0
-    active: root.open
+    active: root.open || root.keeping
     visible: root.open
     opacity: root.open ? 1 : 0
 

@@ -152,20 +152,21 @@ Item {
 
     // ---- Zweiter Blend: naechster / voriger Titel ----
     // Nur der Hintergrund, haengt neben der echten Karte und faehrt mit
-    // `shift` herein. Solange nichts gezogen wird, liegt er ausserhalb der
-    // Notch-Karte (die clippt).
-    NowPlayingCard {
-        id: ghost
-
+    // `shift` herein. Nur waehrend des Ziehens geladen, sonst keine FBOs.
+    Loader {
         x: root.ghostSide * root.flipDistance
         width: root.width
         height: root.height
         transform: Translate { x: root.shift }
-        visible: root.pull !== 0
-        opacity: 0.45 + 0.55 * Math.abs(root.pull)
-        fadeColor: root.fadeColor
-        showContent: false
-        track: root.ghostTrack
+        active: root.pull !== 0
+        visible: active
+
+        sourceComponent: NowPlayingCard {
+            opacity: 0.45 + 0.55 * Math.abs(root.pull)
+            fadeColor: root.fadeColor
+            showContent: false
+            track: root.ghostTrack
+        }
     }
 
     // ---- Echte Karte: Blend gleitet mit dem Zeiger, Inhalt steht ----

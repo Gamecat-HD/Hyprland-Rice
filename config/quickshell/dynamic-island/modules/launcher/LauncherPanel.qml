@@ -86,7 +86,8 @@ Item {
             // Zeigerposition von vor dem Schliessen zaehlt nicht
             pointer.last = Qt.point(-1, -1);
             settle.restart();
-            searchRow.forceActiveFocus();
+            // Nach dem Sichtbarwerden fokussieren (wichtig bei warmgehaltenem LazyPanel)
+            Qt.callLater(() => { if (panel.active) searchRow.forceActiveFocus(); });
         }
     }
 
@@ -130,43 +131,67 @@ Item {
     }
 
     // ---- Quellen ----
-    // Einfaches Scoring: Namenstreffer schlagen Beschreibungstreffer, 0 fliegt raus
-    function score(entry: var, needle: string): int {
-        const name = entry.name.toLowerCase();
+    // Einfaches Scoring auf dem vorberechneten Index aus LauncherState:
+    // Namenstreffer schlagen Beschreibungstreffer, 0 fliegt raus
+    function score(item: var, needle: string): int {
         if (needle === "")
             return 1;
-        if (name === needle)
+        if (item.nameLower === needle)
             return 100;
-        if (name.startsWith(needle))
+        if (item.nameLower.startsWith(needle))
             return 80;
-        if (name.includes(needle))
+        if (item.nameLower.includes(needle))
             return 60;
 
-        const haystack = [entry.genericName, entry.comment, entry.keywords, entry.id].join(" ").toLowerCase();
-        return haystack.includes(needle) ? 30 : 0;
+        return item.haystack.includes(needle) ? 30 : 0;
     }
 
     function appResults(needle: string): var {
-        const scored = [];
-        for (const entry of LauncherState.apps) {
-            if (entry.noDisplay)
-                continue;
+        const list = LauncherState.indexedApps;
+        // Leere Suche (Start des Launchers): Index ist bereits sortiert –
+        // Favoriten vorziehen und ohne Sortieren abschneiden
+        if (needle === "") {
+            const favs = [];
+            const rest = [];
+            for (const item of list) {
+                const favorite = LauncherFavorites.isFavorite(item.id);
+                if (panel.favoritesOnly && !favorite)
+                    continue;
+                const hit = {
+                    points: favorite ? 11 : 1,
+                    kind: "app",
+                    name: item.name,
+                    desc: item.desc,
+                    icon: item.icon,
+                    id: item.id,
+                    favorite,
+                    entry: item.entry
+                };
+                if (favorite)
+                    favs.push(hit);
+                else if (rest.length < panel.maxResults)
+                    rest.push(hit);
+            }
+            return favs.concat(rest).slice(0, panel.maxResults);
+        }
 
-            const favorite = LauncherFavorites.isFavorite(entry.id);
+        const scored = [];
+        for (const item of list) {
+            const favorite = LauncherFavorites.isFavorite(item.id);
             if (panel.favoritesOnly && !favorite)
                 continue;
 
-            const points = panel.score(entry, needle);
+            const points = panel.score(item, needle);
             if (points > 0)
                 scored.push({
                     points: points + (favorite ? 10 : 0),   // Favoriten nach oben
                     kind: "app",
-                    name: entry.name,
-                    desc: entry.comment || entry.genericName || "",
-                    icon: entry.icon,
-                    id: entry.id,
+                    name: item.name,
+                    desc: item.desc,
+                    icon: item.icon,
+                    id: item.id,
                     favorite,
-                    entry
+                    entry: item.entry
                 });
         }
 

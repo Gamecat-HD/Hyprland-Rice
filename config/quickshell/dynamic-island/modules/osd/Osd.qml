@@ -63,7 +63,9 @@ Variants {
         }
 
         screen: win.modelData
-        visible: win.enabled
+        // Ohne Hover-Rand muss das Fenster im Leerlauf nicht gemappt bleiben
+        // (spart pro Monitor eine Render-Surface + GL-Thread)
+        visible: win.enabled && (Config.osd.hover || win.shown || card.opacity > 0)
 
         // Nur rechts angedockt: ohne oben/unten setzt der Compositor es mittig
         anchors.right: true

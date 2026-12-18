@@ -8,6 +8,7 @@ import qs
 import qs.modules.services.config
 import qs.modules.services.desktop
 import qs.modules.services.hypr
+import qs.modules.services.idle
 import qs.modules.services.system
 import qs.modules.window
 
@@ -42,7 +43,7 @@ PanelWindow {
     readonly property bool hasWindows: HyprIpc.windowsOn(win.workspace) > 0
                                        || HyprIpc.specialOn(win.hyprMonitor) !== ""
     readonly property bool fullscreen: win.workspace?.lastIpcObject?.hasfullscreen ?? false
-    readonly property bool covered: SessionModes.gameMode || win.fullscreen
+    readonly property bool covered: Idle.screensOff || SessionModes.gameMode || win.fullscreen
                                     || (DesktopWidgets.settings.pause === "fenster" && win.hasWindows)
     readonly property bool active: Scenes.editing || !win.covered
 

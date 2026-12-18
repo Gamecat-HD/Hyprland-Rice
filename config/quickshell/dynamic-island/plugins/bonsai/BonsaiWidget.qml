@@ -196,15 +196,16 @@ Item {
         onTriggered: root.reveal(Math.max(1, Math.ceil(root.plan.ops.length / (6 * Math.max(5, root.fps)))))
     }
 
-    // Neuer Tag / neue Stunde: neu wachsen (verdeckt wartet es aufs Zeigen)
+    // Neuer Tag / neue Stunde: neu wachsen (verdeckt wartet es aufs Zeigen;
+    // onActiveChanged holt einen verpassten Wechsel sofort nach)
     Timer {
         id: nextPeriod
 
         interval: 60000
         repeat: true
-        running: root.opts.regrow !== "nie"
+        running: root.active && root.opts.regrow !== "nie"
         onTriggered: {
-            if (root.active && root.period() !== root.periodKey)
+            if (root.period() !== root.periodKey)
                 root.regenerate();
         }
     }
