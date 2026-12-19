@@ -32,8 +32,8 @@ die Woche sieht und Termine anlegt und ändert, ohne den Browser zu öffnen.
 
 ## Ziele
 
-1. In der aufgeklappten Notch stehen unter dem Tagesstreifen die Termine des
-   Tages, auf dem der Streifen steht.
+1. In der aufgeklappten Notch stehen unter dem Tagesstreifen die Termine,
+   die gerade laufen oder gleich beginnen.
 2. Vor einem Termin meldet sich die Notch einmal und zählt danach eingeklappt
    bis zum Beginn herunter.
 3. Eine Kalenderseite in der Notch zeigt den Monat und die Termine der
@@ -682,34 +682,58 @@ Alle Maße folgen `menu-style.md`. Neue Texte laufen über `I18n.tr`.
 
 #### 1. Übersicht der Notch (`DatePanel`)
 
-Mockup: „Übersicht mit Terminen“.
+Mockups: „Termine unter dem Tagesstreifen“ und „Ohne Liste“.
 
-- **Liste unter dem Tagesstreifen**, zeigt die Termine des Tages in der Mitte
-  des Streifens. Dreht man den Streifen, folgt die Liste.
+**Die Übersicht zeigt Termine nur, wenn es gleich losgeht** (Entscheidung
+Nutzer (Variante B), 2026-12-19). Den ganzen Tag zeigt die Kalenderseite der
+Notch (Ansicht 4); eine zweite vollständige Tagesliste hier wäre dieselbe
+Funktion an zwei Stellen (G1). Die frühere Regel (Liste folgt dem Streifen,
+höchstens 4 Zeilen, darüber rollt sie, vergangene gedimmt) gilt nicht mehr.
+
+- **Liste unter dem Tagesstreifen**, sichtbar nur, wenn beides zutrifft:
+  Der Streifen steht auf **heute**, und heute läuft gerade ein Termin mit
+  Uhrzeit oder einer beginnt in den **nächsten 2 Stunden**. Sonst gibt es
+  keine Liste, die Karte endet mit dem Streifen. Die 2 Stunden sind fest,
+  keine Einstellung.
+- **Höchstens 2 Zeilen:** zuerst die laufenden Termine, dann der nächste
+  beginnende, jeweils nach Beginn sortiert; nach der zweiten Zeile ist
+  Schluss. Die Liste rollt nicht. Kein Zähler, kein „weitere“. Ein Tag mit
+  20 Terminen zeigt hier also trotzdem höchstens die 2 Zeilen, die jetzt
+  zählen.
+- **Nie in der Übersicht:** vergangene Termine, ganztägige Termine und
+  Termine anderer Tage. Ein Termin fällt mit seinem Ende aus der Liste.
+- Dreht man den Streifen auf einen anderen Tag, verschwindet die Liste; die
+  Punkte unter den Tagen bleiben. Zurück auf heute ist sie wieder da.
 - Zeile nach 3.3 „Ergebnis ohne Untertitel“: Höhe 36, Radius 10, Abstand 2,
   Rand der Liste 6. Links die Zeit in 11 px `fgSurfaceVariant` in fester
-  Spalte („15:30–16:00“, bei ganztägigen „Ganztägig“), daneben der Titel in
-  13 px `fgSurface`, mit Auslassung gekürzt. Kein Bedienelement rechts; die
-  Zeile selbst öffnet den Termin im Kalenderfenster (Seitenleiste). Die Notch
-  klappt dabei zu.
-- **Zustände, je einer mit einem Mittel:** vergangene Termine von heute mit
-  Deckkraft 0,45; beim laufenden Termin steht die Zeit in `primary`; Hover
-  `alpha(fgSurface, 0.04)`.
+  Spalte („15:30–16:00“), daneben der Titel in 13 px `fgSurface`, mit
+  Auslassung gekürzt. Kein Bedienelement rechts.
+- **Klick:** Eine Zeile und jeder Tag im Streifen öffnen die Blätter-Seite
+  „Kalender“ der Notch (Ansicht 4) mit diesem Tag gewählt; bei einer Zeile
+  ist das heute. Ab Stufe 5 öffnet die Zeile stattdessen den Termin im
+  Kalenderfenster (Seitenleiste), und die Notch klappt dabei zu; der Klick
+  auf einen Tag führt weiter auf die Kalenderseite. Ist die Kalenderseite
+  abgeschaltet (`notch.pageCalendar`), tut der Klick bis Stufe 5 nichts;
+  ohne angemeldeten Kalender tut der Klick auf einen Tag nichts, wie heute.
+- **Zustände, je einer mit einem Mittel:** Beim laufenden Termin steht die
+  Zeit in `primary`; Hover `alpha(fgSurface, 0.04)`. Gedimmt wird in der
+  Übersicht nichts, weil vergangene Termine wegfallen.
 - **Kalenderfarbe** als Punkt von 6 px vor der Zeit, **nur wenn mindestens
   zwei Kalender angezeigt werden**. Die Farbe kommt von Google und wird zu
   30 % mit `fgSurfaceVariant` gemischt, damit sie nicht aus dem Farbschema
   fällt.
-- Höchstens 4 Zeilen sichtbar, darüber hinaus rollt die Liste. Kein Zähler,
-  kein „weitere“.
-- **Vorschlag: Ein Tag ohne Termine zeigt nichts.** Die Karte endet dann wie
-  heute mit dem Streifen (G5). Ein „Keine Termine“ bei jedem Überfahren der
-  Notch wäre ein Etikett für Offensichtliches.
+- **Ohne passenden Termin zeigt die Übersicht nichts.** Die Karte endet dann
+  wie heute mit dem Streifen (G5). Ein „Keine Termine“ bei jedem Überfahren
+  der Notch wäre ein Etikett für Offensichtliches.
 - **Punkt unter der Tageszahl** (3 px, `alpha(fgSurface, 0.5)`) an Tagen mit
-  Terminen. Der Streifen wird dafür 4 px höher. So sieht man beim Drehen, wo
-  etwas ist.
+  Terminen, auch an ganztägigen. Der Streifen wird dafür 4 px höher. So
+  sieht man beim Drehen, wo etwas ist.
 - Dreht man den Streifen über das Grundfenster hinaus, wird nachgeladen.
-  Bis die Daten da sind, zeigt der Streifen dort keine Punkte und die Liste
-  nichts; ohne Netz bleibt es so (Entscheidung Orchestrator, vom Nutzer prüfbar).
+  Bis die Daten da sind, zeigt der Streifen dort keine Punkte; ohne Netz
+  bleibt es so (Entscheidung Orchestrator, vom Nutzer prüfbar).
+- Die Liste rechnet minutengenau mit: Ein Termin erscheint 2 Stunden vor
+  Beginn und verschwindet mit seinem Ende, auch während die Übersicht offen
+  ist.
 - Reihenfolge in der Übersicht: Streifen, Termine, „Jetzt läuft“, Akkus.
 - Schalter: `notch.events` („Termine“, Gruppe „Aufgeklappt“ der Notch-Seite,
   Vorgabe an, wirkt nur mit angemeldetem Kalender).
@@ -739,6 +763,9 @@ Mockup: „Kalenderseite der Notch“.
 dem Mausrad und den Seitenpunkten erreichbar wie jede andere Seite; von der
 Übersicht aus ist sie einen Schritt rückwärts entfernt. Die Reihenfolge der
 bestehenden Seiten bleibt.
+Ein Klick auf einen Tag im Streifen der Übersicht (und bis Stufe 5 auf eine
+Terminzeile dort) öffnet sie direkt, mit diesem Tag gewählt und dem Blatt auf
+seinem Monat (Entscheidung Nutzer (Variante B), 2026-12-19).
 
 - Kopf aus `ViewPanel`: Höhe 34, Titel „Kalender“ 13 px mittig, kein Symbol.
 - **Links das Monatsblatt** (238 px): darüber der Monat in 12 px Medium und
@@ -756,7 +783,9 @@ bestehenden Seiten bleibt.
   angemeldet ist. Die Terminliste beginnt dadurch eine Zeile tiefer, die
   Seite ist 16 px höher als ohne ihn.
 - **Rechts die Termine** ab dem gewählten Tag, tageweise, mit denselben
-  Zeilen wie in der Übersicht. Überschrift je Tag nach 3.11 (11 px DemiBold:
+  Zeilen wie in der Übersicht; hier stehen auch ganztägige („Ganztägig“ in
+  der Zeitspalte) und vergangene Termine von heute, die vergangenen mit
+  Deckkraft 0,45. Überschrift je Tag nach 3.11 (11 px DemiBold:
   „Heute“, „Morgen“, „Mo 21.“), nur wenn mindestens zwei Tage zu sehen
   sind. Die Liste rollt bis zum Ende des geladenen Zeitraums.
 - Leer: „Keine Termine“ nach 3.9 (neuer Eintrag in der Tabelle dort), nur
@@ -794,7 +823,10 @@ anlegen, ändern, löschen.
   auf der Seite Tastenkürzel ohne Tasten und kann dort eine bekommen.
 - Klick auf einen Termin in der Notch (Übersicht, Kalenderseite,
   Erinnerungskarte, Eintrag unter der Glocke): öffnet das Fenster auf dem Tag
-  des Termins mit dem Termin in der Seitenleiste.
+  des Termins mit dem Termin in der Seitenleiste. Für die Zeilen der
+  Übersicht löst das den Sprung auf die Kalenderseite ab, den sie bis dahin
+  haben; ein Klick auf einen Tag im Streifen öffnet weiter die Kalenderseite
+  der Notch (Entscheidung Nutzer (Variante B), 2026-12-19).
 - Symbolknopf der Kalenderseite: öffnet das Fenster auf dem dort gewählten
   Tag.
 - Das Fenster öffnet auf dem Bildschirm mit dem Fokus. Ist es schon offen,
@@ -1132,7 +1164,7 @@ ohne Banner.
 
 | Zustand | Übersicht | Kalenderseite der Notch | Kalenderfenster | Einstellungsfenster | Glocke |
 |---|---|---|---|---|---|
-| Kein Netz, Cache jünger als 24 h | Termine aus dem Cache | wie immer | Cache, Zeile im Kopf „Kein Netz, Stand von …“, Bearbeiten gesperrt | Unterzeile „Kein Netz, Stand von …“ | nichts |
+| Kein Netz, Cache jünger als 24 h | Termine und Punkte aus dem Cache | wie immer | Cache, Zeile im Kopf „Kein Netz, Stand von …“, Bearbeiten gesperrt | Unterzeile „Kein Netz, Stand von …“ | nichts |
 | Kein Netz, Cache älter als 24 h | keine Termine | rechts statt der Liste: „Kein Netz“ | leeres Raster, dieselbe Zeile im Kopf, Bearbeiten gesperrt | wie oben | nichts |
 | Anmeldung abgelaufen | keine Termine | rechts statt der Liste: „Anmeldung abgelaufen“ in `error` und Textknopf „Neu anmelden“, der die Seite im Einstellungsfenster öffnet; kein Sprung ins Kalenderfenster | mittig „Anmeldung abgelaufen“ in `error` und „Neu anmelden“ | siehe oben | **eine** Benachrichtigung „Anmeldung bei Google abgelaufen“, einmal je Vorfall |
 | Google antwortet mit Fehler | Cache, solange jünger als 24 h | wie immer | Cache; ein Schreibversuch meldet „Google hat die Änderung abgelehnt“ in der Seitenleiste | Unterzeile „Google antwortet nicht, Stand von …“ | nichts |
@@ -1208,8 +1240,10 @@ Titel.
    `range` liefern Termine, abmelden räumt auf.
    **Dazu der 8-Tage-Test aus „Risiko: Personal mode und sensitiver Scope“**;
    erst mit ihm ist die Stufe abgeschlossen.
-2. Übersicht: Liste und Punkte. Ein Klick auf einen Termin tut bis Stufe 5
-   nichts.
+2. Übersicht: Liste (nur laufende und in 2 Stunden beginnende Termine von
+   heute) und Punkte. Ein Klick auf eine Zeile oder einen Tag öffnet die
+   Kalenderseite der Notch mit diesem Tag, sobald es sie gibt (Stufe 4); ab
+   Stufe 5 öffnet die Zeile den Termin im Kalenderfenster.
 3. Erinnerungen: Karte, Countdown, Eintrag, Sonderfälle.
 4. Kalenderseite der Notch mit Nachladen (der Sprung-Knopf kommt mit
    Stufe 5).
@@ -1288,9 +1322,10 @@ Jede Stufe ist für sich benutzbar.
 - Wie `Events` das Aufwachen und Zeitsprünge erkennt und wie der Zeitgeber
   für die nächste Erinnerung gebaut ist.
 - Wie Vollbild und Game Mode abgefragt werden (`SessionModes`, Hyprland).
-- Die Bewegung, wenn die Übersicht beim Drehen des Streifens ihre Höhe
-  ändert (Vorschlag: `Morph`, mit kurzer Verzögerung, damit schnelles Drehen
-  nicht flattert).
+- Die Bewegung, wenn die Liste der Übersicht kommt oder geht (Streifen von
+  heute weg oder zurück gedreht, Termin rückt ins Zeitfenster oder endet;
+  Vorschlag: `Morph`, mit kurzer Verzögerung, damit schnelles Drehen nicht
+  flattert).
 - Ob der Eintrag unter der Glocke über `notify-send` oder direkt über den
   Dienst `Notifications` entsteht.
 - Die Mischung der Kalenderfarbe und die genaue Breite der Zeitspalte.
@@ -1335,6 +1370,7 @@ Fragen.
 | 6 | Schlummern | Nein. Der Countdown ersetzt es. |
 | 7 | Platz der Kalenderseite beim Blättern | Am Ende der Reihe. |
 | 8 | Leerer Tag in der Übersicht | Nichts zeigen. |
+| 8a | Wie viele Termine zeigt die Übersicht? (Entscheidung Nutzer (Variante B), 2026-12-19) | Nur, wenn es gleich losgeht: Streifen auf heute, Termin mit Uhrzeit läuft oder beginnt in den nächsten 2 Stunden; höchstens 2 Zeilen, kein Rollen. Den ganzen Tag zeigt die Kalenderseite der Notch (G1). Zeile und Tag im Streifen öffnen die Kalenderseite, ab Stufe 5 öffnet die Zeile das Kalenderfenster. |
 | 9 | Feiertage auf der Kalenderseite | Vorerst nein; über den Google-Kalender „Feiertage in Deutschland“ kommen sie von selbst. |
 | 10 | Termine mit Gästen ändern? | Nein. Sie sind in der Shell gesperrt und über „In Google öffnen“ erreichbar; die Shell verschickt nie etwas an andere. |
 
