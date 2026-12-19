@@ -21,8 +21,9 @@ import "eventlogic.js" as L
 // Erwartete Eigenschaften der Quelle: state ("setup"|"signedout"|"waiting"|
 // "ok"|"auth"), error (""|"network"|"api"|"auth"), updated (ms), calendars,
 // events, from, to (Tage, to exklusiv), months ({ "JJJJ-MM": { events,
-// fetched } }), lead, reminders, firedPath; Methoden need(from, to) und
-// refresh(maxAgeMs).
+// fetched } }), lead, reminders, firedPath; Methoden need(from, to),
+// refresh(maxAgeMs) und optional saveFired(obj) (schreibt fired.json mit den
+// Rechten der Quelle; ohne die Methode schreibt Events selbst per FileView).
 //
 // Ohne Quelle ist alles leer und available false. Gerechnet wird
 // ausschliesslich ueber eventlogic.js.
@@ -304,9 +305,15 @@ Singleton {
             remindTimer.stop();
     }
 
+    // Neue Daten (Abgleich): auch nachholen, damit ein nach vorn verschobener
+    // Termin, dessen Erinnerung schon vorbei ist, sich noch einmal meldet.
+    // Doppelt kommt nichts (fired), Begonnenes nur als Eintrag (catchUp)
     onUpcomingChanged: {
         root.dropGone();
-        root.scheduleReminder();
+        if (root.canRemind)
+            root.catchUpNow();
+        else
+            root.scheduleReminder();
     }
 
     onWoke: root.catchUpNow()
@@ -349,7 +356,11 @@ Singleton {
         onTriggered: {
             if (root.firedPath === "" || root.signedOut || !root.firedReady)
                 return;
-            firedFile.setText(JSON.stringify(L.pruneFired(root.fired, Date.now())) + "\n");
+            const data = L.pruneFired(root.fired, Date.now());
+            if (typeof root.source?.saveFired === "function")
+                root.source.saveFired(data);
+            else
+                firedFile.setText(JSON.stringify(data) + "\n");
         }
     }
 

@@ -312,6 +312,27 @@ TestCase {
         compare(L.countdown([at("15:40", "16:40", [5], "B"), at("15:40", "16:40", [5], "A")], "google", now).ev.title, "B")
     }
 
+    // Nach vorn verschoben, neue Erinnerungszeit schon vorbei: catchUp nach dem
+    // Abgleich meldet einmal als Karte, danach nichts mehr
+    function test_catch_up_after_move_earlier() {
+        var t = now.getTime()
+        var before = at("16:00", "16:30", [30])          // 15:30, noch nicht faellig
+        var fired = {}
+        compare(L.catchUp([before], "google", fired, t).length, 0)
+        var moved = at("15:30", "16:00", [30])           // jetzt 15:00, vorbei
+        moved.id = before.id
+        var first = L.catchUp([moved], "google", fired, t)
+        compare(first.length, 1)
+        compare(first[0].kind, "card")
+        for (var i = 0; i < first[0].allMinutes.length; i++)
+            fired[L.firedKey(moved, first[0].allMinutes[i])] = L.parseTime(moved.end)
+        compare(L.catchUp([moved], "google", fired, t).length, 0)
+        compare(L.due([moved], "google", fired, t - 3600000, t).length, 0)
+        // Schon begonnen: nur Eintrag
+        var started = at("15:10", "16:00", [30])
+        compare(L.catchUp([started], "google", {}, t)[0].kind, "entry")
+    }
+
     function test_next_due() {
         var t = now.getTime()
         var a = at("15:40", "16:00", [10, 30])   // 15:30 und 15:10 (vorbei)

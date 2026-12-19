@@ -54,6 +54,29 @@ class ServeTest(unittest.TestCase):
         write_private(self.paths.state / "token.json", {"refresh_token": "r", "account": "a@b", "invalid": True})
         self.assertEqual(h.handle({"id": 4, "cmd": "status"})["state"], "auth")
 
+    def test_fired_writes_private_and_filters(self):
+        h = Helper(self.paths, self.ep)
+        p = self.paths.state / "fired.json"
+        # Abgemeldet (kein Token): nichts schreiben, sonst kaeme die von
+        # logout geloeschte Datei zurueck
+        self.assertEqual(h.handle({"id": 1, "cmd": "fired", "fired": {"a|s|10": 5}}),
+                         {"ok": True, "written": False})
+        self.assertFalse(p.exists())
+        write_private(self.paths.state / "token.json", {"refresh_token": "r", "account": "a@b", "invalid": False})
+        res = h.handle({"id": 2, "cmd": "fired",
+                        "fired": {"a|s|10": 5, "b|s|0": 7.5, "bad": "x", "flag": True, "inf": None}})
+        self.assertEqual(res, {"ok": True, "written": True})
+        self.assertEqual(read_json(p), {"a|s|10": 5, "b|s|0": 7.5})
+        self.assertEqual(stat.S_IMODE(p.stat().st_mode), 0o600)
+        # Auch eine vorher mit 0644 angelegte Datei wird 0600
+        os.chmod(p, 0o644)
+        h.handle({"id": 3, "cmd": "fired", "fired": {}})
+        self.assertEqual(stat.S_IMODE(p.stat().st_mode), 0o600)
+        self.assertEqual(read_json(p), {})
+        # Kein Objekt -> api, Datei bleibt
+        self.assertEqual(h.handle({"id": 4, "cmd": "fired", "fired": [1]}), {"ok": False, "error": "api"})
+        self.assertEqual(read_json(p), {})
+
     def test_write_private_modes(self):
         p = self.paths.state / "x.json"
         write_private(p, {"a": 1})

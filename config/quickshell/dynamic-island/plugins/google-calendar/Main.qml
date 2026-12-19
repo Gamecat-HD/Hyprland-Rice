@@ -15,7 +15,8 @@ import "../../modules/services/calendar/eventlogic.js" as L
 // Protokoll des Helfers: Kopf von gcal.py und README.md.
 //
 // Fuer Events (Quelle, siehe Events.qml): state, error, updated, calendars,
-// events, from, to, months, lead, reminders, firedPath, need(), refresh().
+// events, from, to, months, lead, reminders, firedPath, need(), refresh(),
+// saveFired().
 // Fuer die Einstellungsseite: account, clientError, loginRunning,
 // waitingUrl, pickClient(), login(), cancelLogin(), logout(), syncNow(),
 // setShown(), setLead(), setReminders(); request() fuer weitere Befehle.
@@ -54,6 +55,15 @@ Scope {
     readonly property bool reminders: root.stored.reminders ?? true
     readonly property string lead: root.stored.lead ?? "google"
     readonly property string firedPath: root.plugin.statePath("fired.json")
+
+    // fired.json schreibt der Helfer (0600, abgemeldet gar nicht); Events
+    // liest sie selbst
+    function saveFired(fired: var): void {
+        root.request("fired", { fired: fired }, res => {
+            if (!res?.ok)
+                root.plugin.log("fired.json nicht geschrieben");
+        });
+    }
 
     // ---- Fuer die Einstellungsseite -----------------------------------------
 

@@ -88,6 +88,7 @@ läuft weiter. Er endet bei EOF auf stdin und mit der Shell.
 | `range` | `from`, `to` (`JJJJ-MM-TT`, `to` exklusiv, höchstens 3 Monate) | `{ ok, from, to, stale, error, events }` |
 | `calendars` | – | `{ ok, calendars: [{ id, name, color, primary, role, shown }] }` |
 | `show` | `calendar`, `on` (bool) | `{ ok }` |
+| `fired` | `fired` (`{ Schlüssel: Zahl }`) | `{ ok, written }`; schreibt `fired.json` (0600), abgemeldet nicht |
 | `logout` | – | `{ ok }`; widerruft das Token, löscht Token, Auswahl und Cache |
 
 Kurzprozesse, je eine JSON-Zeile auf stdout:

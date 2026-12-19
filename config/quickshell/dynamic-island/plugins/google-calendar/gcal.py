@@ -38,6 +38,8 @@ Befehle von `serve`:
     calendars  { ok, calendars: [{ id, name, color, primary, role, shown }] }
     show     Felder `calendar`, `on` (bool) -> { ok: true }; `on: true` macht
              alle Monatsdateien veraltet (der Kalender fehlt darin)
+    fired    Feld `fired` ({ Schluessel: Zahl }) -> fired.json (0600);
+             { ok: true, written } – abgemeldet wird nichts geschrieben
 
 Fehler, die aus einem Befehl entkommen, ergeben ihren Code (GcalError.code),
 alles andere "api".
@@ -879,6 +881,7 @@ class Helper:
             "range": self._range,
             "calendars": self._calendars,
             "show": self._show,
+            "fired": self._fired,
         }
 
     def handle(self, msg: dict) -> dict:
@@ -921,6 +924,21 @@ class Helper:
             (self.paths.state / name).unlink(missing_ok=True)
         shutil.rmtree(self.paths.cache, ignore_errors=True)
         return {"ok": True}
+
+    def _fired(self, msg: dict) -> dict:
+        """fired.json schreiben (0600, atomar); nur angemeldet, damit eine
+        von logout geloeschte Datei nicht zurueckkommt."""
+        data = msg.get("fired")
+        if not isinstance(data, dict):
+            raise ValueError("fired")
+        token = read_json(self.paths.state / "token.json")
+        if not isinstance(token, dict) or not token.get("refresh_token"):
+            return {"ok": True, "written": False}
+        clean = {k: v for k, v in data.items()
+                 if isinstance(k, str) and isinstance(v, (int, float))
+                 and not isinstance(v, bool) and v == v and abs(v) != float("inf")}
+        write_private(self.paths.state / "fired.json", clean)
+        return {"ok": True, "written": True}
 
     # Kalenderliste und Auswahl
 
