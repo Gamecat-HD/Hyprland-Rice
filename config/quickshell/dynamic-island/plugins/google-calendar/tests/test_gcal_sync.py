@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from fakegoogle import FakeGoogle  # noqa: I001
 
+import gcal  # noqa: E402
 from gcal import (  # noqa: E402
     AuthError,
     Endpoints,
@@ -381,6 +382,28 @@ class SyncTest(SyncBase):
             h._commands["boom"] = boom
             self.assertEqual(h.handle({"id": 1, "cmd": "boom"}), {"ok": False, "error": code})
 
+    def test_stale_cache_unknown_calendar_not_shown(self):
+        ohne_liste = "geloescht@group.calendar.google.com"
+        self.write_cache([normalize(timed("m1", "A"), CAL),
+                          normalize(timed("u1", "Unbekannt"), {"id": ohne_liste})])
+        res = self.sync(self.helper(self.dead_endpoints()))
+        self.assertEqual((res["ok"], res["stale"], res["error"]), (True, True, "network"))
+        self.assertEqual([e["id"] for e in res["events"]], ["m1"])
+
+    def test_stale_cache_uses_selection_for_unlisted_calendar(self):
+        ohne_liste = "geloescht@group.calendar.google.com"
+        self.write_cache([normalize(timed("u1", "Auswahl"), {"id": ohne_liste})])
+        write_private(self.paths.state / "calendars.json",
+                      {"shown": {ohne_liste: True}, "lastUsed": ""})
+        res = self.sync(self.helper(self.dead_endpoints()))
+        self.assertEqual([e["id"] for e in res["events"]], ["u1"])
+
+    def test_sync_local_zone_asked_once(self):
+        with unittest.mock.patch("gcal.local_zone", wraps=local_zone) as zone:
+            res = self.full_sync(self.helper())
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(zone.call_count, 1)
+
 
 class NormalizeTest(unittest.TestCase):
     def test_normalize_full_event(self):
@@ -445,6 +468,16 @@ class ZoneTest(unittest.TestCase):
                 self.assertEqual(local_zone(), "America/New_York")
         with unittest.mock.patch.dict(os.environ, {"TZ": ":Asia/Tokyo"}):
             self.assertEqual(local_zone(), "Asia/Tokyo")
+
+    def test_zone_from_system_strips_posix_and_right(self):
+        for target, expected in (
+                ("/usr/share/zoneinfo/posix/Europe/Berlin", "Europe/Berlin"),
+                ("/usr/share/zoneinfo/right/America/New_York", "America/New_York"),
+                ("/usr/share/zoneinfo/Europe/Berlin", "Europe/Berlin")):
+            with unittest.mock.patch("gcal.os.path.realpath", return_value=target):
+                self.assertEqual(gcal._zone_from_system(), expected)
+                with unittest.mock.patch.dict(os.environ, {"TZ": ""}):
+                    self.assertEqual(local_zone(), expected)
 
 
 if __name__ == "__main__":

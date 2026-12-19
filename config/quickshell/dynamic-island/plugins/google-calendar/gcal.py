@@ -28,6 +28,12 @@ Befehle von `serve`:
              -> { ok, updated, stale, error, from, to, calendars, events }.
              Fehler: letzter Stand mit stale: true (wie weather.py), ohne
              Cache ok: false; bei "auth"/"setup" nie Termine.
+    range    Felder `from`, `to` (Tage "JJJJ-MM-TT", `to` exklusiv):
+             holt jeden beruehrten Kalendermonat als Ganzes und legt ihn in
+             months/JJJJ-MM.json ab (15 min frisch, `lastShown` bei jedem
+             Aufruf). Antwort { ok, from, to, stale, error, events } mit
+             from/to = Monatsgrenzen; Fehler wie sync, ohne Monatsdatei
+             ok: false, events [].
     calendars  { ok, calendars: [{ id, name, color, primary, role, shown }] }
     show     Felder `calendar`, `on` (bool) -> { ok: true }
 
@@ -98,6 +104,7 @@ TOKEN_MARGIN = 60                       # s vor Ablauf neu holen
 WINDOW_BEFORE = 7                       # Tage vor heute im Grundfenster
 WINDOW_AFTER = 60                       # Tage nach heute (Ende exklusiv)
 LIST_MAX_AGE = 3600                     # s, Kalenderliste hoechstens einmal je Stunde
+MONTH_FRESH = 15 * 60                   # s, nachgeladener Monat gilt so lange als frisch
 MONTH_KEEP = 30 * 86400                 # s ohne Anzeige, dann wird ein Monat geloescht
 MAX_PAGES = 50                          # Seiten je Liste, Schutz vor Endlosschleifen
 # Feldauswahl nach Spec "Abruf": nie description, Gaeste-Namen/-Adressen,
@@ -662,7 +669,11 @@ def _zone_from_system() -> str:
     """IANA-Name aus /etc/localtime (Verweis in zoneinfo/) oder /etc/timezone, sonst ""."""
     target = os.path.realpath("/etc/localtime")
     if "/zoneinfo/" in target:
-        return target.split("/zoneinfo/", 1)[1]
+        name = target.split("/zoneinfo/", 1)[1]
+        for prefix in ("posix/", "right/"):     # Google kennt nur die reinen IANA-Namen
+            if name.startswith(prefix):
+                name = name[len(prefix):]
+        return name
     try:
         return Path("/etc/timezone").read_text(encoding="utf-8").strip()
     except (OSError, ValueError):
@@ -695,6 +706,36 @@ def base_window(now: float) -> tuple[date, date]:
     """Grundfenster als lokale Tage: heute - 7 bis heute + 60 (exklusiv)."""
     today = datetime.fromtimestamp(now).date()
     return today - timedelta(days=WINDOW_BEFORE), today + timedelta(days=WINDOW_AFTER)
+
+
+def _parse_day(value: object) -> date:
+    """Tag "JJJJ-MM-TT" -> date; alles andere ist ein ungueltiger Auftrag."""
+    if not isinstance(value, str):
+        raise ValueError("range")
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        raise ValueError("range") from None
+    if day.isoformat() != value:        # z. B. "20270301" ablehnen
+        raise ValueError("range")
+    return day
+
+
+def _month_spans(first: date, last: date) -> list[tuple[date, date]]:
+    """Beruehrte Monate in [first, last): je (Monatsanfang, Folgemonat)."""
+    m = date(first.year, first.month, 1)
+    end = last - timedelta(days=1)
+    end_month = date(end.year, end.month, 1)
+    spans: list[tuple[date, date]] = []
+    while m <= end_month:
+        nxt = date(m.year + 1, 1, 1) if m.month == 12 else date(m.year, m.month + 1, 1)
+        spans.append((m, nxt))
+        m = nxt
+    return spans
+
+
+def _month_key(first_of_month: date) -> str:
+    return f"{first_of_month.year:04d}-{first_of_month.month:02d}"
 
 
 def _local_midnight(day: date) -> str:
@@ -784,6 +825,13 @@ def normalize(item: object, cal: dict) -> dict | None:
     }
 
 
+def _item_shown(cid: str, item: dict | None, shown: dict) -> bool:
+    """Auswahl in calendars.json, sonst Googles `selected`, sonst false."""
+    if cid in shown:
+        return shown[cid]
+    return item.get("selected") is True if isinstance(item, dict) else False
+
+
 def _calendar(item: dict, shown: dict) -> dict | None:
     """Eintrag der Kalenderliste -> Kalender-Form; Auswahl, sonst Googles `selected`."""
     cid = _text(item.get("id"))
@@ -795,7 +843,7 @@ def _calendar(item: dict, shown: dict) -> dict | None:
         "color": _text(item.get("backgroundColor")),
         "primary": item.get("primary") is True,
         "role": _text(item.get("accessRole")),
-        "shown": shown[cid] if cid in shown else item.get("selected") is True,
+        "shown": _item_shown(cid, item, shown),
     }
 
 
@@ -825,6 +873,7 @@ class Helper:
             "reload": self._reload,
             "logout": self._logout,
             "sync": self._sync,
+            "range": self._range,
             "calendars": self._calendars,
             "show": self._show,
         }
@@ -890,9 +939,33 @@ class Helper:
         fetched = _number(data.get("fetched"))
         return (fetched if fetched is not None else 0.0), _dicts(data["items"])
 
+    def _maybe_fetch_listing(self, listing: tuple[float, list[dict]] | None,
+                             now: float, force: bool = False) -> tuple[float, list[dict]]:
+        """Kalenderliste hoechstens stuendlich holen; `force` sofort."""
+        if force or listing is None or not 0 <= now - listing[0] < LIST_MAX_AGE:
+            items = self._fetch_calendar_list()
+            write_private(self.paths.cache / "calendarlist.json", {"fetched": now, "items": items})
+            return now, items
+        return listing
+
     def _calendar_rows(self, items: list[dict]) -> list[dict]:
         shown = self._selection()["shown"]
         return [c for c in (_calendar(i, shown) for i in items) if c is not None]
+
+    def _shown_check(self, items: list[dict]) -> Callable[[str], bool]:
+        """Sichtbarkeit je Kalender-Kennung, wie `_calendar`: Auswahl, sonst
+        Googles `selected`, sonst false."""
+        by_id = {}
+        for item in items:
+            cid = _text(item.get("id"))
+            if cid:
+                by_id[cid] = item
+        selected = self._selection()["shown"]
+
+        def check(cid: str) -> bool:
+            return _item_shown(cid, by_id.get(cid), selected)
+
+        return check
 
     def _calendars(self, msg: dict) -> dict:
         listing = self._list_cache()
@@ -937,7 +1010,7 @@ class Helper:
         }
 
     def _fetch_events(self, cid: str, first: date, last: date,
-                      etag: str | None) -> tuple[str, list[dict]] | None:
+                      etag: str | None, zone: str) -> tuple[str, list[dict]] | None:
         """(ETag, Termine) eines Kalenders im Fenster; None bei 304 auf `etag`."""
         path = "/calendars/" + urllib.parse.quote(cid, safe="") + "/events"
         params = {
@@ -945,7 +1018,7 @@ class Helper:
             "timeMax": _local_midnight(last),
             "singleEvents": "true",
             "orderBy": "startTime",
-            "timeZone": local_zone(),
+            "timeZone": zone,
             "maxResults": "2500",
             "fields": EVENT_FIELDS,
         }
@@ -991,6 +1064,20 @@ class Helper:
             if now - shown > MONTH_KEEP:
                 path.unlink(missing_ok=True)
 
+    def _month_cache(self, key: str) -> dict | None:
+        data = read_json(self.paths.cache / "months" / (key + ".json"))
+        if not isinstance(data, dict) or not isinstance(data.get("events"), list):
+            return None
+        fetched = _number(data.get("fetched"))
+        if fetched is None:
+            return None
+        last_shown = _number(data.get("lastShown"))
+        return {
+            "fetched": fetched,
+            "lastShown": last_shown if last_shown is not None else fetched,
+            "events": _dicts(data["events"]),
+        }
+
     def _sync(self, msg: dict) -> dict:
         """Kalenderliste (hoechstens stuendlich, `force` sofort) und Termine des
         Grundfensters je sichtbarem Kalender; bei Fehler der Cache mit `stale`."""
@@ -1004,11 +1091,9 @@ class Helper:
         if load_client(self.paths) is None:
             return self._failed("setup", cache, listing, frm, to)
         try:
-            if force or listing is None or not 0 <= now - listing[0] < LIST_MAX_AGE:
-                items = self._fetch_calendar_list()
-                write_private(self.paths.cache / "calendarlist.json", {"fetched": now, "items": items})
-                listing = (now, items)
+            listing = self._maybe_fetch_listing(listing, now, force)
             calendars = self._calendar_rows(listing[1])
+            zone = local_zone()
             same_window = cache is not None and (cache["from"], cache["to"]) == (frm, to)
             etags: dict[str, str] = {}
             events: list[dict] = []
@@ -1017,7 +1102,7 @@ class Helper:
                     continue
                 cid = cal["id"]
                 old = cache["etags"].get(cid) if same_window else None
-                got = self._fetch_events(cid, first, last, old)
+                got = self._fetch_events(cid, first, last, old, zone)
                 if got is None:         # 304: Stand aus dem Cache
                     etags[cid] = old
                     events += [e for e in cache["events"] if e.get("calendar") == cid]
@@ -1038,16 +1123,79 @@ class Helper:
                 frm: str, to: str) -> dict:
         """Wie weather.py: letzter Stand mit `stale`, ohne Cache `ok: false`.
         Bei `auth` und `setup` keine Termine (Spec "Fehler")."""
-        calendars = self._calendar_rows(listing[1] if listing else [])
+        items = listing[1] if listing else []
+        calendars = self._calendar_rows(items)
         if cache is not None and code not in ("auth", "setup"):
-            known = {c["id"]: c["shown"] for c in calendars}
-            shown = self._selection()["shown"]
-            events = [e for e in cache["events"]
-                      if known.get(_text(e.get("calendar")), shown.get(_text(e.get("calendar")), True))]
+            is_shown = self._shown_check(items)
+            events = [e for e in cache["events"] if is_shown(_text(e.get("calendar")))]
             return {"ok": True, "updated": cache["updated"], "stale": True, "error": code,
                     "from": cache["from"], "to": cache["to"], "calendars": calendars, "events": events}
         return {"ok": False, "updated": cache["updated"] if cache else "", "stale": False,
                 "error": code, "from": frm, "to": to, "calendars": calendars, "events": []}
+
+    # Monate nachladen
+
+    def _fetch_month(self, cid: str, first: date, last: date, zone: str) -> list[dict]:
+        """Termine eines Kalenders ueber einen ganzen Monat, ohne ETag."""
+        got = self._fetch_events(cid, first, last, None, zone)
+        return got[1] if got is not None else []
+
+    def _range(self, msg: dict) -> dict:
+        """Ganze Kalendermonate fuer [from, to) holen; je Monat eine Datei
+        months/JJJJ-MM.json, 15 min frisch, `lastShown` bei jedem Aufruf."""
+        first = _parse_day(msg.get("from"))
+        last = _parse_day(msg.get("to"))
+        if last <= first:
+            raise ValueError("range")
+        spans = _month_spans(first, last)
+        frm, to = spans[0][0].isoformat(), spans[-1][1].isoformat()
+        now = self.clock()
+        listing = self._list_cache()
+        if load_client(self.paths) is None:
+            return self._range_failed("setup", spans, listing, frm, to)
+        try:
+            listing = self._maybe_fetch_listing(listing, now)
+            calendars = self._calendar_rows(listing[1])
+            shown_ids = [c["id"] for c in calendars if c["shown"]]
+            zone = local_zone()
+            events: list[dict] = []
+            for month, nxt in spans:
+                key = _month_key(month)
+                cached = self._month_cache(key)
+                if cached is not None and 0 <= now - cached["fetched"] < MONTH_FRESH:
+                    month_events = cached["events"]
+                    fetched = cached["fetched"]
+                else:
+                    month_events = []
+                    for cid in shown_ids:
+                        month_events += self._fetch_month(cid, month, nxt, zone)
+                    fetched = now
+                write_private(self.paths.cache / "months" / (key + ".json"),
+                              {"fetched": fetched, "lastShown": now, "events": month_events})
+                events += month_events
+        except GcalError as exc:
+            _log(exc)
+            return self._range_failed(exc.code, spans, listing, frm, to)
+        is_shown = self._shown_check(listing[1])
+        events = [e for e in events if is_shown(_text(e.get("calendar")))]
+        return {"ok": True, "from": frm, "to": to, "stale": False, "error": "", "events": events}
+
+    def _range_failed(self, code: str, spans: list[tuple[date, date]],
+                      listing: tuple | None, frm: str, to: str) -> dict:
+        """Fehler wie bei sync: vorhandene Monatsdateien mit `stale` liefern,
+        bei `auth`/`setup` und ohne Cache `ok: false` mit leeren Terminen."""
+        cached: list[dict] = []
+        found = False
+        for month, _nxt in spans:
+            data = self._month_cache(_month_key(month))
+            if data is not None:
+                found = True
+                cached += data["events"]
+        if found and code not in ("auth", "setup"):
+            is_shown = self._shown_check(listing[1] if listing else [])
+            events = [e for e in cached if is_shown(_text(e.get("calendar")))]
+            return {"ok": True, "from": frm, "to": to, "stale": True, "error": code, "events": events}
+        return {"ok": False, "from": frm, "to": to, "stale": False, "error": code, "events": []}
 
 
 def _answer(out: TextIO, result: dict, rid: object) -> None:
