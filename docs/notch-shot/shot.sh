@@ -5,10 +5,12 @@
 #              power, apps, clipboard, keys
 #              auth[:failed|:root|:long] (pkexec-Dialog mit Attrappe statt polkit)
 #              plugin:<id> (Notch-Ansicht), wallpaper:<id> (Sektion der Wallpaper-Auswahl)
-#              reminder (Erinnerungskarte, nur mit CAL=1), calendar (Kalenderseite, nur mit CAL)
+#              reminder (Erinnerungskarte, nur mit CAL=1), calendar (Kalenderseite, nur mit CAL),
+#              calendar:<n> (Kalenderseite mit heute + n Tagen gewählt, wie ein Klick in der Übersicht)
 #   Umgebung: SRC, OUT, DELAY, LOG wie bei settings-shot; PRE = Befehl vor
 #             dem Start in der Sandbox (z. B. shell.json im Wegwerf-HOME ändern).
-#             CAL=1 = Termine aus FakeCalendar.qml (zwei Kalender, relativ zu jetzt).
+#             CAL=1 = Termine aus FakeCalendar.qml (zwei Kalender, relativ zu jetzt);
+#             CAL=empty/offline/auth/later siehe FakeCalendar.qml.
 # Grenzen: wie settings-shot; ohne D-Bus/MPRIS/Hyprland fehlen Musik, Akkus,
 # Workspaces und Benachrichtigungen.
 # Masken/Schatten zeichnet der Software-Renderer nicht (Bildvorschauen leer),

@@ -1,13 +1,15 @@
 # Nachher-Bilder – Google Kalender Teil 1
 
-Aus der Shell gerendert (Stand `84129bd`, Branch `google-kalender`) mit den
+Aus der Shell gerendert (Stand `84129bd`, Übersicht neu nach Variante B, Branch `google-kalender`) mit den
 Skripten `docs/notch-shot/shot.sh` und `docs/settings-shot/shot.sh`.
 Die Notch-Bilder sind 900 × 640 bzw. 900 × 520 groß, die Fensterbilder
 1400 × 900. Vorher = Mockups in [`../mockup/`](../mockup/).
 
 | Ansicht / Zustand | Vorher (Mockup) | Nachher (Render) |
 |---|---|---|
-| Übersicht, Termine unter dem Streifen (`CAL=1`) | [`notch-uebersicht.png`](../mockup/notch-uebersicht.png) | [`notch-uebersicht.png`](notch-uebersicht.png) |
+| Übersicht, was gleich ansteht: laufend + nächster in 2 h, höchstens zwei Zeilen (`CAL=1`) | [`notch-uebersicht.png`](../mockup/notch-uebersicht.png) | [`notch-uebersicht.png`](notch-uebersicht.png) |
+| Übersicht, heute nichts in den nächsten 2 h: keine Liste, nur Punkte (`CAL=later`) | – | [`notch-uebersicht-spaeter.png`](notch-uebersicht-spaeter.png) |
+| Kalenderseite nach Klick auf morgen in der Übersicht (`calendar:1`, `CAL=1`) | – | [`notch-kalender-aus-uebersicht.png`](notch-kalender-aus-uebersicht.png) |
 | Benachrichtigungen, Eintrag unter der Glocke (`CAL=1`) | [`notch-benachrichtigung.png`](../mockup/notch-benachrichtigung.png) | [`notch-benachrichtigung.png`](notch-benachrichtigung.png) |
 | Eingeklappt, Countdown (`CAL=1`) | [`notch-eingeklappt.png`](../mockup/notch-eingeklappt.png) (drei Zustände) | [`notch-eingeklappt-countdown.png`](notch-eingeklappt-countdown.png) (nur Countdown-Zeile) |
 | Erinnerungskarte (`CAL=1`) | [`notch-erinnerung.png`](../mockup/notch-erinnerung.png) | [`notch-erinnerung.png`](notch-erinnerung.png) |
@@ -37,6 +39,8 @@ gemeldet hat.
 ```
 out="$PWD/docs/mockups/google-kalender/nachher"
 CAL=1 OUT="$out" docs/notch-shot/shot.sh overview notch-uebersicht.png 900 640
+CAL=later OUT="$out" docs/notch-shot/shot.sh overview notch-uebersicht-spaeter.png 900 640
+CAL=1 OUT="$out" docs/notch-shot/shot.sh calendar:1 notch-kalender-aus-uebersicht.png 900 640
 CAL=1 OUT="$out" docs/notch-shot/shot.sh notifications notch-benachrichtigung.png 900 640
 CAL=1 OUT="$out" docs/notch-shot/shot.sh collapsed notch-eingeklappt-countdown.png 900 520
 CAL=1 OUT="$out" docs/notch-shot/shot.sh reminder notch-erinnerung.png 900 520

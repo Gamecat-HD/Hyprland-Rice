@@ -1156,6 +1156,7 @@ Item {
             visibleColumns: 15
             columnWidth: 30
             dragEnabled: !launcherDrag.active
+            onDayActivated: day => LauncherState.showCalendar(notch.QsWindow.window.screen, day)
             opacity: notch.cardShown ? 1 : 0
             // Beim Wechsel zum Launcher (oder zur Steuerungs-Seite) sofort aus
             // dem Renderpfad nehmen. So wird der Datumsstreifen nicht auf die

@@ -6,7 +6,8 @@ import "modules/services/calendar/eventlogic.js" as L
 // harness.qml): Schnittstelle wie in modules/services/calendar/Events.qml
 // beschrieben, zwei Kalender, Termine relativ zu jetzt. need() laedt nichts.
 // CAL=1 normal, CAL=empty ohne Termine, CAL=offline ohne Netz mit altem
-// Stand (> 24 h), CAL=auth Anmeldung abgelaufen.
+// Stand (> 24 h), CAL=auth Anmeldung abgelaufen, CAL=later heute nichts
+// in den naechsten 2 h (Uebersicht ohne Liste, nur Punkte).
 QtObject {
     id: fake
 
@@ -63,18 +64,25 @@ QtObject {
         const t = fake.t0;
         const tomorrow = L.addDays(fake.today, 1);
         const far = L.addDays(fake.today, 70);
+        const allDay = {
+            id: "ganztags", calendar: "familie", title: "Weihnachtsmarkt", location: "", allDay: true,
+            start: fake.today, end: tomorrow, timeZone: "", etag: "", link: "",
+            series: "", originalStart: "", own: true, guests: false, kind: "default",
+            reminders: [], reminderMode: "default"
+        };
+        if (fake.mode === "later")
+            return [
+                fake.ev("vorbei", "privat", "Brunch mit Jonas", t - 180 * m, t - 120 * m, {}),
+                fake.ev("spaeter", "privat", "Paket abholen", t + 150 * m, t + 180 * m, {}),
+                allDay
+            ];
         return [
             fake.ev("vorbei", "privat", "Brunch mit Jonas", t - 180 * m, t - 120 * m, {}),
             fake.ev("laeuft", "familie", "Telefonat mit Oma", t - 30 * m, t + 5 * m, {}),
             fake.ev("bald", "privat", "Paket abholen", t + 10 * m, t + 40 * m,
                     { location: "Packstation 112", reminders: [10] }),
             fake.ev("morgen", "familie", "Kino", fake.at(tomorrow, 20, 15), fake.at(tomorrow, 22, 30), {}),
-            {
-                id: "ganztags", calendar: "familie", title: "Weihnachtsmarkt", location: "", allDay: true,
-                start: fake.today, end: tomorrow, timeZone: "", etag: "", link: "",
-                series: "", originalStart: "", own: true, guests: false, kind: "default",
-                reminders: [], reminderMode: "default"
-            },
+            allDay,
             fake.ev("spaeter", "privat", "Zahnarzt", fake.at(far, 9, 0), fake.at(far, 9, 30), {})
         ];
     }

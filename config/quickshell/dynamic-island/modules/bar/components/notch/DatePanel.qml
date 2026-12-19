@@ -9,7 +9,8 @@ import qs.modules.widgets
 import "../../../services/calendar/eventlogic.js" as L
 
 // Ausklapp-Inhalt der Notch: Monat + Tagesstreifen als Karussell, darunter
-// die Termine des Tages in der Mitte (Events, Schalter notch.events).
+// – nur auf heute – was gerade laeuft oder in 2 h beginnt (Events, Schalter
+// notch.events). Klick auf einen Tag oder eine Zeile: dayActivated.
 // Bringt alles Datums-Bezogene selbst mit – Datumsrechnung, Gesten (Rad und
 // Ziehen), Einschub-Animation und die eigene Einrückung in der Karte. Die Notch
 // sagt nur, wo es anfängt (`topOffset`) und worauf die Gesten gelten sollen.
@@ -70,15 +71,40 @@ Item {
     // ---- Termine ----
     // Nur mit angemeldetem Kalender; sonst bleibt das Panel wie ohne Termine
     readonly property bool eventsShown: Config.notch.events && Events.available
-    // Nicht geladener Tag (ausserhalb des Grundfensters, Monat noch unterwegs):
-    // nichts zeigen statt "leer"
-    readonly property var events: panel.eventsShown && Events.loaded(panel.focusKey)
-                                  ? Events.eventsOn(panel.focusKey) : []
+    readonly property string todayDay: L.dayKey(panel.today)
+    // Was gleich ansteht: nur auf heute (Streifen nicht gedreht), laufende
+    // und in den naechsten 2 h beginnende Termine mit Uhrzeit, hoechstens 2
+    // (L.overviewEvents). Nicht geladener Tag: nichts. Rechnet mit
+    // Events.now jede Minute neu – billig, es ist nur der heutige Tag.
+    readonly property int maxRows: 2
+    readonly property real overviewWindow: 2 * 3600000
+    readonly property var overviewPick: panel.eventsShown && panel.dayOffset === 0 && Events.loaded(panel.todayDay)
+                                        ? L.overviewEvents(Events.eventsOn(panel.todayDay), Events.now,
+                                                           panel.overviewWindow, panel.maxRows)
+                                        : []
+    // Modell der Zeilen. Wird nur bei echtem Wechsel neu gesetzt, damit der
+    // Minutentakt die Zeilen nicht jedes Mal neu baut.
+    property var events: []
+    property string eventsSig: "[]"
+
+    function syncEvents(): void {
+        const sig = JSON.stringify(panel.overviewPick);
+        if (sig === panel.eventsSig)
+            return;
+        panel.eventsSig = sig;
+        panel.events = panel.overviewPick;
+    }
+
+    onOverviewPickChanged: panel.syncEvents()
+
+    // Klick auf einen Tag im Streifen oder eine Terminzeile: die Notch
+    // oeffnet die Seite "Kalender" mit diesem Tag ("JJJJ-MM-TT")
+    signal dayActivated(string day)
+
     readonly property real rowHeight: 36
     readonly property real rowSpacing: 2
     // Rand der Liste in der Karte (menu-style 3.13)
     readonly property real listMargin: 6
-    readonly property int maxRows: 4
     readonly property int rows: Math.min(panel.events.length, panel.maxRows)
     readonly property real listTarget: panel.rows > 0 ? panel.rows * panel.rowHeight + (panel.rows - 1) * panel.rowSpacing : 0
     // Hoehe der Liste, 150 ms verzoegert: beim schnellen Drehen springt die
@@ -108,6 +134,7 @@ Item {
     onFocusKeyChanged: panel.needVisible()
     onEventsShownChanged: panel.needVisible()
     Component.onCompleted: {
+        panel.syncEvents();
         panel.listHeight = panel.listTarget;
         panel.needVisible();
     }
@@ -169,11 +196,6 @@ Item {
         property real accum: 0
 
         onWheel: event => {
-            // Ueber einer rollbaren Liste rollt die Liste, auch an ihrem Rand
-            if (list.visible && list.interactive && listHover.hovered) {
-                event.accepted = true;
-                return;
-            }
             const angle = event.angleDelta.y + event.angleDelta.x;
             const pixels = event.pixelDelta.y + event.pixelDelta.x;
             wheel.accum += angle !== 0 ? angle / 120 : pixels / 40;
@@ -232,6 +254,8 @@ Item {
             model: panel.sideColumns * 2 + 1
 
             DayColumn {
+                id: dayColumn
+
                 required property int index
 
                 width: panel.columnWidth
@@ -241,14 +265,26 @@ Item {
                 day: panel.addDays(panel.focusDay, offset)
                 today: panel.today
                 hasEvents: panel.eventsShown && Events.hasEvents(L.dayKey(day))
+
+                // Nur Tippen: wer zieht, ueberschreitet die Schwelle, dann
+                // nimmt der DragHandler die Geste und der Tipp verfaellt
+                TapHandler {
+                    enabled: Events.available
+                    gesturePolicy: TapHandler.DragThreshold
+                    onTapped: panel.dayActivated(L.dayKey(dayColumn.day))
+                }
+
+                HoverHandler {
+                    enabled: Events.available
+                    cursorShape: Qt.PointingHandCursor
+                }
             }
         }
     }
 
-    // Termine des Tages in der Mitte: hoechstens 4 Zeilen, darueber rollt
-    // die Liste. Leerer oder nicht geladener Tag: nichts, die Karte endet
-    // mit dem Streifen.
-    ListView {
+    // Was heute gleich ansteht (overviewPick): hoechstens 2 Zeilen, nichts
+    // rollt. Sonst nichts, die Karte endet mit dem Streifen.
+    Column {
         id: list
 
         x: panel.listMargin - panel.inset
@@ -258,27 +294,22 @@ Item {
         visible: panel.listHeight > 0
         clip: true
         spacing: panel.rowSpacing
-        interactive: panel.events.length > panel.maxRows
-        boundsBehavior: Flickable.StopAtBounds
-        model: panel.events
 
-        onModelChanged: list.positionViewAtBeginning()
+        Repeater {
+            model: panel.events
 
-        delegate: EventRow {
-            required property var modelData
+            EventRow {
+                required property var modelData
 
-            width: list.width
-            event: modelData
-            day: panel.focusKey
-            showColor: Events.multiColor
-            now: Events.now
-            onActivated: ev => Events.activate(ev)
-        }
-
-        // Nur eine rollbare Liste (mehr als 4 Zeilen) behaelt das Rad fuer
-        // sich; ueber einer kurzen dreht es die Tage wie sonst (siehe wheel)
-        HoverHandler {
-            id: listHover
+                width: list.width
+                event: modelData
+                day: panel.todayDay
+                showColor: Events.multiColor
+                now: Events.now
+                // Teil 1: die Zeile fuehrt immer auf die Kalenderseite
+                // (Events.activate bleibt der Kalenderseite und Teil 2)
+                onActivated: panel.dayActivated(panel.todayDay)
+            }
         }
     }
 

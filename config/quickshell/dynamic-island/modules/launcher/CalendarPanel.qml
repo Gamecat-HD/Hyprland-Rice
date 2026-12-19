@@ -77,6 +77,11 @@ ViewPanel {
     onShownMonthChanged: Qt.callLater(root.needShown)
 
     Component.onCompleted: {
+        // Aus der Uebersicht mit einem Tag geoeffnet (LauncherState.showCalendar)
+        if (LauncherState.calendarDay !== "") {
+            root.pick(LauncherState.calendarDay);
+            LauncherState.calendarDay = "";
+        }
         root.needShown();
         // Abgleich, wenn der Stand aelter als 60 s ist
         Events.source?.refresh(60000);

@@ -442,4 +442,57 @@ TestCase {
     function test_months_between() {
         compare(L.monthsBetween("2027-03-30", "2027-04-02"), ["2027-03", "2027-04"])
     }
+
+    // ---- Uebersicht der Notch: laufend + gleich (2 h), hoechstens 2 ----
+    readonly property real twoHours: 2 * 3600000
+
+    function titles(list) {
+        return list.map(function(e) { return e.title })
+    }
+
+    function ov(events) {
+        return L.overviewEvents(events.map(L.decorate), now.getTime(), twoHours, 2)
+    }
+
+    function test_overview_empty_when_nothing_in_window() {
+        compare(ov([]), [])
+        compare(ov([at("18:00", "19:00", [], "Spaeter")]), [])
+    }
+
+    function test_overview_running_first_then_next() {
+        // Sortiert nach Beginn; der laufende beginnt ohnehin frueher
+        var r = ov([at("16:00", "17:00", [], "Gleich"), at("15:00", "16:00", [], "Laeuft")])
+        compare(titles(r), ["Laeuft", "Gleich"])
+    }
+
+    function test_overview_running_sorted_by_start() {
+        // Zwei laufende verdraengen den naechsten
+        var r = ov([at("15:30", "16:00", [], "Gleich"), at("15:10", "18:00", [], "Lang"),
+                    at("14:00", "16:00", [], "Frueh")])
+        compare(titles(r), ["Frueh", "Lang"])
+    }
+
+    function test_overview_max_two_of_twenty() {
+        var list = []
+        for (var i = 0; i < 20; i++)
+            list.push(at("15:" + pad2(21 + i), "16:30", [], "T" + i))
+        compare(titles(ov(list)), ["T0", "T1"])
+    }
+
+    function test_overview_window_edge() {
+        // 15:20 + 2 h = 17:20: genau 2 h zaehlt, 2 h 1 min nicht
+        compare(titles(ov([at("17:20", "18:00", [], "Grenze")])), ["Grenze"])
+        compare(ov([at("17:21", "18:00", [], "Drueber")]), [])
+    }
+
+    function test_overview_excludes_all_day_and_ended() {
+        compare(ov([allDayWith([]), at("14:00", "15:20", [], "Vorbei"), at("13:00", "14:00", [], "Lange her")]), [])
+    }
+
+    function test_overview_ties_keep_delivery_order() {
+        var r = ov([at("16:00", "17:00", [], "B"), at("16:00", "16:30", [], "A"), at("16:00", "18:00", [], "C")])
+        compare(titles(r), ["B", "A"])
+        var run = ov([at("15:00", "17:00", [], "X"), at("15:00", "16:00", [], "Y")])
+        compare(titles(run), ["X", "Y"])
+    }
 }

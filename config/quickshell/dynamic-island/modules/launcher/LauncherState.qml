@@ -170,6 +170,20 @@ Singleton {
         root.open = true;
     }
 
+    // Kalenderseite mit einem bestimmten Tag ("JJJJ-MM-TT") oeffnen (Klick
+    // in der Uebersicht der Notch). Die Seite entsteht beim Oeffnen neu, liest
+    // `calendarDay` in ihrem Component.onCompleted und leert es wieder.
+    property string calendarDay: ""
+
+    function showCalendar(target: ShellScreen, day: string): void {
+        root.calendarDay = day;
+        root.showMode(target, "calendar");
+        // Gesperrt (Vollbild, kein Kalender): der Tag soll nicht beim
+        // naechsten Oeffnen auftauchen
+        if (!root.open || root.mode !== "calendar" || root.screen !== target)
+            root.calendarDay = "";
+    }
+
     // Kalender abgemeldet, waehrend seine Seite offen ist: zu statt leerer Karte
     readonly property bool calendarGone: root.open && root.mode === "calendar" && !Events.available
     onCalendarGoneChanged: if (root.calendarGone) root.close()

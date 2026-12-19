@@ -390,6 +390,32 @@ function countdown(events, lead, now) {
     return { ev: best.ev, label: label };
 }
 
+// Termine fuer die Uebersicht der Notch: laufende und solche, die innerhalb
+// von windowMs beginnen (startMs <= now + windowMs, endMs > now). Ganztaegige
+// und vorbei nie. Laufende zuerst, dann die naechsten, jeweils nach Beginn,
+// bei Gleichstand in der Reihenfolge der Eingabe. Hoechstens max Eintraege.
+function overviewEvents(events, now, windowMs, max) {
+    var nowMs = now instanceof Date ? now.getTime() : now;
+    var hits = [];
+    var list = events || [];
+    for (var i = 0; i < list.length; i++) {
+        var ev = list[i];
+        if (ev.allDay) continue;
+        var startMs = eventStartMs(ev);
+        var endMs = eventEndMs(ev);
+        if (!(endMs > nowMs) || !(startMs <= nowMs + windowMs)) continue;
+        hits.push({ ev: ev, startMs: startMs, running: startMs <= nowMs, i: i });
+    }
+    hits.sort(function(a, b) {
+        if (a.running !== b.running) return a.running ? -1 : 1;
+        if (a.startMs !== b.startMs) return a.startMs - b.startMs;
+        return a.i - b.i;
+    });
+    var out = [];
+    for (var n = 0; n < hits.length && n < max; n++) out.push(hits[n].ev);
+    return out;
+}
+
 function pruneFired(fired, now) {
     var nowMs = now instanceof Date ? now.getTime() : now;
     var out = {};

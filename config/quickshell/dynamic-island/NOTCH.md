@@ -22,7 +22,7 @@ quickshell/dynamic-island/
     │       ├── notch/             # ← DIE NOTCH
     │       │   ├── Notch.qml      # zentrale Komponente (376 Zeilen)
     │       │   ├── Clock.qml      # Uhr im oberen Band
-    │       │   ├── DatePanel.qml  # Datums-Karussell + Terminliste (Hover-Inhalt)
+    │       │   ├── DatePanel.qml  # Datums-Karussell + anstehende Termine (Hover-Inhalt)
     │       │   ├── DayColumn.qml  # einzelne Tagesspalte im Karussell (+ Terminpunkt)
     │       │   ├── ReminderCard.qml # Erinnerungskarte (Events.reminderFired)
     │       │   └── EdgeFade.qml   # Farbverlauf an den Karussell-Rändern
@@ -153,14 +153,16 @@ property int dayOffset: 0            // Notch setzt das beim Zuklappen zurück (
 
 Innerhalb: `WheelHandler` mit Hi-Res-Akkumulation, `DragHandler` für horizontales Ziehen,
 `Repeater` mit `model: panel.sideColumns * 2 + 1` über `DayColumn`, zwei `EdgeFade`-Vignetten.
-Mit angemeldetem Kalender und `notch.events` hängt unter dem Streifen die Terminliste
-(`ListView` mit `EventRow`, Listenhöhe höchstens vier Zeilen à 36 px, darüber rollbar); der
-Streifen ist dann 44 statt 40 px hoch, und `DayColumn` setzt an Tagen mit Terminen einen
-3-px-Punkt unter die Pille. Ein Tag ohne Termine oder ein nicht geladener Tag endet mit dem
+Mit angemeldetem Kalender und `notch.events` ist der Streifen 44 statt 40 px hoch, und
+`DayColumn` setzt an Tagen mit Terminen einen 3-px-Punkt unter die Pille. Darunter hängt nur
+auf heute (`dayOffset === 0`) eine Liste mit dem, was gleich ansteht (`Column` + `Repeater`
+mit `EventRow`, höchstens zwei Zeilen à 36 px, rollt nicht); sonst endet die Karte mit dem
 Streifen. Die Listenhöhe folgt der Anzahl Zeilen 150 ms verzögert (`listDelay`), die Notch
 morpht über ihr `Morph on height` hinterher. `needVisible()` lädt beim Tageswechsel und beim
-Start den sichtbaren Bereich (±7 Tage) über `Events.need` nach; über einer rollbaren Liste
-rollt das Mausrad die Liste, sonst dreht es die Tage.
+Start den sichtbaren Bereich (±7 Tage) über `Events.need` nach; das Mausrad dreht überall
+die Tage. Tippen auf einen Tag (`TapHandler` je Spalte, nur Tippen – wer zieht, gibt die Geste
+an den `DragHandler`) oder auf eine Zeile meldet `dayActivated(day)`; die Notch öffnet damit
+die Kalenderseite (`LauncherState.showCalendar(screen, day)`).
 
 **DayColumn.qml**: Wochentag + Datums-Pille. Styling folgt dem Abstand zur Mitte
 (`opacity: [1, 0.72, 0.48, 0.3, 0.18][distance]`), heute = `Colors.error` (rot),
@@ -180,24 +182,33 @@ wie vorher. Die reine Rechenlogik (Tage, Wortlaute, Erinnerungszeiten) steht in
 `modules/services/calendar/eventlogic.js`. Eine Terminzeile ist `modules/widgets/EventRow.qml`:
 36 px hoch, Radius 10, links optional ein 6-px-Kalenderpunkt (nur bei mindestens zwei
 angezeigten Kalendern), Zeit in fester 78-px-Spalte (11 px, laufender Termin in `primary`),
-Titel 13 px mit Auslassung. Vergangene Termine von heute sind auf Deckkraft 0,45 gedimmt,
-Hover legt `alpha(fgSurface, 0.04)` darunter; die ganze Zeile ist klickbar und ruft
-`Events.activate(event)` (in Teil 1 noch ohne Handler).
+Titel 13 px mit Auslassung. Vergangene Termine von heute sind auf Deckkraft 0,45 gedimmt
+(kommt nur auf der Kalenderseite vor), Hover legt `alpha(fgSurface, 0.04)` darunter; die ganze
+Zeile ist klickbar (`activated(event)`). Die Kalenderseite ruft damit `Events.activate(event)`
+(in Teil 1 noch ohne Handler), die Übersicht öffnet die Kalenderseite.
 
 **Schalter in `Config.qml`** (Notch-Seite, `meta`):
 
 | Schlüssel | Gruppe | Vorgabe | Wirkung |
 |---|---|---|---|
-| `notch.events` | Aufgeklappt | an | Terminliste und Punkte in der Übersicht; wirkt nur mit angemeldetem Kalender |
+| `notch.events` | Aufgeklappt | an | Anstehende Termine (laufend oder in 2 h) und Punkte in der Übersicht; wirkt nur mit angemeldetem Kalender |
 | `notch.reminder` | Eingeklappt | an | Countdown eingeklappt statt des Datums; wirkt nur mit angemeldetem Kalender |
 | `notch.pageCalendar` | Seiten | an | Blätter-Seite „Kalender“ in der Reihe; ohne angemeldeten Kalender fällt sie aus `LauncherState.views` |
 
-**Übersicht (`DatePanel`, `DayColumn`).** Steht der Tagesstreifen auf einem Tag mit Terminen,
-zeigt die Liste darunter die Termine dieses Tages mit `EventRow` (Punktfarbe ist die gemischte
-Kalenderfarbe, wenn `Events.multiColor` gilt). Die Liste folgt dem Drehen des
-Streifens sofort, die Höhe der Karte um 150 ms verzögert. Ein leerer Tag zeigt nichts, die
-Karte endet mit dem Streifen (G5); außerhalb des Grundfensters wird nachgeladen, bis dahin
-keine Punkte und keine Einträge. Die Reihenfolge in der Übersicht bleibt Streifen, Termine,
+**Übersicht (`DatePanel`, `DayColumn`).** Die Liste unter dem Streifen zeigt nur, was gleich
+ansteht: Der Streifen steht auf heute, und heute läuft gerade ein Termin mit Uhrzeit oder
+beginnt in den nächsten 2 Stunden (`startMs <= now + 2 h` und `endMs > now`). Höchstens zwei
+Zeilen: laufende zuerst, dann die nächsten, jeweils nach Beginn (bei Gleichstand in der
+gelieferten Reihenfolge); vorbei und ganztägig nie, auch bei 20 Terminen am Tag nicht
+(`L.overviewEvents(events, now, windowMs, max)`). Nichts ist gedimmt, die Zeit eines laufenden
+Termins steht in `primary`, der Kalenderpunkt nur bei `Events.multiColor`. Neu gerechnet wird
+mit `Events.now` jede Minute (nur der heutige Tag); die Zeilen werden nur neu gebaut, wenn sich
+die Auswahl wirklich ändert (Vergleich in `syncEvents()`). So erscheint die Liste 2 h vor einem
+Termin und verschwindet mit seinem Ende. Gedreht auf einen anderen Tag: keine Liste, die Punkte
+bleiben; die Höhe der Karte folgt um 150 ms verzögert. Ein Klick auf einen Tag im Streifen oder
+auf eine Zeile öffnet die Kalenderseite mit diesem Tag (Zeilen: heute). `LauncherState.calendarDay`
+trägt den Tag, `CalendarPanel` liest und leert ihn beim Entstehen. Außerhalb des Grundfensters
+wird nachgeladen, bis dahin keine Punkte. Die Reihenfolge in der Übersicht bleibt Streifen, Termine,
 „Jetzt läuft“, Systemwerte, Akkus.
 
 **Erinnerungskarte (`ReminderCard.qml`).** Symbol `event` in einem 38-px-Kreis
