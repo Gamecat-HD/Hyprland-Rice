@@ -11,7 +11,7 @@ import "../services/calendar/eventlogic.js" as L
 // der Titel mit Auslassung. Kein Bedienelement rechts; die Zeile selbst ist
 // der Knopf (activated).
 //
-// Zustaende, je einer mit einem Mittel: vorbei = Deckkraft 0,45, laufend =
+// Zustaende, je einer mit einem Mittel: vorbei (nur heute) = Deckkraft 0,45, laufend =
 // Zeit in primary, Hover = alpha(fgSurface, 0.04).
 Rectangle {
     id: row
@@ -23,10 +23,14 @@ Rectangle {
     property real now: Date.now()
     // Feste Spalte fuer die Zeit, damit die Titel buendig stehen
     property real timeWidth: 78
+    // Tag, unter dem die Zeile steht ("JJJJ-MM-TT"); leer = Tag des Beginns
+    property string day: ""
 
     signal activated(var event)
 
-    readonly property bool past: row.event.endMs <= row.now
+    // Gedimmt werden nur vergangene Termine von heute
+    readonly property string listedDay: row.day !== "" ? row.day : L.dayKey(new Date(row.event.startMs))
+    readonly property bool past: row.event.endMs <= row.now && row.listedDay === L.dayKey(new Date(row.now))
     readonly property bool running: !row.event.allDay && row.event.startMs <= row.now && row.now < row.event.endMs
 
     implicitHeight: 36

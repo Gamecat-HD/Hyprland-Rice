@@ -83,6 +83,7 @@ Item {
     readonly property real listTarget: panel.rows > 0 ? panel.rows * panel.rowHeight + (panel.rows - 1) * panel.rowSpacing : 0
     // Hoehe der Liste, 150 ms verzoegert: beim schnellen Drehen springt die
     // Karte nicht bei jedem Tag. Die Notch morpht ihre Hoehe hinterher.
+    // Steht beim Erzeugen schon eine Liste an, gilt sie sofort (Component.onCompleted)
     property real listHeight: 0
 
     onListTargetChanged: listDelay.restart()
@@ -97,13 +98,19 @@ Item {
     // Monate ausserhalb des Grundfensters nachladen (Events buendelt und
     // ignoriert, was schon da ist)
     function needVisible(): void {
+        if (!panel.eventsShown)
+            return;
         const half = Math.floor(panel.visibleColumns / 2);
         Events.need(L.dayKey(panel.addDays(panel.focusDay, -half)),
                     L.dayKey(panel.addDays(panel.focusDay, half + 1)));
     }
 
     onFocusKeyChanged: panel.needVisible()
-    Component.onCompleted: panel.needVisible()
+    onEventsShownChanged: panel.needVisible()
+    Component.onCompleted: {
+        panel.listHeight = panel.listTarget;
+        panel.needVisible();
+    }
 
     // Pixel-Versatz für die Einschub-Animation (siehe onDayOffsetChanged)
     property real slide: 0
@@ -162,6 +169,11 @@ Item {
         property real accum: 0
 
         onWheel: event => {
+            // Ueber einer rollbaren Liste rollt die Liste, auch an ihrem Rand
+            if (list.visible && list.interactive && listHover.hovered) {
+                event.accepted = true;
+                return;
+            }
             const angle = event.angleDelta.y + event.angleDelta.x;
             const pixels = event.pixelDelta.y + event.pixelDelta.x;
             wheel.accum += angle !== 0 ? angle / 120 : pixels / 40;
@@ -257,15 +269,16 @@ Item {
 
             width: list.width
             event: modelData
+            day: panel.focusKey
             showColor: Events.multiColor
             now: Events.now
             onActivated: ev => Events.activate(ev)
         }
 
-        // Unter der Liste dreht das Rad keine Tage weiter
-        WheelHandler {
-            enabled: !list.interactive
-            onWheel: event => event.accepted = true
+        // Nur eine rollbare Liste (mehr als 4 Zeilen) behaelt das Rad fuer
+        // sich; ueber einer kurzen dreht es die Tage wie sonst (siehe wheel)
+        HoverHandler {
+            id: listHover
         }
     }
 

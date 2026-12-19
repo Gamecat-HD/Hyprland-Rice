@@ -233,8 +233,9 @@ Item {
     // Eine Karte nur auf dem Bildschirm mit dem Fokus, bei zugeklappter
     // Notch, ohne Vollbild, Game Mode und "Nicht stoeren". Nicht nachgeholt:
     // wer gerade nicht darf, bekommt keine Karte (Klang und Eintrag kommen
-    // von Events). Eine schon gezeigte Karte macht die naechste Platz.
-    readonly property bool reminderAllowed: !expanded && !launcherOpen && !authOpen
+    // von Events). Eine offene Karte zaehlt als belegt: die naechste
+    // ersetzt sie nicht.
+    readonly property bool reminderAllowed: !expanded && !launcherOpen && !authOpen && !reminderOpen
         && !!hostScreen && hostScreen === LauncherState.focusedScreen()
         && !LauncherState.fullscreenOn(hostScreen) && !SessionModes.gameMode && !Notifications.dnd
 
@@ -256,7 +257,8 @@ Item {
         }
     }
 
-    // 8 s offen; solange der Zeiger darauf liegt, laeuft die Zeit nicht
+    // 8 s offen; solange der Zeiger darauf liegt, laeuft die Zeit nicht,
+    // beim Verlassen beginnen die 8 s neu (onContainsMouseChanged)
     Timer {
         id: reminderTimer
 
@@ -364,11 +366,15 @@ Item {
         if (containsMouse) {
             closeTimer.stop();
             // Ueber der Erinnerungskarte: sie bleibt (reminderTimer), keine Uebersicht
-            if (!expanded && !launcherOpen && !reminderOpen && Config.notch.hoverOpen)
+            if (reminderOpen)
+                reminderTimer.stop();
+            else if (!expanded && !launcherOpen && Config.notch.hoverOpen)
                 openTimer.restart();
         } else {
             openTimer.stop();
             closeTimer.restart();
+            if (reminderOpen)
+                reminderTimer.restart();
         }
     }
 
@@ -391,7 +397,14 @@ Item {
             openTimer.restart();
         }
     }
-    onReminderOpenChanged: if (!reminderOpen) reminderTimer.stop()
+    // Karte zu, Zeiger noch auf der Notch: Uebersicht wie sonst beim Verweilen
+    onReminderOpenChanged: {
+        if (reminderOpen)
+            return;
+        reminderTimer.stop();
+        if (containsMouse && !expanded && !launcherOpen && !authOpen && Config.notch.hoverOpen)
+            openTimer.restart();
+    }
     onAuthOpenChanged: {
         if (authOpen) {
             expanded = false;

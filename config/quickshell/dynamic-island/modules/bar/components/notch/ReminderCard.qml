@@ -29,7 +29,8 @@ Item {
 
     // Rand einer Karte mit Text (menu-style 3.13); oben steht die Uhr
     readonly property real edge: 14
-    readonly property real gap: 6
+    // Abstand unter der Uhr: Kreis bei y 48, Karte 102 hoch (Mockup)
+    readonly property real gap: 9
 
     // Breite gibt die Notch vor (pageWidth); hier nur der Mindestwert
     implicitWidth: 440
