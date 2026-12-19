@@ -277,6 +277,32 @@ function catchUp(events, lead, fired, now) {
     return out;
 }
 
+// Durchgang des Zeitgebers. Normal (hoechstens 90 s seit der letzten
+// Pruefung): alles in (lastCheck, now] Faellige als Karte (due). Nach einem
+// Zeitsprung (Standby, Uhr gestellt) gelten die Regeln vom Nachholen:
+// je Termin hoechstens eine Meldung, Begonnenes nur als Eintrag, Vorbei
+// nichts. lastCheck 0 (noch nie geprueft): nur der Augenblick.
+// Rueckgabe { catchUp: bool, items: [{ ev, minutes: [..], card }] } fuer passPlan.
+function checkPass(events, lead, fired, lastCheck, now) {
+    if (lastCheck > 0 && now - lastCheck > 90000) {
+        var c = catchUp(events, lead, fired, now);
+        return {
+            catchUp: true,
+            items: c.map(function(r) {
+                return { ev: r.ev, minutes: r.allMinutes, card: r.kind === "card" };
+            })
+        };
+    }
+    var from = lastCheck > 0 ? lastCheck : now;
+    var d = due(events, lead, fired, from, now);
+    return {
+        catchUp: false,
+        items: d.map(function(r) {
+            return { ev: r.ev, minutes: [r.minutes], card: true };
+        })
+    };
+}
+
 // Ein Durchgang der Erinnerungen (Ergebnis von due oder catchUp, je Eintrag
 // { ev, minutes: [..], card }) -> was gemeldet wird:
 // - Derselbe Termin in zwei Kalendern (gleiche firedKeys) oder mehrmals

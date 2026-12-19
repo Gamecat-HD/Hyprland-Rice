@@ -238,6 +238,45 @@ TestCase {
         compare(L.due([ev], "google", {}, to - 1, to).length, 1)
     }
 
+    // Zeitgeber-Durchgang: normaler Takt -> due (Karte); Zeitsprung > 90 s
+    // (Standby) -> Regeln vom Nachholen (Begonnenes nur Eintrag, Vorbei nichts).
+    function test_check_pass() {
+        var t = new Date(2026, 11, 19, 15, 20).getTime()
+
+        // Normaler Takt (60 s): Erinnerung um 15:20 faellig -> Karte.
+        var tick = L.checkPass([at("15:30", "16:00", [10])], "google", {}, t - 60000, t)
+        compare(tick.catchUp, false)
+        compare(tick.items.length, 1)
+        compare(tick.items[0].card, true)
+        compare(tick.items[0].minutes, [10])
+
+        // Ohne vorige Pruefung: nur der Augenblick, nichts nachgeholt.
+        compare(L.checkPass([at("15:30", "16:00", [10])], "google", {}, 0, t).items.length, 0)
+
+        // Standby von 08:00 bis 15:20: dazwischen ein laufender, ein
+        // vorbeier und ein kommender Termin.
+        var night = new Date(2026, 11, 19, 8, 0).getTime()
+        var running = at("15:00", "16:00", [10])
+        running.id = "running"
+        var ended = at("09:00", "10:00", [10])
+        ended.id = "ended"
+        var coming = at("15:25", "16:00", [10])
+        coming.id = "coming"
+        var jump = L.checkPass([running, ended, coming], "google", {}, night, t)
+        compare(jump.catchUp, true)
+        compare(jump.items.length, 2)
+        var byId = {}
+        for (var i = 0; i < jump.items.length; i++)
+            byId[jump.items[i].ev.id] = jump.items[i]
+        verify(!byId["ended"])
+        compare(byId["running"].card, false)
+        compare(byId["coming"].card, true)
+
+        // Grenze: genau 90 s ist noch ein Takt, darueber ein Sprung.
+        compare(L.checkPass([ended], "google", {}, t - 90000, t).catchUp, false)
+        compare(L.checkPass([ended], "google", {}, t - 90001, t).catchUp, true)
+    }
+
     function test_moved_event_new_key() {
         verify(L.firedKey(at("15:30"), 10) !== L.firedKey(at("16:00"), 10))
     }

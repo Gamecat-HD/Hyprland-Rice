@@ -295,6 +295,15 @@ Singleton {
             root.fired = {};
     }
 
+    // Abgemeldet, nicht eingerichtet oder Quelle weg (Plugin aus): keine
+    // Termine mehr unter der Glocke (den Hinweis der Quelle raeumt sie selbst)
+    readonly property bool gone: !root.source || root.source.state === "signedout" || root.source.state === "setup"
+
+    onGoneChanged: {
+        if (root.gone)
+            root.dropAll();
+    }
+
     onCanRemindChanged: {
         if (root.canRemind)
             root.catchUpNow();
@@ -398,17 +407,19 @@ Singleton {
         root.scheduleReminder();
     }
 
-    // Zeitgeber: alles seit der letzten Pruefung Faellige melden
+    // Zeitgeber: alles seit der letzten Pruefung Faellige melden. Nach
+    // Standby laeuft der Zeitgeber (monoton) mit alter Restzeit weiter und
+    // kann vor woke feuern; ein Sprung > 90 s wird darum wie Nachholen
+    // behandelt (L.checkPass), sonst kaeme alles der Nacht als Karte
     function check(): void {
         const now = Date.now();
         if (!root.canRemind) {
             root.lastCheck = now;
             return;
         }
-        const from = root.lastCheck > 0 ? root.lastCheck : now;
+        const pass = L.checkPass(root.upcoming, root.lead, root.fired, root.lastCheck, now);
         root.lastCheck = now;
-        const list = L.due(root.upcoming, root.lead, root.fired, from, now);
-        root.firePass(list.map(r => ({ ev: r.ev, minutes: [r.minutes], card: true })));
+        root.firePass(pass.items);
         root.scheduleReminder();
     }
 
@@ -453,6 +464,16 @@ Singleton {
         }
         if (changed)
             root.posted = next;
+    }
+
+    // Alle Eintraege unter der Glocke weg (Abmelden, Plugin aus)
+    function dropAll(): void {
+        for (const k in root.posted) {
+            const e = Notifications.findLocal(k);
+            if (e)
+                Notifications.dismiss(e);
+        }
+        root.posted = {};
     }
 
     function scheduleReminder(): void {

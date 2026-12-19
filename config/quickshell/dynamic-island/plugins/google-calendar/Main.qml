@@ -177,6 +177,8 @@ Scope {
             // Schon beim Start abgelaufen: auch melden (einmal je Vorfall)
             root.notifyAuth();
         } else {
+            // Abgemeldet oder nicht eingerichtet: Hinweis erledigt
+            root.clearAuthNotice();
             root.clearData();
         }
         root.schedule();
@@ -532,6 +534,8 @@ Scope {
         root.alive = false;
         serveRestart.stop();
         syncTimer.stop();
+        // Plugin aus: Hinweis weg (Events raeumt die Termine selbst)
+        root.clearAuthNotice();
         Events.unregister(root);
         loginProc.running = false;
         pickProc.running = false;
