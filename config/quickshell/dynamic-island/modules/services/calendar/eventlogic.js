@@ -58,22 +58,33 @@ function formatHM(ms) {
 function spanDays(ev) {
     var out = [];
     if (ev.allDay) {
-        var startKey = /^\d{4}-\d{2}-\d{2}$/.test(ev.start) ? ev.start : dayKey(new Date(parseTime(ev.start)));
-        var endKey = /^\d{4}-\d{2}-\d{2}$/.test(ev.end) ? ev.end : dayKey(new Date(parseTime(ev.end)));
+        var startKey;
+        if (typeof ev.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ev.start)) {
+            startKey = ev.start;
+        } else {
+            var allStartMs = parseTime(ev.start);
+            if (!isFinite(allStartMs)) return [];
+            startKey = dayKey(new Date(allStartMs));
+        }
+        var allEndMs = parseTime(ev.end);
+        if (!isFinite(allEndMs)) return [startKey];
+        var endKey = dayKey(new Date(allEndMs));
         if (endKey <= startKey) return [startKey];
         var k = startKey;
-        while (k < endKey) {
+        while (k < endKey && out.length < 366) {
             out.push(k);
             k = addDays(k, 1);
         }
         return out;
     }
     var startMs = parseTime(ev.start);
+    if (!isFinite(startMs)) return [];
     var endMs = parseTime(ev.end);
+    if (!isFinite(endMs)) return [dayKey(new Date(startMs))];
     var firstKey = dayKey(new Date(startMs));
     var lastKey = endMs > startMs ? dayKey(new Date(endMs - 1)) : firstKey;
     var cur = firstKey;
-    while (cur <= lastKey) {
+    while (cur <= lastKey && out.length < 366) {
         out.push(cur);
         cur = addDays(cur, 1);
     }
@@ -152,18 +163,17 @@ function subline(ev, now, L) {
     var phrase;
     var hasTime = false;
 
-    if (startKey === nowKey) {
-        if (diffMs <= 0) {
-            phrase = L.tr("Jetzt");
-        } else if (diffMs < 3600000) {
-            var mins = Math.ceil(diffMs / 60000);
-            if (mins < 1) mins = 1;
-            phrase = L.tr("In") + " " + mins + " " + (mins === 1 ? L.tr("Minute") : L.tr("Minuten"));
-        } else {
-            var hrs = Math.round(diffMs / 3600000);
-            if (hrs < 1) hrs = 1;
-            phrase = L.tr("In") + " " + hrs + " " + (hrs === 1 ? L.tr("Stunde") : L.tr("Stunden"));
-        }
+    if (diffMs <= 0) {
+        phrase = L.tr("Jetzt");
+    } else if (diffMs < 3600000) {
+        var mins = Math.ceil(diffMs / 60000);
+        if (mins < 1) mins = 1;
+        if (mins > 59) mins = 59;
+        phrase = L.tr("In") + " " + mins + " " + (mins === 1 ? L.tr("Minute") : L.tr("Minuten"));
+    } else if (startKey === nowKey) {
+        var hrs = Math.round(diffMs / 3600000);
+        if (hrs < 1) hrs = 1;
+        phrase = L.tr("In") + " " + hrs + " " + (hrs === 1 ? L.tr("Stunde") : L.tr("Stunden"));
     } else if (startKey === addDays(nowKey, 1)) {
         phrase = L.tr("Morgen um") + " " + hm;
         hasTime = true;
@@ -244,11 +254,13 @@ function catchUp(events, lead, fired, now) {
         var mins = reminderMinutes(ev, lead);
         var bestMinutes = null;
         var bestAt = null;
+        var allMinutes = [];
         for (var j = 0; j < mins.length; j++) {
             var m = mins[j];
             var at = startMs - m * 60000;
             if (at > nowMs) continue;
             if (hasOwn(fired, firedKey(ev, m))) continue;
+            allMinutes.push(m);
             if (bestAt === null || at > bestAt) {
                 bestAt = at;
                 bestMinutes = m;
@@ -258,6 +270,7 @@ function catchUp(events, lead, fired, now) {
         out.push({
             ev: ev,
             minutes: bestMinutes,
+            allMinutes: allMinutes,
             kind: nowMs < startMs ? "card" : "entry"
         });
     }

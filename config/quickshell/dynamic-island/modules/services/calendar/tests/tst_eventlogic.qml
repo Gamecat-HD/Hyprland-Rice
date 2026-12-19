@@ -177,6 +177,26 @@ TestCase {
         compare(L.subline(allDay("2026-12-19", "2026-12-20"), now, lx), "Ganztägig")
     }
 
+    function test_subline_under_60_minutes() {
+        // Unter 60 Minuten gilt auch ueber Mitternacht: 23:55 -> 00:05.
+        var late = new Date(2026, 11, 19, 23, 55)
+        compare(L.subline(day("2026-12-20", "00:05", "01:05"), late, lx),
+                "In 10 Minuten · 00:05–01:05 · Postfiliale Lindenstraße")
+
+        // 59:30 Minuten vor Beginn bleiben bei "In 59 Minuten" (nie "In 60 Minuten").
+        var ev = timed("2026-12-19T16:19:30+01:00", "2026-12-19T17:00:00+01:00")
+        compare(L.subline(ev, now, lx).split(" · ")[0], "In 59 Minuten")
+    }
+
+    function test_span_days_invalid_end() {
+        // Fehlendes/Unlesbares Ende darf keine Endlosschleife ergeben und nicht werfen.
+        compare(L.spanDays(allDay("2026-12-19", undefined)), ["2026-12-19"])
+        compare(L.spanDays(timed("2026-12-19T15:30:00+01:00", undefined)), ["2026-12-19"])
+        compare(L.spanDays(allDay("2026-12-19", "kaputt")), ["2026-12-19"])
+        compare(L.spanDays(allDay(undefined, "2026-12-20")), [])
+        compare(L.spanDays(timed(undefined, "2026-12-19T16:00:00+01:00")), [])
+    }
+
     function test_day_heading() {
         compare(L.dayHeading("2026-12-19", "2026-12-19", lx), "Heute")
         compare(L.dayHeading("2026-12-20", "2026-12-19", lx), "Morgen")
@@ -252,6 +272,33 @@ TestCase {
         var ev = at("15:30", "16:00", [10])
         fired[L.firedKey(ev, 10)] = L.parseTime(ev.end)
         compare(L.catchUp([ev], "google", fired, t).length, 0)
+
+        // Gleicher Termin mit zwei faelligen Erinnerungen: alle gelieferten Minuten
+        // werden vermerkt, der naechste Aufruf liefert nichts mehr (Karte).
+        var evCard = at("15:30", "16:00", [10, 30])
+        var firedCard = {}
+        var firstCard = L.catchUp([evCard], "google", firedCard, t)
+        compare(firstCard.length, 1)
+        compare(firstCard[0].kind, "card")
+        compare(firstCard[0].minutes, 10)
+        compare(firstCard[0].allMinutes.length, 2)
+        for (var i = 0; i < firstCard[0].allMinutes.length; i++) {
+            firedCard[L.firedKey(evCard, firstCard[0].allMinutes[i])] = L.parseTime(evCard.end)
+        }
+        compare(L.catchUp([evCard], "google", firedCard, t).length, 0)
+
+        // Dasselbe fuer einen laufenden Termin (Eintrag).
+        var evEntry = at("15:00", "16:00", [10, 30])
+        var firedEntry = {}
+        var firstEntry = L.catchUp([evEntry], "google", firedEntry, t)
+        compare(firstEntry.length, 1)
+        compare(firstEntry[0].kind, "entry")
+        compare(firstEntry[0].minutes, 10)
+        compare(firstEntry[0].allMinutes.length, 2)
+        for (var j = 0; j < firstEntry[0].allMinutes.length; j++) {
+            firedEntry[L.firedKey(evEntry, firstEntry[0].allMinutes[j])] = L.parseTime(evEntry.end)
+        }
+        compare(L.catchUp([evEntry], "google", firedEntry, t).length, 0)
     }
 
     function test_countdown() {
