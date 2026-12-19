@@ -1086,8 +1086,13 @@ Fassung (neue Eigenschaft `flat`, keine neuen Dateien außer dem Titelfeld):
   - Bei **jedem Serientermin gesperrt**. Die Zeile zeigt die Regel der
     Serie: einen der Namen oben oder „Eigene Wiederholung“ für alles andere.
     Ändern oder Aufheben der Regel geht über „In Google öffnen“ im ⋮.
-- **Gesperrte Zeile:** Deckkraft 0,4, kein Hover, nicht aufklappbar, nicht in
-  der Tab-Reihenfolge. Kein Schloss-Symbol, kein erklärender Text.
+- **Gesperrte Zeile** (Entscheidung Nutzer 2026-12-19: gesperrt bleibt
+  lesbar)**:** Symbol und Wert in **voller Deckkraft**, aber ohne Pfeil,
+  ohne Hover, nicht aufklappbar, nicht in der Tab-Reihenfolge, der Zeiger
+  bleibt der normale. **Der fehlende Pfeil ist das eine Zeichen für „nicht
+  änderbar“**, bei einer einzelnen Zeile (Serie) genauso wie bei einem ganz
+  gesperrten Termin. Kein Schloss-Symbol, kein erklärender Text, keine
+  Dämpfung.
 
 **Kopfzeile**
 
@@ -1186,8 +1191,7 @@ Text mit Fragezeichen (13 px `fgSurface`, Zeile 30 hoch), 8 darunter die
 Knöpfe (`TextButton`, 30 hoch): sichere Aktion links, die anderen rechts.
 Der Kopf ist so lange 38 höher, Titel und Fläche rücken mit `Morph` nach
 unten und danach zurück. Solange die Rückfrage offen ist, nehmen Titel und
-Fläche keine Eingabe an; gedämpft werden sie dabei nicht, weil Dämpfen
-„gesperrt“ heißt. Die Rückfrage steht damit dort, wo sie ausgelöst wurde
+Fläche keine Eingabe an; sie sehen dabei aus wie vorher. Die Rückfrage steht damit dort, wo sie ausgelöst wurde
 („Speichern“, ⋮ und Schließen liegen alle im Kopf).
 
 | Anlass | Text | Links | Rechts |
@@ -1223,15 +1227,35 @@ Ausnahmen mitverschieben oder löschen wird die Shell in keinem Fall.
 | Kalender nur lesbar (abonniert, Feiertage) | gesperrt |
 | Termin eines anderen Veranstalters (Einladung) | gesperrt |
 | eigener Termin **mit Gästen** | gesperrt (entschieden): Eine Änderung müsste die Gäste benachrichtigen oder ließe sie im Unklaren; das macht man über „In Google öffnen“. |
-| Serientermin | wie oben, aber die Zeilen „Kalender“ und „Wiederholung“ immer gesperrt (Deckkraft 0,4), Tageswechsel nur für den einzelnen Termin |
+| Serientermin | wie oben, aber die Zeilen „Kalender“ und „Wiederholung“ immer gesperrt (lesbar, ohne Pfeil), Tageswechsel nur für den einzelnen Termin |
 | Geburtstag, Fokuszeit, Abwesenheit, Termin aus Gmail (`eventType` ≠ `default`) | gesperrt |
 
-Gesperrt heißt: Die Seitenleiste zeigt Titel und alle Zeilen mit Deckkraft
-0,4, ohne Hover und ohne die Pfeile der Dropdown-Zeilen; es gibt kein
-„Speichern“ und im ⋮ nur „In Google öffnen“ (ohne Netz gar kein ⋮), der Block
-lässt sich nicht ziehen. Eine leere Zeile „Ort“ entfällt, weil „Ort
-hinzufügen“ dort nichts anbietet. Eine Meldung steht dafür nicht da; der
-Zustand ist an den Feldern zu sehen.
+**Gesperrt heißt** (Entscheidung Nutzer 2026-12-19; vorher alles mit
+Deckkraft 0,4): Die Seitenleiste ist eine **Leseansicht**. Titel, Zeit und
+alle Werte stehen in voller Deckkraft, denn solche Termine liest man vor
+allem. Weg fällt alles, was Bedienung anbietet:
+
+- kein „Speichern“, zu keinem Zeitpunkt,
+- keine Pfeile an „Kalender“, „Erinnerung“ und „Wiederholung“,
+- **die Zeile „Ganztägig“ entfällt**: Ein Schalter in voller Deckkraft sähe
+  bedienbar aus, und ob ein Termin ganztägig ist, zeigt die Zeit-Zeile schon
+  (Daten ohne Uhrzeiten),
+- eine leere Zeile „Ort“ entfällt, es gibt keinen Platzhalter,
+- kein Hover auf Zeilen und Zeit-Teilen, keine Linie unter dem Titel, kein
+  Textcursor, kein Fokusrand; Titel und Zeilen stehen nicht in der
+  Tab-Reihenfolge (Tab erreicht nur ⋮ und Schließen),
+- im ⋮ nur „In Google öffnen“ (ohne Netz gar kein ⋮),
+- der Block lässt sich nicht ziehen, der Zeiger bleibt der normale.
+
+**Woran man „gesperrt“ erkennt:** an genau diesen fehlenden Bedienteilen,
+vor allem an den fehlenden Pfeilen und dem fehlenden Schalter, und daran,
+dass das ⋮ nur den Weg „In Google öffnen“ anbietet. Eine Meldung, ein
+Schloss oder eine Dämpfung gibt es dafür nicht. Ohne Netz sagt es zusätzlich
+die Zeile im Kopf des Fensters („Kein Netz, Stand von 14:50“). Dasselbe
+Mittel gilt für die beiden bei Serien gesperrten Zeilen; es gibt damit in
+der Seitenleiste nur noch eine Darstellung für „nicht änderbar“, und
+Deckkraft 0,4 kommt in ihr nicht mehr vor. Gedämpft bleibt, was außerhalb
+der Seitenleiste ein gesperrter Knopf ist („Neuer Termin“ ohne Netz).
 
 **Konflikt und Fehler beim Speichern.** Eine Zeile unter der Kopfzeile (11 px,
 8 Abstand, höchstens zwei Zeilen, `fgSurfaceVariant` oder `error` wie in der
@@ -1534,7 +1558,7 @@ in der Pflicht.
 | 1 | Kürzel, Bedienhinweis, Fußzeile | keine; Ziehen, Esc und Enter werden nirgends erklärt | keine | keine; die Leiste endet mit der Fläche (G5), die frühere Aktionszeile am unteren Rand ist weg; Tab, Enter, Strg+S und Esc werden nirgends genannt; Platzhalter („Titel hinzufügen“, „Ort hinzufügen“) sind leere Werte, keine Anleitung | keine |
 | 2 | Jedes Element einmal, alles mit der Maus | Kalenderauswahl nur im Einstellungsfenster; „Heute“ nur, wenn es etwas tut; Anlegen per Knopf, Klick oder Ziehen führt in dasselbe Formular | wie Woche | „Speichern“ einmal und nur, wenn es etwas tut; „Löschen“ und „In Google öffnen“ nur im ⋮; Schließen führt bei Änderungen in die Rückfrage, kein zweiter „Abbrechen“-Knopf; je Zeile eine Beschriftung (Symbol **oder** Wort); Datum per Monatsblatt, Uhrzeit per Liste oder Mausrad, nichts nur über die Tastatur | Sprung ins Fenster einmal; kein Anlegen |
 | 3 | Kopf nach 3.1 | Titel 24 px Medium = Zeitraum, rechts ⋮ und Schließen, keine zweite Zeile, kein Zähler im Titel | ebenso | kein Titel im Kopf, rechts ⋮ und Schließen; **Abweichung:** davor der Textknopf „Speichern“ (begründet unter „Grenzfälle“) | Kopf der Blätter-Seite unverändert; der eine Symbolknopf steht in der ersten Inhaltszeile |
-| 4 | Je Zustand eine Markierung, je Zeile ein Bedienelement | heute = `error`; vergangen = Jetzt-Linie; gewählt = Rand `primary`; nichts doppelt | heute = `error`; gewählt = Fläche `alpha(primary, 0.18)` | Fokus = Linie (Titel) bzw. Rand (Zeile), aufgeklappt = Fläche, gesperrt = Deckkraft 0,4, gewählter Listeneintrag = Haken; je Zeile ein Bedienelement, **Abweichung:** die Zeile „Zeit“ hat drei Teile eines Werts (begründet unter „Grenzfälle“) | wie bisher |
+| 4 | Je Zustand eine Markierung, je Zeile ein Bedienelement | heute = `error`; vergangen = Jetzt-Linie; gewählt = Rand `primary`; nichts doppelt | heute = `error`; gewählt = Fläche `alpha(primary, 0.18)` | Fokus = Linie (Titel) bzw. Rand (Zeile), aufgeklappt = Fläche, nicht änderbar = kein Pfeil (volle Deckkraft, keine Dämpfung, kein Schloss), gewählter Listeneintrag = Haken; je Zeile ein Bedienelement, **Abweichung:** die Zeile „Zeit“ hat drei Teile eines Werts (begründet unter „Grenzfälle“) | wie bisher |
 | 5 | Pillen nur nach 3.7, Aktionen als Textknopf | keine Pillen; Blöcke sind Inhalt mit Radius 8; Aktionen als `TextButton`, Ansicht als Dropdown | Titel in den Zellen sind Text mit Punkt, keine Chips | keine Pillen, keine Chips: die Teile der Zeit sind Textteile mit Radius 6 und Fläche nur beim Bearbeiten; Auswahl über `SettingsDropdown` (`flat`), Aktionen als `TextButton` ohne Symbol, eine gefüllte Hauptaktion | – |
 | 6 | Kein Zähler, Pfad, Etikett für Offensichtliches | keine Terminzahl, keine KW, keine Legende | kein „weitere“, keine Zahl je Tag | kein Titel „Termin bearbeiten“, keine Etiketten „Beginn“, „Ende“, „Ort“, „Kalender“, „Erinnerung“, „Wiederholung“, keine Dauer in der Zeitliste, keine Erklärtexte; die Zeile zur Zeitzone steht nur bei abweichender Zone | keine |
 | 7 | Rückfragen: sicher links, gefährlich rechts | – | – | alle Rückfragen an Ort und Stelle: die Kopfzeile wechselt; Text mit „?“, links „Abbrechen“ bzw. „Weiter bearbeiten“, rechts `danger` beim Löschen und Verwerfen; der Tastaturfokus liegt auf der sicheren Aktion | – |
@@ -1572,6 +1596,9 @@ Fragen.
 | 8a | Wie viele Termine zeigt die Übersicht? (Entscheidung Nutzer (Variante B), 2026-12-19) | Nur, wenn es gleich losgeht: Streifen auf heute, Termin mit Uhrzeit läuft oder beginnt in den nächsten 2 Stunden; höchstens 2 Zeilen, kein Rollen. Den ganzen Tag zeigt die Kalenderseite der Notch (G1). Zeile und Tag im Streifen öffnen die Kalenderseite, ab Stufe 5 öffnet die Zeile das Kalenderfenster. |
 | 9 | Feiertage auf der Kalenderseite | Vorerst nein; über den Google-Kalender „Feiertage in Deutschland“ kommen sie von selbst. |
 | 10 | Termine mit Gästen ändern? | Nein. Sie sind in der Shell gesperrt und über „In Google öffnen“ erreichbar; die Shell verschickt nie etwas an andere. |
+| S1 | Symbole am Zeilenanfang der Seitenleiste statt der Wörter „Ort“, „Kalender“, „Erinnerung“, „Wiederholung“? (Entscheidung Nutzer 2026-12-19) | Ja, wie im Entwurf: je Zeile Symbol oder Wort, nie beides. |
+| S2 | Gesperrte Termine lesbar statt gedämpft? (Entscheidung Nutzer 2026-12-19) | Ja. Titel, Zeit und Werte in voller Deckkraft; Pfeile, Schalter und Hover fallen weg. Gilt für Termine mit Gästen, Einladungen, nur lesbare Kalender, ohne Netz und für die bei Serien gesperrten Zeilen „Kalender“ und „Wiederholung“. Erkennbar an den fehlenden Bedienteilen, ohne Schloss und ohne Meldung (Ansicht 5, „Gesperrt heißt“). |
+| S3 | „Speichern“ nur zeigen, wenn es etwas zu speichern gibt? (Entscheidung Nutzer 2026-12-19) | Ja, wie im Entwurf. |
 
 Dazu neu vom Nutzer: Termine anlegen und bearbeiten; eigenes Kalenderfenster
 mit Woche (Vorgabe) und Monat; Seitenleiste zum Bearbeiten; bei Serien nur
@@ -1581,14 +1608,5 @@ Anzeige und Erinnerung.
 
 ## Offene Fragen an den Nutzer
 
-Aus der Überarbeitung der Seitenleiste (2026-12-19), jeweils mit dem Stand,
-der gilt, bis der Nutzer anders entscheidet:
-
-| # | Frage | Stand in Spec und Mockups |
-|---|---|---|
-| S1 | Symbole am Zeilenanfang statt der Wörter „Ort“, „Kalender“, „Erinnerung“, „Wiederholung“? | Ja (Begründung unter „Grenzfälle“). Die Alternative ohne Symbole ginge nur mit längeren Werten („Ort: …“) oder dem Etikett links. |
-| S2 | Soll ein ganz gesperrter Termin (Gäste, Einladung, nur lesbarer Kalender, ohne Netz) lesbar bleiben statt gedämpft? | Gedämpft mit 0,4 wie bisher entschieden. Vorschlag: Titel, Zeit und Werte in voller Deckkraft zeigen und nur die Bedienteile weglassen (Pfeile, Schalter, Hover), weil man solche Termine vor allem liest. |
-| S3 | „Speichern“ nur zeigen, wenn es etwas zu speichern gibt? | Ja. Die Alternative ist ein dauerhaft sichtbarer, gedämpfter Knopf. |
-
-Sonst keine. Was nach dem Bauen noch zu klären ist, steht als Prüfschritt in
+Keine. Was nach dem Bauen noch zu klären ist, steht als Prüfschritt in
 den Stufen 1 (Token nach 8 Tagen) und 6 (Serien mit Ausnahmen).
