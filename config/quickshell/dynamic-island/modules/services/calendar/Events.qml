@@ -38,6 +38,16 @@ Singleton {
             root.source = null;
     }
 
+    // Termin oeffnen (Klick auf eine Terminzeile). Wer den Termin zeigen
+    // kann (das Kalenderfenster), setzt activateHandler auf eine Funktion
+    // (ev) => …; ohne Handler passiert nichts.
+    property var activateHandler: null
+
+    function activate(ev: var): void {
+        if (typeof root.activateHandler === "function")
+            root.activateHandler(ev);
+    }
+
     readonly property bool available: !!root.source
                                       && (root.source.state === "ok" || root.source.state === "auth")
 

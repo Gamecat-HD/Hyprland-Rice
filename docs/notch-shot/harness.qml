@@ -5,10 +5,26 @@ import Quickshell
 import qs
 import qs.modules.launcher
 import qs.modules.bar.components.notch
+import qs.modules.services.calendar
 
 // Notch offscreen: STATE = collapsed | overview | <LauncherState-Modus>
 // | plugin:<id> (Notch-Ansicht eines Plugins) | wallpaper:<id> (Sektion der Wallpaper-Auswahl)
+// CAL=1: FakeCalendar.qml als Kalender-Quelle an Events anmelden
 ShellRoot {
+    id: shell
+
+    property var calendar: null
+
+    Component.onCompleted: {
+        if (Quickshell.env("CAL") === "1") {
+            const c = Qt.createComponent("FakeCalendar.qml");
+            if (c.status !== Component.Ready)
+                console.warn("FakeCalendar:", c.errorString());
+            shell.calendar = c.createObject(shell);
+            Events.register(shell.calendar);
+        }
+    }
+
     Window {
         id: win
         visible: true

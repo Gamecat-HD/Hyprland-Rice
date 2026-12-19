@@ -4,8 +4,12 @@ import Quickshell
 
 import qs
 import qs.modules.services.config
+import qs.modules.services.calendar
+import qs.modules.widgets
+import "../../../services/calendar/eventlogic.js" as L
 
-// Ausklapp-Inhalt der Notch: Monat + Tagesstreifen als Karussell.
+// Ausklapp-Inhalt der Notch: Monat + Tagesstreifen als Karussell, darunter
+// die Termine des Tages in der Mitte (Events, Schalter notch.events).
 // Bringt alles Datums-Bezogene selbst mit – Datumsrechnung, Gesten (Rad und
 // Ziehen), Einschub-Animation und die eigene Einrückung in der Karte. Die Notch
 // sagt nur, wo es anfängt (`topOffset`) und worauf die Gesten gelten sollen.
@@ -52,6 +56,7 @@ Item {
         return new Date(Number(p[0]), Number(p[1]), Number(p[2]));
     }
     readonly property date focusDay: panel.addDays(today, dayOffset)
+    readonly property string focusKey: L.dayKey(panel.focusDay)
 
     // Von aussen einstellbar: die angedockte Notch ist breiter und zeigt mehr Tage
     property real columnWidth: 26
@@ -61,6 +66,44 @@ Item {
     // gerendert wird -n..+n (eine mehr als sichtbar), außen frisst die Vignette
     property int sideColumns: Math.ceil(visibleColumns / 2)
     readonly property real topPadding: 8
+
+    // ---- Termine ----
+    // Nur mit angemeldetem Kalender; sonst bleibt das Panel wie ohne Termine
+    readonly property bool eventsShown: Config.notch.events && Events.available
+    // Nicht geladener Tag (ausserhalb des Grundfensters, Monat noch unterwegs):
+    // nichts zeigen statt "leer"
+    readonly property var events: panel.eventsShown && Events.loaded(panel.focusKey)
+                                  ? Events.eventsOn(panel.focusKey) : []
+    readonly property real rowHeight: 36
+    readonly property real rowSpacing: 2
+    // Rand der Liste in der Karte (menu-style 3.13)
+    readonly property real listMargin: 6
+    readonly property int maxRows: 4
+    readonly property int rows: Math.min(panel.events.length, panel.maxRows)
+    readonly property real listTarget: panel.rows > 0 ? panel.rows * panel.rowHeight + (panel.rows - 1) * panel.rowSpacing : 0
+    // Hoehe der Liste, 150 ms verzoegert: beim schnellen Drehen springt die
+    // Karte nicht bei jedem Tag. Die Notch morpht ihre Hoehe hinterher.
+    property real listHeight: 0
+
+    onListTargetChanged: listDelay.restart()
+
+    Timer {
+        id: listDelay
+
+        interval: 150
+        onTriggered: panel.listHeight = panel.listTarget
+    }
+
+    // Monate ausserhalb des Grundfensters nachladen (Events buendelt und
+    // ignoriert, was schon da ist)
+    function needVisible(): void {
+        const half = Math.floor(panel.visibleColumns / 2);
+        Events.need(L.dayKey(panel.addDays(panel.focusDay, -half)),
+                    L.dayKey(panel.addDays(panel.focusDay, half + 1)));
+    }
+
+    onFocusKeyChanged: panel.needVisible()
+    Component.onCompleted: panel.needVisible()
 
     // Pixel-Versatz für die Einschub-Animation (siehe onDayOffsetChanged)
     property real slide: 0
@@ -74,7 +117,7 @@ Item {
     }
     y: panel.topOffset
     implicitWidth: visibleColumns * columnWidth + (visibleColumns - 1) * columnSpacing + 12
-    implicitHeight: strip.y + strip.height + 10
+    implicitHeight: panel.listHeight > 0 ? list.y + panel.listHeight : strip.y + strip.height + 10
     clip: true
 
     function shiftDays(days: int): void {
@@ -169,7 +212,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: panel.slide
         y: header.y + header.implicitHeight + 7
-        height: 40
+        // 4 px hoeher fuer die Termin-Punkte unter den Zahlen
+        height: panel.eventsShown ? 44 : 40
         spacing: panel.columnSpacing
 
         Repeater {
@@ -184,17 +228,56 @@ Item {
                 offset: index - panel.sideColumns
                 day: panel.addDays(panel.focusDay, offset)
                 today: panel.today
+                hasEvents: panel.eventsShown && Events.hasEvents(L.dayKey(day))
             }
         }
     }
 
+    // Termine des Tages in der Mitte: hoechstens 4 Zeilen, darueber rollt
+    // die Liste. Leerer oder nicht geladener Tag: nichts, die Karte endet
+    // mit dem Streifen.
+    ListView {
+        id: list
+
+        x: panel.listMargin - panel.inset
+        width: panel.width - 2 * x
+        y: strip.y + strip.height + panel.listMargin
+        height: panel.listHeight
+        visible: panel.listHeight > 0
+        clip: true
+        spacing: panel.rowSpacing
+        interactive: panel.events.length > panel.maxRows
+        boundsBehavior: Flickable.StopAtBounds
+        model: panel.events
+
+        onModelChanged: list.positionViewAtBeginning()
+
+        delegate: EventRow {
+            required property var modelData
+
+            width: list.width
+            event: modelData
+            showColor: Events.multiColor
+            now: Events.now
+            onActivated: ev => Events.activate(ev)
+        }
+
+        // Unter der Liste dreht das Rad keine Tage weiter
+        WheelHandler {
+            enabled: !list.interactive
+            onWheel: event => event.accepted = true
+        }
+    }
+
+    // Die Verlaeufe decken nur den Streifen ab (und reichen ohne Liste bis
+    // zur runden Kartenecke)
     EdgeFade {
         anchors {
             left: parent.left
             top: strip.top
-            bottom: parent.bottom
         }
-        cornerRadius: panel.cardRadius - panel.inset
+        height: strip.height + (list.visible ? panel.listMargin : 10)
+        cornerRadius: list.visible ? 0 : panel.cardRadius - panel.inset
         baseColor: panel.fadeColor
     }
 
@@ -202,10 +285,10 @@ Item {
         anchors {
             right: parent.right
             top: strip.top
-            bottom: parent.bottom
         }
+        height: strip.height + (list.visible ? panel.listMargin : 10)
         mirrored: true
-        cornerRadius: panel.cardRadius - panel.inset
+        cornerRadius: list.visible ? 0 : panel.cardRadius - panel.inset
         baseColor: panel.fadeColor
     }
 }

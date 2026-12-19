@@ -1249,5 +1249,9 @@ var strings = {
     "5 Minuten": "5 minutes",
     "10 Minuten": "10 minutes",
     "15 Minuten": "15 minutes",
-    "30 Minuten": "30 minutes"
+    "30 Minuten": "30 minutes",
+    // Termine in der Notch (Events, eventlogic.js ueber L.tr)
+    "Termine": "Events",
+    "Ganztägig": "All day",
+    "(Ohne Titel)": "(No title)"
 };

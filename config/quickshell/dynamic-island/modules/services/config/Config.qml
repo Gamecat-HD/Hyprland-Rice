@@ -112,6 +112,7 @@ Singleton {
         // Aufgeklappte Uebersicht (Hover-Karte)
         "notch.hoverOpen": { title: "Beim Hovern aufklappen", group: "Aufgeklappt", desc: "Sonst per Klick" },
         "notch.calendar": { title: "Kalender", group: "Aufgeklappt" },
+        "notch.events": { title: "Termine", group: "Aufgeklappt" },
         "notch.nowPlaying": { title: "Jetzt läuft", group: "Aufgeklappt" },
         "notch.stats": { title: "Systemwerte", group: "Aufgeklappt" },
         "notch.batteries": { title: "Geräte-Akkus", group: "Aufgeklappt" },
@@ -888,6 +889,8 @@ Singleton {
                 property bool record: true
                 property bool hoverOpen: true
                 property bool calendar: true
+                // Termine unter dem Streifen (nur mit angemeldetem Kalender)
+                property bool events: true
                 property bool nowPlaying: true
                 // Systemwerte der Uebersicht; seit configVersion 2 aus
                 property bool stats: false
