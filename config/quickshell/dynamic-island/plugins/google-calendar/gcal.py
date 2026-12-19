@@ -33,9 +33,11 @@ Befehle von `serve`:
              months/JJJJ-MM.json ab (15 min frisch, `lastShown` bei jedem
              Aufruf). Antwort { ok, from, to, stale, error, events } mit
              from/to = Monatsgrenzen; Fehler wie sync, ohne Monatsdatei
-             ok: false, events [].
+             ok: false, events []. Hoechstens MAX_MONTHS (3) Monate je
+             Auftrag, mehr -> { ok: false, error: "api" }.
     calendars  { ok, calendars: [{ id, name, color, primary, role, shown }] }
-    show     Felder `calendar`, `on` (bool) -> { ok: true }
+    show     Felder `calendar`, `on` (bool) -> { ok: true }; `on: true` macht
+             alle Monatsdateien veraltet (der Kalender fehlt darin)
 
 Fehler, die aus einem Befehl entkommen, ergeben ihren Code (GcalError.code),
 alles andere "api".
@@ -107,6 +109,7 @@ LIST_MAX_AGE = 3600                     # s, Kalenderliste hoechstens einmal je 
 MONTH_FRESH = 15 * 60                   # s, nachgeladener Monat gilt so lange als frisch
 MONTH_KEEP = 30 * 86400                 # s ohne Anzeige, dann wird ein Monat geloescht
 MAX_PAGES = 50                          # Seiten je Liste, Schutz vor Endlosschleifen
+MAX_MONTHS = 3                          # Monate je `range`-Auftrag
 # Feldauswahl nach Spec "Abruf": nie description, Gaeste-Namen/-Adressen,
 # conferenceData, attachments, extendedProperties.
 EVENT_FIELDS = ("etag,accessRole,defaultReminders,nextPageToken,"
@@ -978,7 +981,24 @@ class Helper:
         sel = self._selection()
         sel["shown"][cid] = on
         write_private(self.paths.state / "calendars.json", sel)
+        if on:
+            self._expire_months()
         return {"ok": True}
+
+    def _expire_months(self) -> None:
+        """Alle Monatsdateien veraltet machen (`fetched` 0): Ein eben
+        eingeschalteter Kalender fehlt darin, der naechste `range` holt neu.
+        Termine und `lastShown` bleiben, bis dahin zeigt der Cache weiter."""
+        try:
+            files = list((self.paths.cache / "months").glob("*.json"))
+        except OSError:
+            return
+        for path in files:
+            data = read_json(path)
+            if isinstance(data, dict):
+                write_private(path, {**data, "fetched": 0})
+            else:
+                path.unlink(missing_ok=True)
 
     def _fetch_calendar_list(self) -> list[dict]:
         params = {"fields": LIST_FIELDS}
@@ -1147,6 +1167,9 @@ class Helper:
         last = _parse_day(msg.get("to"))
         if last <= first:
             raise ValueError("range")
+        end = last - timedelta(days=1)
+        if (end.year - first.year) * 12 + end.month - first.month >= MAX_MONTHS:
+            raise ValueError("range")
         spans = _month_spans(first, last)
         frm, to = spans[0][0].isoformat(), spans[-1][1].isoformat()
         now = self.clock()
@@ -1183,7 +1206,10 @@ class Helper:
     def _range_failed(self, code: str, spans: list[tuple[date, date]],
                       listing: tuple | None, frm: str, to: str) -> dict:
         """Fehler wie bei sync: vorhandene Monatsdateien mit `stale` liefern,
-        bei `auth`/`setup` und ohne Cache `ok: false` mit leeren Terminen."""
+        bei `auth`/`setup` und ohne Cache `ok: false` mit leeren Terminen.
+        Liest die Monatsdateien absichtlich neu von der Platte: Scheitert
+        erst ein spaeterer Monat, sind die vorher in diesem Auftrag frisch
+        geholten Monate schon geschrieben und kommen so mit."""
         cached: list[dict] = []
         found = False
         for month, _nxt in spans:

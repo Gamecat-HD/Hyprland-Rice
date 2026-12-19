@@ -326,6 +326,59 @@ class RangeTest(RangeBase):
         self.assertEqual(len(self.requests_to(events_path(ME))), 1)
         self.assertEqual(len(self.requests_to(events_path(TEAM))), 1)
 
+    def test_range_caps_months_per_request(self):
+        h = self.helper()
+        res = self.range_call(h, "2027-01-31", "2027-04-02")       # Jan bis Apr: 4 Monate
+        self.assertEqual(res, {"ok": False, "error": "api"})
+        res = self.range_call(h, "0001-01-01", "9999-12-31")
+        self.assertEqual(res, {"ok": False, "error": "api"})
+        self.assertEqual(self.fake.requests, [])
+        self.assertFalse((self.paths.cache / "months").exists())
+
+    def test_range_three_months_allowed(self):
+        h = self.helper()
+        self.queue_auth()
+        self.queue_list()
+        for _ in range(3):
+            self.queue_events(ME, [])
+            self.queue_events(TEAM, [])
+        res = self.range_call(h, "2027-01-31", "2027-03-02")
+        self.assertEqual((res["ok"], res["from"], res["to"]), (True, "2027-01-01", "2027-04-01"))
+
+    def test_show_on_makes_months_stale(self):
+        h = self.helper()
+        self.write_list()
+        mine = normalize(timed("m1", "Mai", start="2027-05-10T10:00:00+02:00",
+                               end="2027-05-10T11:00:00+02:00"), CAL)
+        self.write_month("2027-05", self.now[0] - 60, self.now[0] - 60, [mine])
+        self.write_month("2027-06", self.now[0] - 60, self.now[0] - 60, [])
+        # Ausschalten laesst den Monat frisch (gefiltert wird ohnehin)
+        self.assertEqual(h.handle({"id": 1, "cmd": "show", "calendar": TEAM, "on": False}), {"ok": True})
+        res = self.range_call(h, "2027-05-10", "2027-05-12")
+        self.assertEqual((res["ok"], [e["id"] for e in res["events"]]), (True, ["m1"]))
+        self.assertEqual(self.fake.requests, [])
+        # Einschalten: der neue Kalender fehlt in den Monaten, also neu holen
+        self.assertEqual(h.handle({"id": 2, "cmd": "show", "calendar": HOLI, "on": True}), {"ok": True})
+        for key in ("2027-05", "2027-06"):
+            self.assertEqual(read_json(self.month_file(key))["fetched"], 0, key)
+        june = read_json(self.month_file("2027-06"))
+        self.assertEqual((june["lastShown"], june["events"]), (self.now[0] - 60, []))
+        self.assertEqual(read_json(self.month_file("2027-05"))["events"], [mine])
+        self.queue_auth()
+        self.queue_events(ME, [timed("m1", "Mai", start="2027-05-10T10:00:00+02:00",
+                                     end="2027-05-10T11:00:00+02:00")])
+        self.queue_events(HOLI, [timed("h1", "Feiertag", start="2027-05-11T10:00:00+02:00",
+                                       end="2027-05-11T11:00:00+02:00")])
+        res = self.range_call(h, "2027-05-10", "2027-05-12")
+        self.assertEqual((res["ok"], res["stale"]), (True, False))
+        self.assertEqual(sorted(e["id"] for e in res["events"]), ["h1", "m1"])
+        self.assertEqual(len(self.requests_to(events_path(HOLI))), 1)
+
+    def test_show_on_without_months_folder(self):
+        h = self.helper()
+        self.assertEqual(h.handle({"id": 1, "cmd": "show", "calendar": HOLI, "on": True}), {"ok": True})
+        self.assertFalse((self.paths.cache / "months").exists())
+
     def test_range_without_client_is_setup(self):
         (self.paths.state / "client.json").unlink()
         res = self.range_call(self.helper(), "2027-05-10", "2027-05-12")
