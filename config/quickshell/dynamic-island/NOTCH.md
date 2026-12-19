@@ -22,17 +22,18 @@ quickshell/dynamic-island/
     │       ├── notch/             # ← DIE NOTCH
     │       │   ├── Notch.qml      # zentrale Komponente (376 Zeilen)
     │       │   ├── Clock.qml      # Uhr im oberen Band
-    │       │   ├── DatePanel.qml  # Datums-Karussell (Hover-Inhalt)
-    │       │   ├── DayColumn.qml  # einzelne Tagesspalte im Karussell
+    │       │   ├── DatePanel.qml  # Datums-Karussell + Terminliste (Hover-Inhalt)
+    │       │   ├── DayColumn.qml  # einzelne Tagesspalte im Karussell (+ Terminpunkt)
+    │       │   ├── ReminderCard.qml # Erinnerungskarte (Events.reminderFired)
     │       │   └── EdgeFade.qml   # Farbverlauf an den Karussell-Rändern
     │       ├── mediaPlayer/       # MediaPanel (Inhalt des Untermenues Medien)
     │       ├── notifications/     # Zeilen/Gruppen des Untermenues Benachrichtigungen
     │       ├── settings/          # Settings (Karte der Steuerung), SettingsTiles, WifiPanel …
     │       ├── stats/             # StatsCard (Untermenue System)
     │       └── statusBar/         # TrayGrid/TrayMenu (Tray in der Steuerung)
-    ├── launcher/                  # LauncherPanel, WallpaperPanel, ThemePanel, LauncherState
-    ├── services/                  # Singletons: audio, config, media, theme, …
-    ├── widgets/                   # Surface (Karten-Flaeche), Morph/Fade (Behaviors)
+    ├── launcher/                  # LauncherPanel, WallpaperPanel, ThemePanel, CalendarPanel, LauncherState
+    ├── services/                  # Singletons: audio, config, media, theme, calendar (Events), …
+    ├── widgets/                   # Surface (Karten-Flaeche), Morph/Fade (Behaviors), EventRow, MonthGrid
     └── settings/                  # SettingsWindow
 ```
 
@@ -124,8 +125,8 @@ Verlauf, Rand und Schatten bringt Surface mit; die Kinder liegen in dessen Karte
 | `LauncherPanel` (`id: launcher`) | 323–335 | `active: notch.appsOpen` |
 | `WallpaperPanel` (`id: wallpapers`) | 337–349 | `active: notch.wallpaperOpen` |
 | `ThemePanel` (`id: themes`) | 351–363 | `active: notch.themeOpen` |
-| `ReminderCard` (`id: reminderView`) | | Erinnerungskarte (`Events.reminderFired` → `showReminder`), 8 s, ganz unten in jeder Vorrang-Kette (`reminderOpen`) |
-| Countdown in `compactRight` | | eingeklappt statt des Datums: `event` + `Events.countdown.label` (`Config.notch.reminder`), verdraengt die Pegel |
+| `ReminderCard` (`id: reminderView`) | | Erinnerungskarte (`Events.reminderFired` → `showReminder`), 8 s, Überfahren hält sie, Klick öffnet den Termin; ganz unten in jeder Vorrang-Kette (`reminderOpen`) |
+| Countdown in `compactRight` | | eingeklappt statt des Datums: `event` + `Events.countdown.label` („Jetzt“ bei Beginn) in `primary` (`Config.notch.reminder`), verdrängt die Pegel; das Cover bleibt |
 
 > Hinweis: Die Medien-Karte ist das Untermenue „Medien“ der Notch (`MediaViewPanel` → `MediaPanel`).
 
@@ -134,7 +135,7 @@ Verlauf, Rand und Schatten bringt Surface mit; die Kinder liegen in dessen Karte
 **Clock.qml** (23 Zeilen): Reines `Text`-Label, `SystemClock` mit `precision: SystemClock.Minutes`,
 Format `"HH:mm"`. Positionierung/Animation macht komplett die Notch.
 
-**DatePanel.qml** (202 Zeilen) – **Referenzmuster für Panels**. Seine Schnittstelle zur Notch (Z. 14–35):
+**DatePanel.qml** – **Referenzmuster für Panels**. Seine Schnittstelle zur Notch:
 
 ```qml
 property real topOffset: 0           // wo in der Karte das Panel beginnt
@@ -152,6 +153,14 @@ property int dayOffset: 0            // Notch setzt das beim Zuklappen zurück (
 
 Innerhalb: `WheelHandler` mit Hi-Res-Akkumulation, `DragHandler` für horizontales Ziehen,
 `Repeater` mit `model: panel.sideColumns * 2 + 1` über `DayColumn`, zwei `EdgeFade`-Vignetten.
+Mit angemeldetem Kalender und `notch.events` hängt unter dem Streifen die Terminliste
+(`ListView` mit `EventRow`, Listenhöhe höchstens vier Zeilen à 36 px, darüber rollbar); der
+Streifen ist dann 44 statt 40 px hoch, und `DayColumn` setzt an Tagen mit Terminen einen
+3-px-Punkt unter die Pille. Ein Tag ohne Termine oder ein nicht geladener Tag endet mit dem
+Streifen. Die Listenhöhe folgt der Anzahl Zeilen 150 ms verzögert (`listDelay`), die Notch
+morpht über ihr `Morph on height` hinterher. `needVisible()` lädt beim Tageswechsel und beim
+Start den sichtbaren Bereich (±7 Tage) über `Events.need` nach; über einer rollbaren Liste
+rollt das Mausrad die Liste, sonst dreht es die Tage.
 
 **DayColumn.qml**: Wochentag + Datums-Pille. Styling folgt dem Abstand zur Mitte
 (`opacity: [1, 0.72, 0.48, 0.3, 0.18][distance]`), heute = `Colors.error` (rot),
@@ -160,6 +169,82 @@ Fokus = `Colors.primary`.
 **EdgeFade.qml**: `Rectangle` mit horizontalem `Gradient` (Kartenfarbe → transparent,
 36 px), `mirrored` + `cornerRadius` (damit der Verlauf die runde Ecke nicht rechteckig füllt).
 Wird **ausschließlich** von DatePanel genutzt.
+
+### 2.7 Termine, Erinnerungen und Kalenderseite (seit Dezember 2026)
+
+**Grundlage.** Der anbieterneutrale Kern-Singleton `modules/services/calendar/Events.qml`
+hält Termine, Kalender, Zustand und die nächste Erinnerung; ein Plugin (für Google Kalender
+`plugins/google-calendar/`) meldet sich mit `Events.register(source)` an. Ohne angemeldete
+Quelle ist `Events.available` falsch, und Notch, Kalenderseite und Erinnerungen verhalten sich
+wie vorher. Die reine Rechenlogik (Tage, Wortlaute, Erinnerungszeiten) steht in
+`modules/services/calendar/eventlogic.js`. Eine Terminzeile ist `modules/widgets/EventRow.qml`:
+36 px hoch, Radius 10, links optional ein 6-px-Kalenderpunkt (nur bei mindestens zwei
+angezeigten Kalendern), Zeit in fester 78-px-Spalte (11 px, laufender Termin in `primary`),
+Titel 13 px mit Auslassung. Vergangene Termine von heute sind auf Deckkraft 0,45 gedimmt,
+Hover legt `alpha(fgSurface, 0.04)` darunter; die ganze Zeile ist klickbar und ruft
+`Events.activate(event)` (in Teil 1 noch ohne Handler).
+
+**Schalter in `Config.qml`** (Notch-Seite, `meta`):
+
+| Schlüssel | Gruppe | Vorgabe | Wirkung |
+|---|---|---|---|
+| `notch.events` | Aufgeklappt | an | Terminliste und Punkte in der Übersicht; wirkt nur mit angemeldetem Kalender |
+| `notch.reminder` | Eingeklappt | an | Countdown eingeklappt statt des Datums; wirkt nur mit angemeldetem Kalender |
+| `notch.pageCalendar` | Seiten | an | Blätter-Seite „Kalender“ in der Reihe; ohne angemeldeten Kalender fällt sie aus `LauncherState.views` |
+
+**Übersicht (`DatePanel`, `DayColumn`).** Steht der Tagesstreifen auf einem Tag mit Terminen,
+zeigt die Liste darunter die Termine dieses Tages mit `EventRow` (Punktfarbe ist die gemischte
+Kalenderfarbe, wenn `Events.multiColor` gilt). Die Liste folgt dem Drehen des
+Streifens sofort, die Höhe der Karte um 150 ms verzögert. Ein leerer Tag zeigt nichts, die
+Karte endet mit dem Streifen (G5); außerhalb des Grundfensters wird nachgeladen, bis dahin
+keine Punkte und keine Einträge. Die Reihenfolge in der Übersicht bleibt Streifen, Termine,
+„Jetzt läuft“, Systemwerte, Akkus.
+
+**Erinnerungskarte (`ReminderCard.qml`).** Symbol `event` in einem 38-px-Kreis
+`alpha(primary, 0.18)`, daneben Titel 13 px `fgSurface` (ohne Titel: „(Ohne Titel)“) und
+Unterzeile 11 px `fgSurfaceVariant`. Rand 14, 9 px unter der Uhr, Breite `pageWidth` (548),
+kein Kopf, keine Knöpfe, kein Tastaturfokus. Ein Klick ruft `Events.activate` und schließt
+die Karte. Sie steht 8 s offen; solange der Zeiger auf der Notch liegt, läuft die Zeit nicht,
+beim Verlassen beginnen die 8 s neu. `reminderOpen` gehört zu `open`, `reminderShown` gilt nur
+bei eingeklappter, freier Notch (`!expanded && !launcherOpen && !authOpen`); alles, was die
+Notch öffnet, schließt die Karte sofort. Der `Connections`-Handler auf `Events.reminderFired`
+prüft `reminderAllowed`: Notch zu, Host-Schirm ist der fokussierte Schirm, kein Vollbild
+(`LauncherState.fullscreenOn`), kein Game Mode (`SessionModes.gameMode`), kein „Nicht stören“
+(`Notifications.dnd`), keine bereits offene Karte. Was nicht darf, wird nicht nachgeholt.
+Die Uhr bleibt als Überschrift (1,3×) über der Karte sichtbar.
+
+**Countdown eingeklappt.** Rechts in `compactRight` stehen statt des Datums Symbol `event`
+(14 px) und `Events.countdown.label` („now“ → `I18n.tr("Jetzt")`) in `primary`, 12 px Medium;
+gerechnet wird nur für Termine mit Uhrzeit ab 60 Minuten vor Beginn, ab dem Beginn eine Minute
+lang „Jetzt“, dann wieder das Datum. Der Titel steht eingeklappt nie da. Ohne
+`Config.notch.reminder` oder ohne frischen Stand (abgelaufene Anmeldung, älterer Cache) ist
+`Events.countdown` leer. Der Countdown verdrängt Datum und Visualiser; das Cover links bleibt.
+
+**Blätter-Seite „Kalender“ (`modules/launcher/CalendarPanel.qml`).** Neuer Launcher-Modus
+`"calendar"` am Ende von `LauncherState.views` (nur mit `Config.notch.pageCalendar &&
+Events.available`), in `exclusiveModes` (Bar.qml gibt der Seite Exclusive-Tastaturfokus, Escape
+schließt) und per IPC `launcher calendar` erreichbar. `LauncherState.showMode("calendar")` ohne
+`Events.available` tut nichts; fällt die Quelle weg, während die Seite offen ist (`calendarGone`),
+schließt sie. Die Seite ist ein `ViewPanel` (Titel „Kalender“, Breite `pageWidth` 548, feste
+Höhe): links das Monatsblatt `modules/widgets/MonthGrid.qml` (238 px, sieben Spalten à 34 px,
+Wochentage 11 px `fgSurfaceVariant`, immer sechs Wochen ab Montag, Tage 12 px; heute in
+`error` und fett, gewählter Tag mit Fläche `alpha(primary, 0.18)`, Tage anderer Monate mit
+Deckkraft 0,3, 3-px-Punkt an Tagen mit Terminen, Hover `alpha(fgSurface, 0.1)`). Darüber die
+Monatszeile (30 px): Monat 12 px Medium, Symbolknöpfe `chevron_left`/`chevron_right`, ein
+Textknopf „Heute“ nur außerhalb des laufenden Monats; Mausrad über dem Blatt wechselt den Monat
+(`MonthGrid.monthRequested(year, month)`). Rechts die Termine ab dem gewählten Tag bis zum Ende
+des angezeigten Monats bzw. des Grundfensters, was weiter reicht: Tage ohne Termine fallen weg,
+`SectionLabel`-Tagesüberschriften nur bei mindestens zwei Tagen, `EventRow` mit Listentag; die
+Liste endet am ersten nicht geladenen Tag. Ein Klick auf eine Zeile schließt die Seite
+(`LauncherState.close()`) und ruft `Events.activate`. Zustände rechts: „Keine Termine“
+(`EmptyText`) nur, wenn der ganze Zeitraum geladen und leer ist; „Kein Netz“ bei
+`state === "offline"` und nicht frischem Stand; „Anmeldung abgelaufen“ in `Colors.error` mit
+Textknopf „Neu anmelden“, der die Seite „Kalender“ im Einstellungsfenster öffnet
+(`SettingsState.openPage(Plugins.pageSection("google-calendar/calendar"), {})`), das Blatt bleibt
+benutzbar, ohne Punkte. Beim Öffnen und jedem Monatswechsel lädt die Seite das ganze Blatt über
+`Events.need` nach und stößt `Events.source?.refresh(60000)` an. Einen Sprungknopf ins
+Kalenderfenster gibt es in Teil 1 noch nicht (`jumpButton: false`, die Liste beginnt oben).
+Anlegen und Ändern gibt es in der Notch nicht (G4).
 
 ---
 
@@ -484,6 +569,10 @@ formate und CLI stehen in `plugins/README.md`.
 - Zustand pro Rechner: `~/.config/dynamic-island/plugins.json` (nicht im Git).
 - Erstes Plugin: `plugins/terminal/` (vorher `services/system/TerminalTheme.qml`
   + Config-Gruppe `terminal`; Werte per `migrateFrom` einmalig uebernommen).
+- Kalender: `plugins/google-calendar/` (builtin, Vorgabe aus) bringt den Helfer `gcal.py`,
+  den Dienst `Main.qml` (meldet sich bei `Events` an) und über `pages` mit `"sidebar": true`
+  einen eigenen Eintrag „Kalender“ im Einstellungsfenster mit; getrennt vom Desktop-Widget
+  `plugins/calendar/`. Schalter und Seiten der Notch siehe 2.7.
 - Austausch: `dynamic-island plugin export|import` (`.dip` = tar.gz mit
   `dip.json`, SHA-256 je Datei; Einstellungen allein als JSON).
 - Desktop-Widgets sind seit 2026-10-23 das Plugin `plugins/desktop/`

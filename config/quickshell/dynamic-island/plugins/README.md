@@ -110,7 +110,9 @@ highlighted and the header gets a back arrow. With `"sidebar": true` it is an
 entry of its own in the sidebar instead, in a group just before "Plugins" and
 "Info", using `title`, `desc` (one line below the title) and `icon`; it is then
 reachable without opening "Plugins" first and the header has no back arrow.
-`title` and `desc` go through `I18n.tr`, `icon` defaults to the plugin icon. If
+`title` and `desc` go through `I18n.tr`, `icon` defaults to the plugin icon. A
+sidebar page example is `plugins/google-calendar/` (its `SettingsPage.qml` is
+the page shown for the `calendar` entry above). If
 the plugin has a service (`main`), the page only appears once it is running
 (the terminal plugin's editor talks to looks.py through `plugin.main`). While
 the search field is in use the window shows the search results instead; the
