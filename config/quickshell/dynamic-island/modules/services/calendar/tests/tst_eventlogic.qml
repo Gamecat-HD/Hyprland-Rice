@@ -312,6 +312,20 @@ TestCase {
         compare(L.countdown([at("15:40", "16:40", [5], "B"), at("15:40", "16:40", [5], "A")], "google", now).ev.title, "B")
     }
 
+    function test_next_due() {
+        var t = now.getTime()
+        var a = at("15:40", "16:00", [10, 30])   // 15:30 und 15:10 (vorbei)
+        var b = at("15:35", "16:00", [0])        // 15:35
+        compare(L.nextDue([a, b], "google", {}, t), L.parseTime(a.start) - 10 * 60000)
+        var fired = {}
+        fired[L.firedKey(a, 10)] = L.parseTime(a.end)
+        compare(L.nextDue([a, b], "google", fired, t), L.parseTime(b.start))
+        // fest 15 min: a um 15:25; b waere 15:20 = jetzt, also nicht mehr danach
+        compare(L.nextDue([a, b], "15", fired, t), L.parseTime(a.start) - 15 * 60000)
+        compare(L.nextDue([at("15:00", "16:00", [10])], "google", {}, t), null)
+        compare(L.nextDue([], "google", {}, t), null)
+    }
+
     function test_prune_fired_ignores_garbage() {
         var t = now.getTime()
         compare(L.pruneFired({ a: t - 3 * 86400000, b: t, c: "x" }, t), { b: t })

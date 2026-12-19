@@ -1253,5 +1253,16 @@ var strings = {
     // Termine in der Notch (Events, eventlogic.js ueber L.tr)
     "Termine": "Events",
     "Ganztägig": "All day",
-    "(Ohne Titel)": "(No title)"
+    "(Ohne Titel)": "(No title)",
+    // Unterzeile der Erinnerungen ("In 10 Minuten", "Morgen um 15:30", "Am Mo 21. um 09:00")
+    "In": "In",
+    "Minute": "minute",
+    "Minuten": "minutes",
+    "Stunde": "hour",
+    "Stunden": "hours",
+    "Morgen": "Tomorrow",
+    "Morgen um": "Tomorrow at",
+    "Am": "On",
+    "um": "at",
+    "Anmeldung bei Google abgelaufen": "Google sign-in expired"
 };

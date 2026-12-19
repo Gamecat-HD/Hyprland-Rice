@@ -3,7 +3,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import qs
 import qs.modules.services.calendar
+import qs.modules.services.notifications
 import qs.modules.services.plugins
 import qs.modules.services.system
 import "../../modules/services/calendar/eventlogic.js" as L
@@ -130,6 +132,7 @@ Scope {
         onExited: (code, status) => {
             root.failPending();
             root.syncing = false;
+            root.forceQueued = false;
             root.loadingMonths = {};
             if (!root.alive)
                 return;
@@ -157,7 +160,8 @@ Scope {
         root.account = res.account ?? "";
         root.helperState = res.state ?? "setup";
         if (root.helperState === "ok") {
-            root.sync(false);
+            if (!SessionModes.locked)
+                root.sync(false);
         } else if (root.helperState !== "auth") {
             root.clearData();
         }
@@ -178,14 +182,21 @@ Scope {
     // ---- Abgleich -----------------------------------------------------------
 
     property bool syncing: false
+    // syncNow() waehrend eines normalen Abgleichs: danach erzwungen nachholen
+    property bool forceQueued: false
     // Fehlversuche in Folge (Abstand 2, 4, 8 … hoechstens 30 min)
     property int failures: 0
 
     readonly property bool canSync: root.alive && root.helperState === "ok"
 
     function sync(force: bool): void {
-        if (!root.canSync || root.syncing)
+        if (!root.canSync)
             return;
+        if (root.syncing) {
+            if (force)
+                root.forceQueued = true;
+            return;
+        }
         root.syncing = true;
         root.request("sync", { force: force }, res => root.applySync(res));
     }
@@ -193,12 +204,8 @@ Scope {
     function applySync(res: var): void {
         root.syncing = false;
         if (res.error === "auth" || res.error === "setup") {
-            root.helperState = res.error;
-            root.error = res.error;
-            root.events = [];
-            root.months = {};
-            root.calendars = res.calendars ?? root.calendars;
-            root.schedule();
+            root.forceQueued = false;
+            root.lost(res);
             return;
         }
         root.error = res.error ?? "";
@@ -214,6 +221,48 @@ Scope {
         }
         root.failures = res.ok && !res.stale && !res.error ? 0 : root.failures + 1;
         root.schedule();
+        if (root.forceQueued) {
+            root.forceQueued = false;
+            root.sync(true);
+        }
+        // Monate, die vor dem ersten Abgleich (oder vor der neuen Anmeldung)
+        // gewuenscht wurden, jetzt holen
+        if (res.ok && root.needReplay && root.lastNeed) {
+            root.needReplay = false;
+            root.need(root.lastNeed.from, root.lastNeed.to);
+        }
+    }
+
+    // Anmeldung abgelaufen (oder Zugangsdatei weg), aus sync oder range:
+    // keine Termine mehr, Monate nach der neuen Anmeldung neu holen
+    function lost(res: var): void {
+        const wasAuth = root.error === "auth";
+        root.helperState = res.error;
+        root.error = res.error;
+        root.events = [];
+        root.months = {};
+        root.loadingMonths = {};
+        root.calendars = res.calendars ?? root.calendars;
+        root.needReplay = true;
+        root.schedule();
+        if (res.error === "auth" && !wasAuth)
+            root.notifyAuth();
+    }
+
+    // Einmal je Vorfall; zurueckgesetzt nach gelungener Anmeldung
+    property bool authNotified: false
+
+    function notifyAuth(): void {
+        if (root.authNotified)
+            return;
+        root.authNotified = true;
+        Notifications.postLocal({
+            appName: I18n.tr("Kalender"),
+            summary: I18n.tr("Anmeldung bei Google abgelaufen"),
+            body: "",
+            key: "google-calendar:auth",
+            symbol: "event"
+        }, false);
     }
 
     function delay(): int {
@@ -245,7 +294,7 @@ Scope {
 
     // Stand aelter als maxAgeMs: abgleichen (Kalenderseite, Fenster)
     function refresh(maxAgeMs: real): void {
-        if (Date.now() - root.updated > maxAgeMs)
+        if (!SessionModes.locked && Date.now() - root.updated > maxAgeMs)
             root.sync(false);
     }
 
@@ -263,8 +312,10 @@ Scope {
     Connections {
         target: Events
 
+        // Gesperrt nicht; das Entsperren gleicht ohnehin ab
         function onWoke(): void {
-            root.sync(false);
+            if (!SessionModes.locked)
+                root.sync(false);
         }
     }
 
@@ -274,6 +325,9 @@ Scope {
     property var loadingMonths: ({})
     // Letzter Wunsch, nach dem Einschalten eines Kalenders noch einmal
     property var lastNeed: null
+    // lastNeed wurde nicht geholt (vor dem ersten Abgleich, gesperrt,
+    // abgelaufene Anmeldung): nach dem naechsten gelungenen Abgleich holen
+    property bool needReplay: false
 
     function nextMonth(month: string): string {
         const y = parseInt(month.substr(0, 4), 10);
@@ -286,8 +340,10 @@ Scope {
         if (!from || !to || to <= from)
             return;
         root.lastNeed = { from: from, to: to };
-        if (!root.canSync)
+        if (!root.canSync || SessionModes.locked) {
+            root.needReplay = true;
             return;
+        }
         const list = L.monthsBetween(from, L.addDays(to, -1));
         const now = Date.now();
         for (let i = 0; i < list.length; i++) {
@@ -303,10 +359,8 @@ Scope {
 
     function applyRange(month: string, res: var): void {
         delete root.loadingMonths[month];
-        if (res.error === "auth") {
-            root.helperState = "auth";
-            root.error = "auth";
-            root.schedule();
+        if (res.error === "auth" || res.error === "setup") {
+            root.lost(res);
             return;
         }
         // Ohne Cache bleibt der Monat ungeladen (die Ansicht zeigt nichts)
@@ -432,6 +486,7 @@ Scope {
                 // neu und gleicht dann ab (applyStatus)
                 if (res?.ok) {
                     root.failures = 0;
+                    root.authNotified = false;
                     root.reload();
                 } else if (res?.error) {
                     root.plugin.log(`Anmeldung: ${res.error}`);
@@ -457,6 +512,8 @@ Scope {
         syncTimer.stop();
         Events.unregister(root);
         loginProc.running = false;
+        pickProc.running = false;
+        clientProc.running = false;
         serve.running = false;
     }
 

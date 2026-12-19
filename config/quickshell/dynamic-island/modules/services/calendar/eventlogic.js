@@ -277,6 +277,26 @@ function catchUp(events, lead, fired, now) {
     return out;
 }
 
+// Zeitpunkt (ms) der naechsten noch nicht gemeldeten Erinnerung nach now,
+// null wenn keine kommt
+function nextDue(events, lead, fired, now) {
+    var nowMs = now instanceof Date ? now.getTime() : now;
+    var best = null;
+    var list = events || [];
+    for (var i = 0; i < list.length; i++) {
+        var ev = list[i];
+        var startMs = eventStartMs(ev);
+        var mins = reminderMinutes(ev, lead);
+        for (var j = 0; j < mins.length; j++) {
+            var at = startMs - mins[j] * 60000;
+            if (!(at > nowMs)) continue;
+            if (hasOwn(fired, firedKey(ev, mins[j]))) continue;
+            if (best === null || at < best) best = at;
+        }
+    }
+    return best;
+}
+
 function countdown(events, lead, now) {
     var nowMs = now instanceof Date ? now.getTime() : now;
     var best = null;

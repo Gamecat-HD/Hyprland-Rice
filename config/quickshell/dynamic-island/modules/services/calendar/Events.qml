@@ -2,8 +2,13 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 import qs
+import qs.modules.services.config
+import qs.modules.services.notifications
+import qs.modules.services.sounds
+import qs.modules.services.system
 import "eventlogic.js" as L
 
 // Termine fuer die ganze Shell, unabhaengig vom Anbieter.
@@ -21,6 +26,12 @@ import "eventlogic.js" as L
 //
 // Ohne Quelle ist alles leer und available false. Gerechnet wird
 // ausschliesslich ueber eventlogic.js.
+//
+// Erinnerungen: Zeitgeber auf die naechste faellige Erinnerung (hoechstens
+// 60 s), bei Start, Entsperren und woke wird nachgeholt. Je Faelligkeit ein
+// Eintrag unter der Glocke (je Termin einer, Notifications.postLocal), der
+// Klang und – nur ungesperrt – reminderFired fuer die Karte der Notch.
+// Gemeldetes steht in fired.json (firedPath der Quelle).
 //
 // Benutzung:  import qs.modules.services.calendar
 Singleton {
@@ -218,6 +229,233 @@ Singleton {
 
         interval: 300
         onTriggered: root.flushNeed()
+    }
+
+    // ---- Erinnerungen -------------------------------------------------------
+
+    readonly property string lead: root.source?.lead ?? "google"
+    readonly property bool remindersOn: !!root.source && root.source.reminders !== false
+    readonly property string firedPath: root.source?.firedPath ?? ""
+    readonly property bool signedOut: root.source?.state === "signedout"
+
+    // Texte fuer eventlogic.js (Wochentag wie im Tagesstreifen)
+    readonly property var lx: ({
+        tr: s => I18n.tr(s),
+        weekday: d => d.toLocaleDateString(I18n.locale, "ddd").replace(".", "")
+    })
+
+    // Termine des Grundfensters, ergaenzt, ohne ausgeblendete Kalender
+    readonly property var upcoming: {
+        const evs = root.source?.events ?? [];
+        const hidden = root.hidden;
+        const seen = {};
+        const out = [];
+        for (let i = 0; i < evs.length; i++) {
+            const ev = evs[i];
+            if (!ev || hidden[ev.calendar])
+                continue;
+            const d = L.decorate(ev);
+            if (seen[d.key])
+                continue;
+            seen[d.key] = true;
+            d.tint = root.tintOf(ev.calendar ?? "");
+            out.push(d);
+        }
+        return out;
+    }
+
+    // Keine Erinnerung bei abgelaufener Anmeldung, ohne Netz nur mit
+    // frischem Stand
+    readonly property bool remindable: root.remindersOn && root.state !== "auth" && root.fresh
+    readonly property bool canRemind: root.remindable && root.firedReady
+
+    // { ev, label } (label "now" oder "N min") oder null
+    readonly property var countdown: root.remindable ? L.countdown(root.upcoming, root.lead, root.now) : null
+
+    // Karte zeigen duerfen (nicht gesperrt, nicht "Nicht stoeren"); ob die
+    // Notch frei ist, entscheidet sie selbst
+    signal reminderFired(var ev, string subline)
+
+    // Gemeldet: { firedKey: endMs }
+    property var fired: ({})
+    // Pfad, dessen fired.json zuletzt gelesen wurde
+    property string firedLoadedFrom: ""
+    // fired.json gelesen (ohne Pfad gibt es nichts zu lesen)
+    readonly property bool firedReady: root.firedPath === "" || root.firedLoadedFrom === root.firedPath
+    // Bis hierhin ist geprueft (ms)
+    property real lastCheck: 0
+    // Termine mit Eintrag unter der Glocke: { key: true }
+    property var posted: ({})
+
+    onFiredPathChanged: saveTimer.stop()
+
+    // Nach dem Abmelden loescht der Helfer fired.json; nichts mehr schreiben
+    onSignedOutChanged: {
+        if (root.signedOut) {
+            saveTimer.stop();
+            root.fired = {};
+        }
+    }
+
+    onCanRemindChanged: {
+        if (root.canRemind)
+            root.catchUpNow();
+        else
+            remindTimer.stop();
+    }
+
+    onUpcomingChanged: {
+        root.dropGone();
+        root.scheduleReminder();
+    }
+
+    onWoke: root.catchUpNow()
+
+    Connections {
+        target: SessionModes
+
+        function onLockedChanged(): void {
+            if (!SessionModes.locked)
+                root.catchUpNow();
+        }
+    }
+
+    function readFired(text: string): void {
+        let obj = {};
+        try {
+            obj = JSON.parse(text);
+        } catch (e) {
+            obj = {};
+        }
+        root.fired = L.pruneFired(obj, Date.now());
+        root.firedLoadedFrom = firedFile.path;
+    }
+
+    FileView {
+        id: firedFile
+
+        path: root.firedPath
+        printErrors: false
+        atomicWrites: true
+        onLoaded: root.readFired(firedFile.text())
+        // Fehlt oder unlesbar: wie leer
+        onLoadFailed: root.readFired("")
+    }
+
+    Timer {
+        id: saveTimer
+
+        interval: 1000
+        onTriggered: {
+            if (root.firedPath === "" || root.signedOut || !root.firedReady)
+                return;
+            firedFile.setText(JSON.stringify(L.pruneFired(root.fired, Date.now())) + "\n");
+        }
+    }
+
+    function markFired(ev: var, minutes: var): void {
+        const next = Object.assign({}, root.fired);
+        for (let i = 0; i < minutes.length; i++)
+            next[L.firedKey(ev, minutes[i])] = ev.endMs;
+        root.fired = next;
+        saveTimer.restart();
+    }
+
+    // Nachholen (Start, Entsperren, Aufwachen): je Termin hoechstens eine
+    // Meldung; laeuft der Termin schon, nur der Eintrag
+    function catchUpNow(): void {
+        if (!root.canRemind)
+            return;
+        const now = Date.now();
+        root.lastCheck = now;
+        const list = L.catchUp(root.upcoming, root.lead, root.fired, now);
+        for (let i = 0; i < list.length; i++)
+            root.fire(list[i].ev, list[i].allMinutes, list[i].kind === "card");
+        root.scheduleReminder();
+    }
+
+    // Zeitgeber: alles seit der letzten Pruefung Faellige melden
+    function check(): void {
+        const now = Date.now();
+        if (!root.canRemind) {
+            root.lastCheck = now;
+            return;
+        }
+        const from = root.lastCheck > 0 ? root.lastCheck : now;
+        root.lastCheck = now;
+        const list = L.due(root.upcoming, root.lead, root.fired, from, now);
+        for (let i = 0; i < list.length; i++)
+            root.fire(list[i].ev, [list[i].minutes], true);
+        root.scheduleReminder();
+    }
+
+    function fire(ev: var, minutes: var, card: bool): void {
+        root.markFired(ev, minutes);
+        const at = Date.now();
+        const subline = L.subline(ev, at, root.lx);
+        // Je Termin ein Eintrag: der alte geht, der neue steht oben. Die
+        // Texte erst beim Anzeigen (Sprache), der Abstand bleibt der vom
+        // Zeitpunkt der Meldung
+        const old = Notifications.findLocal(ev.key);
+        if (old)
+            Notifications.dismiss(old);
+        Notifications.postLocal({
+            appName: I18n.tr("Kalender"),
+            summary: () => L.titleOf(ev, root.lx),
+            body: () => L.subline(ev, at, root.lx),
+            key: ev.key,
+            symbol: "event",
+            activate: () => root.activate(ev)
+        }, true);
+        root.posted = Object.assign({}, root.posted, { [ev.key]: true });
+        if (!card || SessionModes.locked || Notifications.dnd)
+            return;
+        if (Config.sounds.notifications)
+            Sounds.play("message");
+        root.reminderFired(ev, subline);
+    }
+
+    // Abgesagt oder geloescht: Eintrag weg, sobald ein Abgleich ihn nicht
+    // mehr liefert (nur mit gueltigem Stand, nicht bei abgelaufener Anmeldung)
+    function dropGone(): void {
+        const s = root.source;
+        if (!s || s.state !== "ok" || root.state === "auth" || root.updated <= 0)
+            return;
+        const keys = {};
+        for (let i = 0; i < root.upcoming.length; i++)
+            keys[root.upcoming[i].key] = true;
+        const next = {};
+        let changed = false;
+        for (const k in root.posted) {
+            if (keys[k]) {
+                next[k] = true;
+                continue;
+            }
+            changed = true;
+            const e = Notifications.findLocal(k);
+            if (e)
+                Notifications.dismiss(e);
+        }
+        if (changed)
+            root.posted = next;
+    }
+
+    function scheduleReminder(): void {
+        if (!root.canRemind) {
+            remindTimer.stop();
+            return;
+        }
+        const now = Date.now();
+        const at = L.nextDue(root.upcoming, root.lead, root.fired, now);
+        // Hoechstens 60 s, damit Verschiebungen und neue Termine greifen
+        remindTimer.interval = at === null ? 60000 : Math.max(250, Math.min(60000, at - now + 20));
+        remindTimer.restart();
+    }
+
+    Timer {
+        id: remindTimer
+
+        onTriggered: root.check()
     }
 
     // Uhr fuer Bindungen: springt zu jeder vollen Minute

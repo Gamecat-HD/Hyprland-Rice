@@ -26,7 +26,8 @@ import qs
 Singleton {
     id: root
 
-    // [{ notif, time }] – neueste vorne
+    // [{ notif, time }] – neueste vorne; eigene Eintraege (postLocal) zusaetzlich
+    // mit local: true und key
     property var list: []
     readonly property int count: root.list.length
     readonly property var latest: root.list[0] ?? null
@@ -76,6 +77,48 @@ Singleton {
 
         if (!root.dnd)
             root.arrived(entry);
+    }
+
+    // Eintrag der Shell selbst (z. B. Kalender-Erinnerung), ohne D-Bus:
+    // spec = { appName, summary, body, key, activate, symbol }. Das
+    // Ersatz-`notif` hat genau die Felder, die NotificationRow liest; ein
+    // Klick ruft activate(). `symbol` (Material-Symbol) steht statt des
+    // App-Icons. summary und body duerfen Funktionen sein: dann erst beim
+    // Anzeigen gelesen (Sprache steht beim Start evtl. noch nicht fest).
+    // quiet: kein `arrived` (also kein Klang, die Pille bleibt zu).
+    function postLocal(spec: var, quiet: bool): var {
+        const entry = { notif: null, time: new Date(), local: true, key: spec?.key ?? "" };
+        const activate = spec?.activate;
+        const text = v => typeof v === "function" ? (v() ?? "") : (v ?? "");
+        entry.notif = {
+            appName: spec?.appName ?? "",
+            get summary() {
+                return text(spec?.summary);
+            },
+            get body() {
+                return text(spec?.body);
+            },
+            appIcon: "",
+            image: "",
+            symbol: spec?.symbol ?? "",
+            urgency: NotificationUrgency.Normal,
+            hints: ({}),
+            actions: typeof activate === "function"
+                     ? [{ identifier: "default", text: "", invoke: () => activate() }]
+                     : [],
+            dismiss: () => root.drop(entry.notif)
+        };
+        root.list = [entry, ...root.list];
+        if (!quiet && !root.dnd)
+            root.arrived(entry);
+        return entry;
+    }
+
+    // Eigener Eintrag mit diesem Schluessel oder null
+    function findLocal(key: string): var {
+        if (!key)
+            return null;
+        return root.list.find(e => e.local === true && e.key === key) ?? null;
     }
 
     function drop(n: var): void {
