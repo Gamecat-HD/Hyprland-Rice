@@ -7,18 +7,32 @@
 
 Antworten werden je (Methode, Pfad ohne Abfrage) FIFO ausgegeben; ohne
 vorbereitete Antwort kommt 404. Jede eingehende Anfrage landet in
-`fake.requests` als { method, path, headers, body }.
+`fake.requests` als { method, path, headers, body }; `headers` ist die
+`HTTPMessage` der Anfrage (Namen ohne Ruecksicht auf Gross/Klein,
+fehlender Name ergibt None), `body` ist Text.
+
+`queue(..., body)`: dict/list wird JSON (mit Content-Type), str/bytes gehen
+roh hinaus, `None` heisst leerer Rumpf (z. B. fuer 304).
+
+Das Modul traegt den Plugin-Ordner selbst in `sys.path` ein, damit
+`import gcal` nicht von der Reihenfolge der Importe im Test abhaengt.
 """
 
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import urllib.parse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
-from gcal import Endpoints
+_PLUGIN_DIR = str(Path(__file__).resolve().parent.parent)
+if _PLUGIN_DIR not in sys.path:
+    sys.path.insert(0, _PLUGIN_DIR)
+
+from gcal import Endpoints  # noqa: E402
 
 
 def _match_path(path: str) -> str:
@@ -50,7 +64,7 @@ class FakeGoogle:
                     fake.requests.append({
                         "method": self.command,
                         "path": self.path,
-                        "headers": dict(self.headers.items()),
+                        "headers": self.headers,
                         "body": body,
                     })
                     queue = fake._queues.get((self.command, _match_path(self.path)))
@@ -100,8 +114,13 @@ class FakeGoogle:
             api=base + "/calendar/v3",
         )
 
-    def queue(self, method: str, path: str, status: int, body: object, headers: dict = {}) -> None:
-        if isinstance(body, bytes):
+    def queue(self, method: str, path: str, status: int, body: object,
+              headers: dict | None = None) -> None:
+        headers = headers or {}
+        if body is None:
+            payload = b""
+            hdrs = dict(headers)
+        elif isinstance(body, bytes):
             payload = body
             hdrs = dict(headers)
         elif isinstance(body, str):

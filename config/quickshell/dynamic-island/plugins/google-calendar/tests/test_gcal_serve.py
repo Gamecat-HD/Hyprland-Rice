@@ -1,8 +1,11 @@
 """Tests fuer Helfer-Geruest, Dateien und serve-Schleife (gcal.py)."""
 
+import contextlib
 import io
 import json
+import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -60,7 +63,10 @@ class ServeTest(unittest.TestCase):
 
     def test_serve_survives_garbage(self):           # Review Focus 3
         out = io.StringIO()
-        serve(Helper(self.paths, self.ep), io.StringIO('kein json\n{"cmd":"status"}\n{"id":3,"cmd":"gibtsnicht"}\n{"id":4,"cmd":"status"}\n'), out)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            serve(Helper(self.paths, self.ep), io.StringIO('kein json\n{"cmd":"status"}\n{"id":3,"cmd":"gibtsnicht"}\n{"id":4,"cmd":"status"}\n'), out)
+        self.assertEqual(err.getvalue(), "gcal: KeyError\n")   # nur der Klassenname, kein Inhalt
         lines = [json.loads(l) for l in out.getvalue().splitlines()]
         self.assertEqual(lines[0], {"id": None, "ok": False, "error": "api"})
         self.assertEqual(lines[2], {"id": 3, "ok": False, "error": "api"})
@@ -73,8 +79,45 @@ class ServeTest(unittest.TestCase):
         self.assertIsNone(read_json(self.paths.cache / "events.json"))
 
     def test_main_rejects_args_after_serve(self):
-        self.assertEqual(main(["serve", "x"]), 2)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(main(["serve", "x"]), 2)
+        self.assertIn("Aufruf", err.getvalue())
 
+    def test_write_private_creates_all_folders_0700(self):
+        p = self.paths.cache / "months" / "2026-12.json"
+        write_private(p, {"a": 1})
+        for d in (self.paths.cache / "months", self.paths.cache):
+            self.assertEqual(stat.S_IMODE(d.stat().st_mode), 0o700, d)
+        self.assertEqual(stat.S_IMODE(p.stat().st_mode), 0o600)
+
+    def test_write_private_failure_leaves_no_temp_file(self):
+        p = self.paths.state / "x.json"
+        with self.assertRaises(TypeError):
+            write_private(p, {"a": object()})
+        self.assertEqual(list(self.paths.state.iterdir()), [])
+
+    def test_serve_survives_invalid_utf8(self):
+        env = {k: v for k, v in os.environ.items() if k not in ("HOME",)}
+        env["HOME"] = self.tmp.name
+        proc = subprocess.run(
+            [sys.executable, "-I", str(PLUGIN_DIR / "gcal.py"), "serve"],
+            input=b'\xff\xfe kaputt\n{"id":1,"cmd":"status"}\n',
+            capture_output=True, env=env, timeout=20,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        lines = [json.loads(l) for l in proc.stdout.decode("utf-8").splitlines()]
+        self.assertEqual(lines[0], {"id": None, "ok": False, "error": "api"})
+        self.assertEqual(lines[1], {"id": 1, "ok": True, "state": "setup", "account": ""})
+        self.assertEqual(proc.stderr, b"")
+
+    def test_fake_body_none_is_empty(self):
+        import urllib.request
+        self.fake.queue("GET", "/calendar/v3/x", 200, None)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(self.ep.api + "/x", timeout=5) as resp:
+            self.assertEqual(resp.read(), b"")
+            self.assertIsNone(resp.headers.get("Content-Type"))
 
 if __name__ == "__main__":
     unittest.main()
