@@ -126,6 +126,8 @@ Singleton {
         "notch.pageControl": { title: "Steuerung", group: "Seiten", sub: "notch-control" },
         "notch.pageNotifications": { title: "Benachrichtigungen", group: "Seiten", sub: "notch-notifications" },
         "notch.pageSystem": { title: "System", group: "Seiten", sub: "notch-system" },
+        // Nur mit angemeldetem Kalender in der Reihe (LauncherState.views)
+        "notch.pageCalendar": { title: "Kalender", group: "Seiten" },
         "notch.mediaSources": { title: "Quellenwahl", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
         "notch.mediaCover": { title: "Cover", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
         "notch.mediaRing": { title: "Visualiser-Ring", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true, "notch.mediaCover": true } },
@@ -903,6 +905,7 @@ Singleton {
                 property bool pageControl: true
                 property bool pageNotifications: true
                 property bool pageSystem: true
+                property bool pageCalendar: true
                 property bool mediaSources: true
                 property bool mediaCover: true
                 property bool mediaRing: true

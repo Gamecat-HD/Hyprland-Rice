@@ -11,14 +11,14 @@ import "modules/services/calendar/eventlogic.js" as L
 // Notch offscreen: STATE = collapsed | overview | <LauncherState-Modus>
 // | plugin:<id> (Notch-Ansicht eines Plugins) | wallpaper:<id> (Sektion der Wallpaper-Auswahl)
 // | reminder (Erinnerungskarte zum FakeCalendar-Termin "Paket abholen", nur mit CAL=1)
-// CAL=1: FakeCalendar.qml als Kalender-Quelle an Events anmelden
+// CAL=1|empty|offline|auth: FakeCalendar.qml als Kalender-Quelle an Events anmelden
 ShellRoot {
     id: shell
 
     property var calendar: null
 
     Component.onCompleted: {
-        if (Quickshell.env("CAL") === "1") {
+        if ((Quickshell.env("CAL") ?? "") !== "") {
             const c = Qt.createComponent("FakeCalendar.qml");
             if (c.status !== Component.Ready)
                 console.warn("FakeCalendar:", c.errorString());

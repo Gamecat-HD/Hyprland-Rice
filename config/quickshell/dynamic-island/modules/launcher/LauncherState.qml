@@ -7,6 +7,7 @@ import Quickshell.Io
 
 import qs
 import qs.modules.services.config
+import qs.modules.services.calendar
 
 // Gemeinsamer Zustand des Launchers. Die Notch (im Bar-Fenster) schaltet ihn
 // an, das Launcher-Fenster hängt seine Sichtbarkeit daran – die beiden leben
@@ -29,6 +30,7 @@ Singleton {
     //   "control"    Steuerung: Kacheln, WLAN/BT/Audio, Tray
     //   "notifications"  Benachrichtigungsliste
     //   "system"     Auslastung und Temperaturen
+    //   "calendar"   Monatsblatt und Termine (nur mit angemeldetem Kalender)
     //   "plugin"     Notch-Ansicht eines Plugins (Manifest `panels.notch`),
     //                welches sagt `pluginView` (Plugin-id)
     property string mode: "apps"
@@ -120,7 +122,8 @@ Singleton {
         "sysTemps", "sysThrottle"].some(k => Config.notch[k])
     readonly property var views: ["overview"].concat(
         [["media", Config.notch.pageMedia && root.mediaHasCards], ["control", Config.notch.pageControl],
-         ["notifications", Config.notch.pageNotifications], ["system", Config.notch.pageSystem && root.systemHasCards]]
+         ["notifications", Config.notch.pageNotifications], ["system", Config.notch.pageSystem && root.systemHasCards],
+         ["calendar", Config.notch.pageCalendar && Events.available]]
         .filter(v => v[1]).map(v => v[0]))
     readonly property int viewIndex: root.open ? root.views.indexOf(root.mode) : 0
 
@@ -159,10 +162,17 @@ Singleton {
             root.blockedHint();
             return;
         }
+        // Die Kalenderseite gibt es nur mit angemeldetem Kalender
+        if (mode === "calendar" && !Events.available)
+            return;
         root.mode = mode;
         root.screen = target;
         root.open = true;
     }
+
+    // Kalender abgemeldet, waehrend seine Seite offen ist: zu statt leerer Karte
+    readonly property bool calendarGone: root.open && root.mode === "calendar" && !Events.available
+    onCalendarGoneChanged: if (root.calendarGone) root.close()
 
     function close(): void {
         root.open = false;
@@ -257,7 +267,7 @@ Singleton {
     // allein wechselt den Monitor nicht. Die Untermenues (media, control …)
     // sind seit dem Escape-Fix ebenfalls exklusiv und gehen deshalb mit zu.
     readonly property var exclusiveModes: ["apps", "wallpaper", "theme", "power", "keys", "clipboard", "plugin",
-                                           "media", "control", "notifications", "system"]
+                                           "media", "control", "notifications", "system", "calendar"]
 
     Connections {
         target: Hyprland
@@ -519,6 +529,11 @@ Singleton {
 
         function system(): void {
             root.request("system", true);
+        }
+
+        // Blaetter-Seite Kalender (nur mit angemeldetem Kalender)
+        function calendar(): void {
+            root.request("calendar", true);
         }
 
         // Fuer Skripte/Tests: welche Monitore gerade sperren

@@ -186,6 +186,7 @@ Anleitung, ohne Pfad. Ein Wortlaut je Sache:
 | Benachrichtigungen | „Keine Benachrichtigungen“ |
 | Zwischenablage | „Verlauf ist leer“ |
 | Medien | „Nichts spielt gerade“ |
+| Kalender | „Keine Termine“ |
 
 Baustein: `modules/widgets/EmptyText.qml` (neu).
 

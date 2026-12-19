@@ -215,7 +215,8 @@ Item {
     readonly property bool controlOpen: launcherOpen && LauncherState.mode === "control"
     readonly property bool notificationsOpen: launcherOpen && LauncherState.mode === "notifications"
     readonly property bool systemOpen: launcherOpen && LauncherState.mode === "system"
-    readonly property bool viewOpen: mediaOpen || controlOpen || notificationsOpen || systemOpen
+    readonly property bool calendarOpen: launcherOpen && LauncherState.mode === "calendar"
+    readonly property bool viewOpen: mediaOpen || controlOpen || notificationsOpen || systemOpen || calendarOpen
     // Direkt am Modus, nicht als "keine der anderen": die abgeleiteten
     // Flags oben werden nach `launcherOpen` neu ausgewertet, waren also kurz
     // noch false – dann war appsOpen fuer einen Moment wahr und jedes andere
@@ -329,6 +330,7 @@ Item {
                                         : controlOpen ? controlLoader.outerWidth
                                         : notificationsOpen ? notificationsView.outerWidth
                                         : systemOpen ? systemView.outerWidth
+                                        : calendarOpen ? calendarView.outerWidth
                                         : launcher.outerWidth
     readonly property real launcherHeight: wallpaperOpen ? wallpapers.outerHeight
                                          : themeOpen ? themes.outerHeight
@@ -340,6 +342,7 @@ Item {
                                          : controlOpen ? controlLoader.outerHeight
                                          : notificationsOpen ? notificationsView.outerHeight
                                          : systemOpen ? systemView.outerHeight
+                                         : calendarOpen ? calendarView.outerHeight
                                          : launcher.outerHeight
 
     readonly property real expandedWidth: authOpen ? Math.max(collapsedWidth, authPanel.outerWidth)
@@ -1362,6 +1365,19 @@ Item {
             open: notch.systemOpen
 
             sourceComponent: SystemPanel {
+                topOffset: notch.launcherTop
+                cardRadius: notch.cardRadius
+                active: true
+            }
+        }
+
+        LazyPanel {
+            id: calendarView
+            transform: Translate { x: notch.slide }
+
+            open: notch.calendarOpen
+
+            sourceComponent: CalendarPanel {
                 topOffset: notch.launcherTop
                 cardRadius: notch.cardRadius
                 active: true

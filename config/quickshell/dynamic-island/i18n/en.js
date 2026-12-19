@@ -1266,5 +1266,8 @@ var strings = {
     "um": "at",
     "Anmeldung bei Google abgelaufen": "Google sign-in expired",
     // Schalter der eingeklappten Notch (Countdown zum naechsten Termin)
-    "Erinnerung": "Reminder"
+    "Erinnerung": "Reminder",
+    // Blaetter-Seite Kalender der Notch (CalendarPanel)
+    "Keine Termine": "No events",
+    "Kein Netz": "No network"
 };

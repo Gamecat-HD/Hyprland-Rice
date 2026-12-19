@@ -118,6 +118,7 @@ Variants {
                                      || notch.appsOpen || notch.wallpaperOpen || notch.themeOpen || notch.powerOpen
                                      || notch.keysOpen || notch.clipboardOpen || notch.pluginViewOpen
                                      || notch.mediaOpen || notch.controlOpen || notch.notificationsOpen || notch.systemOpen
+                                     || notch.calendarOpen
                                      ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         anchors {
             top: true

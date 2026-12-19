@@ -1,18 +1,23 @@
 import QtQuick
+import Quickshell
 import "modules/services/calendar/eventlogic.js" as L
 
 // Attrappe einer Kalender-Quelle fuer die Render-Pruefung (CAL=1, siehe
 // harness.qml): Schnittstelle wie in modules/services/calendar/Events.qml
 // beschrieben, zwei Kalender, Termine relativ zu jetzt. need() laedt nichts.
+// CAL=1 normal, CAL=empty ohne Termine, CAL=offline ohne Netz mit altem
+// Stand (> 24 h), CAL=auth Anmeldung abgelaufen.
 QtObject {
     id: fake
 
     readonly property real t0: Math.floor(Date.now() / 60000) * 60000
     readonly property string today: L.dayKey(new Date(fake.t0))
 
-    property string state: "ok"
-    property string error: ""
-    property real updated: Date.now()
+    readonly property string mode: Quickshell.env("CAL") || "1"
+
+    property string state: fake.mode === "auth" ? "auth" : "ok"
+    property string error: fake.mode === "offline" ? "network" : ""
+    property real updated: fake.mode === "offline" ? Date.now() - 25 * 3600000 : Date.now()
     property var calendars: [
         { id: "privat", name: "Privat", color: "#7986cb", primary: true, role: "owner", shown: true },
         { id: "familie", name: "Familie", color: "#f6bf26", primary: false, role: "writer", shown: true }
@@ -52,6 +57,8 @@ QtObject {
     }
 
     property var events: {
+        if (fake.mode === "empty")
+            return [];
         const m = 60000;
         const t = fake.t0;
         const tomorrow = L.addDays(fake.today, 1);
