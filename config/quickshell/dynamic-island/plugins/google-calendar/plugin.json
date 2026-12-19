@@ -1,0 +1,22 @@
+{
+    "$schema": "../plugin.schema.json",
+    "id": "google-calendar",
+    "name": "Google Kalender",
+    "version": "1.0.0",
+    "api": 1,
+    "builtin": true,
+    "icon": "calendar_month",
+    "description": "Termine aus Google Kalender in der Notch, mit Erinnerungen. Einrichtung einmalig in der Google Cloud Console (README.md).",
+    "author": "gamecat",
+    "defaultEnabled": false,
+    "main": "Main.qml",
+    "pages": {
+        "calendar": {
+            "title": "Kalender",
+            "desc": "Google-Konto, Erinnerungen",
+            "icon": "calendar_month",
+            "component": "SettingsPage.qml",
+            "sidebar": true
+        }
+    }
+}

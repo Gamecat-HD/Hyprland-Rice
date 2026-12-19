@@ -116,6 +116,17 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(lines[1], {"id": 1, "ok": True, "state": "setup", "account": ""})
         self.assertEqual(proc.stderr, b"")
 
+    def test_main_qml_starts_serve_without_arguments(self):
+        qml = (PLUGIN_DIR / "Main.qml").read_text()
+        self.assertIn('command: ["python3", "-I", root.plugin.dir + "/gcal.py", "serve"]', qml)
+        self.assertEqual(qml.count('"serve"'), 1)
+
+    def test_manifest_has_no_settings_and_is_off(self):
+        m = json.loads((PLUGIN_DIR / "plugin.json").read_text())
+        self.assertNotIn("settings", m)
+        self.assertFalse(m["defaultEnabled"])
+        self.assertTrue(m["builtin"])
+
     def test_fake_body_none_is_empty(self):
         import urllib.request
         self.fake.queue("GET", "/calendar/v3/x", 200, None)

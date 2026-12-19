@@ -7,6 +7,9 @@ import Qt.labs.folderlistmodel
 
 import qs.modules.services.config
 import qs.modules.services.hypr
+// Nicht benutzt, nur fuer Plugins: Plugin-QML sieht nur qs-Module, die die
+// Shell selbst irgendwo importiert (Events fuer google-calendar)
+import qs.modules.services.calendar
 
 // Plugin-System der Shell.
 //
