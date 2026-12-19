@@ -53,7 +53,6 @@ import base64
 import ctypes
 import hashlib
 import hmac
-import http.client
 import json
 import os
 import secrets
@@ -68,6 +67,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from http.client import HTTPException     # `http` ist hier die Funktion unten
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Callable, TextIO
@@ -256,8 +256,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None             # 3xx kommt als Status zurueck
 
 
-# Ohne Proxy aus der Umgebung und ohne Weiterleitung: nur die drei Adressen.
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+def _opener() -> urllib.request.OpenerDirector:
+    """Ohne Weiterleitung; Proxy-Variablen der Umgebung gelten wie bei urllib.
+
+    Je Anfrage neu gebaut, damit eine geaenderte Umgebung sofort gilt.
+    """
+    return urllib.request.build_opener(_NoRedirect())
 
 _FORM = {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
 
@@ -271,17 +275,17 @@ def http(method: str, url: str, data: bytes | None = None,
     """
     req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
     try:
-        resp = _OPENER.open(req, timeout=HTTP_TIMEOUT)
+        resp = _opener().open(req, timeout=HTTP_TIMEOUT)
     except urllib.error.HTTPError as exc:
         resp = exc
-    except (urllib.error.URLError, OSError, http.client.HTTPException):
+    except (urllib.error.URLError, OSError, HTTPException):
         raise NetError() from None
     try:
         with resp:
             status = resp.code
             hdrs = {k.lower(): v for k, v in resp.headers.items()}
             raw = resp.read(MAX_BODY + 1)
-    except (OSError, http.client.HTTPException):
+    except (OSError, HTTPException):
         raise NetError() from None
     if len(raw) > MAX_BODY:
         raise ApiError(status)
@@ -323,6 +327,7 @@ class Api:
         self.clock = clock
         self._token: str | None = None
         self._expires = 0.0
+        self._refresh = ""      # Refresh-Token, mit dem _token geholt wurde
 
     def forget(self) -> None:
         self._token = None
@@ -348,10 +353,7 @@ class Api:
         }), _FORM)
         if status != 200:
             if status in (400, 401) and _json_lenient(raw).get("error") == "invalid_grant":
-                current = read_json(token_path)
-                if isinstance(current, dict) and current.get("refresh_token") == refresh:
-                    current["invalid"] = True
-                    write_private(token_path, current)
+                self._mark_invalid(refresh)
                 raise AuthError()
             raise ApiError(status)
         data = _json_body(status, raw)
@@ -364,13 +366,23 @@ class Api:
             lifetime = 3600.0
         self._token = access
         self._expires = self.clock() + lifetime
+        self._refresh = refresh
         return access
+
+    def _mark_invalid(self, refresh: str) -> None:
+        """token.json -> invalid: true, nur wenn dort noch dieses Refresh-Token steht."""
+        token_path = self.paths.state / "token.json"
+        current = read_json(token_path)
+        if isinstance(current, dict) and current.get("refresh_token") == refresh:
+            current["invalid"] = True
+            write_private(token_path, current)
 
     def request(self, method: str, path: str, params: dict | None = None,
                 body: object = None, headers: dict | None = None) -> tuple[int, dict, dict]:
         """(Status, Kopfzeilen klein, JSON) fuer 2xx/3xx (304 -> {}).
 
-        401 holt einmal ein neues Access-Token; bleibt es 401 -> AuthError.
+        401 holt einmal ein neues Access-Token; bleibt es 401, gilt die
+        Anmeldung als ungueltig (token.json invalid: true) -> AuthError.
         Jeder andere Status ab 400 -> ApiError(status, body).
         """
         url = self.endpoints.api + path
@@ -381,11 +393,14 @@ class Api:
         if body is not None:
             data = json.dumps(body, ensure_ascii=False).encode("utf-8")
             hdrs["Content-Type"] = "application/json"
-        for _attempt in range(2):
+        for attempt in range(2):
             hdrs["Authorization"] = "Bearer " + self.access_token()
+            refresh = self._refresh
             status, rhdrs, raw = http(method, url, data, hdrs)
             if status == 401:
                 self.forget()
+                if attempt == 1:            # 401 nach Erneuern: Spec "auth"
+                    self._mark_invalid(refresh)
                 continue
             if status >= 400:
                 raise ApiError(status, _json_lenient(raw))

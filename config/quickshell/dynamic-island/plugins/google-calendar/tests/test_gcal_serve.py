@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +32,10 @@ CLIENT = {"installed": {"client_id": "id-1", "client_secret": "secret-1"}}
 
 class ServeTest(unittest.TestCase):
     def setUp(self):
+        env = unittest.mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1,localhost",
+                                                    "NO_PROXY": "127.0.0.1,localhost"})
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.paths = Paths.from_home(Path(self.tmp.name))

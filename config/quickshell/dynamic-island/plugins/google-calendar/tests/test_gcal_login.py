@@ -8,12 +8,14 @@ selbst mit urllib auf.
 import contextlib
 import io
 import json
+import os
 import queue
 import socket
 import stat
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -27,9 +29,12 @@ from gcal import (  # noqa: E402
     Api,
     ApiError,
     AuthError,
+    Endpoints,
     Helper,
+    NetError,
     Paths,
     auth_url,
+    http,
     challenge_for,
     install_client,
     new_verifier,
@@ -62,6 +67,11 @@ def call(url: str) -> int:
 
 class LoginBase(unittest.TestCase):
     def setUp(self):
+        # Der Helfer beachtet Proxy-Variablen; FakeGoogle auf 127.0.0.1 nie ueber einen Proxy.
+        env = unittest.mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1,localhost",
+                                                    "NO_PROXY": "127.0.0.1,localhost"})
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.paths = Paths.from_home(Path(self.tmp.name))
@@ -400,6 +410,13 @@ class ApiTest(LoginBase):
             Api(self.paths, self.ep).request("GET", "/x")
         auths = [r["headers"].get("Authorization") for r in self.fake.requests if r["method"] == "GET"]
         self.assertEqual(auths, ["Bearer AT-1", "Bearer AT-2"])
+        tok = read_json(self.paths.state / "token.json")
+        self.assertIs(tok["invalid"], True)               # uebersteht einen Neustart des Helfers
+        self.assertEqual(tok["refresh_token"], "R-1")
+        self.assertEqual(Helper(self.paths, self.ep).handle({"id": 1, "cmd": "status"})["state"], "auth")
+        with self.assertRaises(AuthError):                # auch ein neues Api fragt Google nicht mehr
+            Api(self.paths, self.ep).access_token()
+        self.assertEqual(len(self.fake.requests), 4)
 
     def test_401_then_ok_after_refresh(self):
         self.signed_in()
@@ -421,6 +438,27 @@ class ApiTest(LoginBase):
         data = self.all_bytes()
         self.assertNotIn(b"AT-login-secret", data)
         self.assertNotIn(b"AT-refresh-secret", data)
+
+    def test_no_connection_is_net_error(self):
+        with socket.socket() as s:                        # freier Port, auf dem niemand lauscht
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        with self.assertRaises(NetError):
+            http("GET", f"http://127.0.0.1:{port}/x")
+        self.signed_in()
+        dead = Endpoints(auth="", token=f"http://127.0.0.1:{port}/token", revoke="", api="")
+        with self.assertRaises(NetError):
+            Api(self.paths, dead).access_token()
+
+    def test_proxy_from_environment_is_used(self):
+        # FakeGoogle spielt den Proxy: die Anfrage an einen fremden Namen landet dort.
+        proxy = self.ep.api.split("/calendar")[0]
+        with unittest.mock.patch.dict(os.environ, {"http_proxy": proxy, "HTTP_PROXY": proxy,
+                                                    "no_proxy": "", "NO_PROXY": ""}):
+            self.fake.queue("GET", "/calendar/v3/x", 200, {"via": "proxy"})
+            status, _h, raw = http("GET", "http://kalender.invalid/calendar/v3/x")
+        self.assertEqual((status, json.loads(raw)), (200, {"via": "proxy"}))
+        self.assertEqual(self.fake.requests[-1]["path"], "http://kalender.invalid/calendar/v3/x")
 
 
 class HelperTest(LoginBase):
