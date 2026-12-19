@@ -1221,5 +1221,7 @@ var strings = {
     "Widgets auf dem Hintergrund, je Wallpaper angeordnet.": "Widgets on the background, arranged per wallpaper.",
     "Wetter von open-meteo.com (ohne API-Key): jetzt, die nächsten Stunden, sieben Tage. Ort aus der IP.": "Weather from open-meteo.com (no API key): now, the next hours, seven days. Location from the IP.",
     "Anzeigen, Medien, Launcher": "Indicators, media, launcher",
-    "Workspaces, Regler, Screenshot": "Workspaces, sliders, screenshot"
+    "Workspaces, Regler, Screenshot": "Workspaces, sliders, screenshot",
+    "Google-Konto, Erinnerungen": "Google account, reminders",
+    "Termine aus Google Kalender in der Notch, mit Erinnerungen. Einrichtung einmalig in der Google Cloud Console (README.md).": "Events from Google Calendar in the notch, with reminders. One-time setup in the Google Cloud Console (README.md)."
 };
