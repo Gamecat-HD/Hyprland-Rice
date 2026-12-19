@@ -38,10 +38,10 @@ Singleton {
     // Schon gemeldete Luecken, damit das Log nicht bei jeder Bindung anschlaegt
     property var reported: ({})
 
-    function tr(text: string, context: string): string {
+    function tr(text: string, context): string {
         if (root.german || !text)
             return text;
-        if (context) {
+        if (typeof context === "string" && context !== "") {
             const key = context + "|" + text;
             const scoped = En.strings[key];
             if (scoped !== undefined)
