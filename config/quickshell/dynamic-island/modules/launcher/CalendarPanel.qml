@@ -64,13 +64,17 @@ ViewPanel {
     }
 
     // Das ganze Blatt mit den Randtagen nachladen (Events buendelt und
-    // ignoriert, was im Grundfenster liegt)
+    // ignoriert, was im Grundfenster liegt). Direkt aus year/month gerechnet,
+    // nicht aus grid.days (die Bindung dort ist evtl. noch alt)
     function needShown(): void {
-        const days = grid.days;
+        const days = L.monthDays(root.year, root.month);
         Events.need(days[0], L.addDays(days[days.length - 1], 1));
     }
 
-    onShownMonthChanged: root.needShown()
+    // Verzoegert: year und month werden nacheinander gesetzt, der Zwischenstand
+    // (neues Jahr, alter Monat) darf nichts anfragen. callLater fasst
+    // mehrere Aufrufe zu einem mit dem Endstand zusammen.
+    onShownMonthChanged: Qt.callLater(root.needShown)
 
     Component.onCompleted: {
         root.needShown();

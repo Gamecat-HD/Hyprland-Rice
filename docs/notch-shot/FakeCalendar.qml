@@ -79,7 +79,12 @@ QtObject {
         ];
     }
 
+    // Angefragte Zeitraeume, zur Pruefung des Nachladens (LOG=… zeigt sie)
+    property var needLog: []
+
     function need(from: string, to: string): void {
+        fake.needLog = fake.needLog.concat([from + ".." + to]);
+        console.info("FakeCalendar need", from, to);
     }
 
     function refresh(maxAgeMs: real): void {
