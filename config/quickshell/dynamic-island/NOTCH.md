@@ -216,9 +216,18 @@ Die Uhr bleibt als Überschrift (1,3×) über der Karte sichtbar.
 **Countdown eingeklappt.** Rechts in `compactRight` stehen statt des Datums Symbol `event`
 (14 px) und `Events.countdown.label` („now“ → `I18n.tr("Jetzt")`) in `primary`, 12 px Medium;
 gerechnet wird nur für Termine mit Uhrzeit ab 60 Minuten vor Beginn, ab dem Beginn eine Minute
-lang „Jetzt“, dann wieder das Datum. Der Titel steht eingeklappt nie da. Ohne
-`Config.notch.reminder` oder ohne frischen Stand (abgelaufene Anmeldung, älterer Cache) ist
-`Events.countdown` leer. Der Countdown verdrängt Datum und Visualiser; das Cover links bleibt.
+lang „Jetzt“, dann wieder das Datum. Der Titel steht eingeklappt nie da. Der Countdown hängt an
+zwei Bedingungen: `Config.notch.reminder` muss an sein (Notch liest `Events.countdown` sonst
+nicht), und `Events.countdown` ist leer, sobald `Events.remindable` falsch ist. `remindable`
+verlangt eine Quelle mit eingeschaltetem Plugin-Schalter „Erinnerungen“
+(`Events.remindersOn`, also `source.reminders !== false`), eine nicht abgelaufene Anmeldung
+(`state !== "auth"`) und einen frischen Stand (Cache jünger als 24 h); ohne Quelle oder ohne
+Netz mit älterem Cache bleibt es ebenfalls leer. Außerdem überspringt `eventlogic.countdown`
+ganztägige Termine und Termine ohne Erinnerung: Bei der Vorlaufzeit „Wie in Google“
+(`lead === "google"`) zählen nur Termine mit mindestens einer Popup-Erinnerung in
+`ev.reminders`; mit fester Vorlaufzeit (0, 5, 10, 15 oder 30 Minuten) zählt jeder Termin mit
+Uhrzeit. Ein ungültiger Vorlaufzeitwert ergibt keine Erinnerung. Der Countdown verdrängt Datum
+und Visualiser; das Cover links bleibt.
 
 **Blätter-Seite „Kalender“ (`modules/launcher/CalendarPanel.qml`).** Neuer Launcher-Modus
 `"calendar"` am Ende von `LauncherState.views` (nur mit `Config.notch.pageCalendar &&
