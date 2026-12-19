@@ -291,10 +291,11 @@ Singleton {
     }
 
     // Seiten im Einstellungs-Fenster (Manifest `pages`): [{ key: "<plugin>/<seite>",
-    // pluginId, pluginName, page, title, icon, url, plugin }]. SettingsCard
-    // haengt sie als Unterpunkte an die Gruppe des Plugins und laedt `url`
-    // mit { plugin, args } statt der Zeilenliste. Gleiche Regel wie bei
-    // `panels`: mit Dienst erst, wenn er laeuft. Gruppen-Schluessel in der
+    // pluginId, pluginName, page, title, desc, icon, sidebar, url, plugin }].
+    // SettingsCard haengt sie als Unterpunkte an die Gruppe des Plugins
+    // (mit `sidebar: true` stattdessen als eigenen Eintrag in die Leiste) und
+    // laedt `url` mit { plugin, args } statt der Zeilenliste. Gleiche Regel wie
+    // bei `panels`: mit Dienst erst, wenn er laeuft. Gruppen-Schluessel in der
     // Karte: pagePrefix + key ("@page:terminal/looks").
     readonly property string pagePrefix: "@page:"
     readonly property var pages: {
@@ -313,7 +314,9 @@ Singleton {
                     pluginName: h.name,
                     page: name,
                     title: p.title ?? name,
+                    desc: p.desc ?? "",
                     icon: p.icon ?? h.icon,
+                    sidebar: p.sidebar === true,
                     url: h.url(p.component),
                     plugin: h.context
                 });

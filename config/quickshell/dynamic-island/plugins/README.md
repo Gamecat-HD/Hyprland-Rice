@@ -98,19 +98,23 @@ only appears once it is running. Component contract: "Sections" below.
 
 ```json
 "pages": {
-    "looks": { "title": "Looks bearbeiten", "icon": "palette", "component": "LooksPage.qml" }
+    "looks":   { "title": "Looks bearbeiten", "icon": "palette", "component": "LooksPage.qml" },
+    "calendar": { "title": "Kalender", "desc": "Google-Konto, Erinnerungen", "icon": "calendar_month", "component": "SettingsPage.qml", "sidebar": true }
 }
 ```
 
-A page of its own in the settings window: it shows up as a row with an arrow
-in the plugin's settings group (a plugin without settings gets it as a
-sidebar entry instead) and takes the whole area instead of the row cards;
-the group stays highlighted and the header gets a back arrow. `title` goes
-through `I18n.tr`, `icon` defaults to the plugin icon. If the plugin has a
-service (`main`), the page only appears once it is running (the terminal
-plugin's editor talks to looks.py through `plugin.main`). While the search
-field is in use the window shows the search results instead; the page comes
-back when the search is cleared.
+A page of its own in the settings window: by default it shows up as a row
+with an arrow in the plugin's settings group (in the "Plugins" section of the
+sidebar) and takes the whole area instead of the row cards; the group stays
+highlighted and the header gets a back arrow. With `"sidebar": true` it is an
+entry of its own in the sidebar instead, in a group just before "Plugins" and
+"Info", using `title`, `desc` (one line below the title) and `icon`; it is then
+reachable without opening "Plugins" first and the header has no back arrow.
+`title` and `desc` go through `I18n.tr`, `icon` defaults to the plugin icon. If
+the plugin has a service (`main`), the page only appears once it is running
+(the terminal plugin's editor talks to looks.py through `plugin.main`). While
+the search field is in use the window shows the search results instead; the
+page comes back when the search is cleared.
 
 The component is loaded through `plugin.url(component)` (so a `plugins
 reload` rebuilds it) and receives:

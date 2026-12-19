@@ -66,18 +66,32 @@ Surface {
         { key: "region", title: "Sprache & Region", desc: "Sprache, Uhrzeit", icon: "language", sections: ["region"] },
         { key: "info", title: "Info", desc: "Version, Updates, System", icon: "info", sections: ["system"] }
     ]
-    // Die Leiste in Gruppen (Schluessel aus categories, dazu die Plugin-Verwaltung)
-    readonly property var sidebarGroups: [
-        ["account", "users"],
-        ["network", "bluetooth"],
-        ["look", "notch", "bar", "quick"],
-        ["alerts", "battery", "lock"].concat(LoginScreen.available ? ["login"] : []),
-        ["monitors", "keybinds", "region"],
-        ["plugins", "info"].map(k => k === "plugins" ? card.managerKey : k)
-    ]
+    // Die Leiste in Gruppen (Schluessel aus categories, dazu die Plugin-Verwaltung).
+    // Plugin-Seiten mit `sidebar: true` stehen als eigene Gruppe vor Plugins/Info.
+    readonly property var sidebarPages: Plugins.pages.filter(p => p.sidebar)
+    readonly property var sidebarGroups: {
+        const groups = [
+            ["account", "users"],
+            ["network", "bluetooth"],
+            ["look", "notch", "bar", "quick"],
+            ["alerts", "battery", "lock"].concat(LoginScreen.available ? ["login"] : []),
+            ["monitors", "keybinds", "region"]
+        ];
+        if (card.sidebarPages.length > 0)
+            groups.push(card.sidebarPages.map(p => Plugins.pageSection(p.key)));
+        groups.push(["plugins", "info"].map(k => k === "plugins" ? card.managerKey : k));
+        return groups;
+    }
     function sidebarEntry(key: string): var {
-        return card.categories.find(c => c.key === key)
-            ?? { key: card.managerKey, title: "Plugins", desc: "Erweiterungen verwalten", icon: "extension" };
+        const cat = card.categories.find(c => c.key === key);
+        if (cat)
+            return cat;
+        if (Plugins.isPageSection(key)) {
+            const p = Plugins.pageFor(key);
+            if (p)
+                return { key, title: p.title, desc: p.desc, icon: p.icon };
+        }
+        return { key: card.managerKey, title: "Plugins", desc: "Erweiterungen verwalten", icon: "extension" };
     }
     // Seiten ohne eigenen shell.json-Abschnitt (nur Zeilen mit meta.page)
     readonly property var pageTitles: ({ "region": "Sprache & Region", "notch-media": "Medien", "notch-control": "Steuerung",
@@ -743,11 +757,13 @@ Surface {
                         readonly property bool first: button.index === 0
                         readonly property bool last: button.index === sideGroup.modelData.length - 1
                         readonly property string label: I18n.tr(button.info.title)
-                        // Unterseiten markieren ihre Kategorie: Bibliothek →
-                        // Darstellung, Plugin-Gruppen und -Seiten → Plugins
+                        // Eigene Seiten markieren sich selbst, Unterseiten ihre
+                        // Kategorie: Bibliothek → Darstellung, Plugin-Gruppen
+                        // und -Seiten ohne eigenen Eintrag → Plugins
                         readonly property string owner: card.lookSub ? "look"
-                            : card.managing || Plugins.isPluginSection(card.section) || Plugins.isPageSection(card.section) ? card.managerKey
-                            : card.subParents[card.section] ?? card.section
+                            : card.managing || Plugins.isPluginSection(card.section) ? card.managerKey
+                            : Plugins.isPageSection(card.section) ? ((Plugins.pageFor(card.section)?.sidebar ?? false) ? card.section : card.managerKey)
+                            : (card.subParents[card.section] ?? card.section)
                         readonly property bool current: (!card.searching || card.lookSub) && button.owner === button.modelData
 
                         width: parent?.width ?? 0
@@ -882,6 +898,9 @@ Surface {
             if (card.subParents[card.section])
                 return card.subParents[card.section];
             if (card.paging && card.pageInfo !== null) {
+                // Eigener Leisteneintrag: wie eine Kategorie, kein Zurueck
+                if (card.pageInfo.sidebar)
+                    return "";
                 const s = Plugins.sectionPrefix + card.pageInfo.pluginId;
                 return Plugins.sections.includes(s) ? s : card.managerKey;
             }
