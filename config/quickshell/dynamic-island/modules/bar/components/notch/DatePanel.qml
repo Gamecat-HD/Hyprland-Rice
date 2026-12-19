@@ -98,7 +98,10 @@ Item {
     onOverviewPickChanged: panel.syncEvents()
 
     // Klick auf einen Tag im Streifen oder eine Terminzeile: die Notch
-    // oeffnet die Seite "Kalender" mit diesem Tag ("JJJJ-MM-TT")
+    // oeffnet die Seite "Kalender" mit diesem Tag ("JJJJ-MM-TT"). Nur, wenn
+    // die Notch es erlaubt (Kalenderseite in der Reihe, LauncherState.calendarPage);
+    // sonst kein Klick und kein Zeigecursor.
+    property bool dayClicks: false
     signal dayActivated(string day)
 
     readonly property real rowHeight: 36
@@ -269,13 +272,13 @@ Item {
                 // Nur Tippen: wer zieht, ueberschreitet die Schwelle, dann
                 // nimmt der DragHandler die Geste und der Tipp verfaellt
                 TapHandler {
-                    enabled: Events.available
+                    enabled: panel.dayClicks
                     gesturePolicy: TapHandler.DragThreshold
                     onTapped: panel.dayActivated(L.dayKey(dayColumn.day))
                 }
 
                 HoverHandler {
-                    enabled: Events.available
+                    enabled: panel.dayClicks
                     cursorShape: Qt.PointingHandCursor
                 }
             }
@@ -306,6 +309,7 @@ Item {
                 day: panel.todayDay
                 showColor: Events.multiColor
                 now: Events.now
+                interactive: panel.dayClicks
                 // Teil 1: die Zeile fuehrt immer auf die Kalenderseite
                 // (Events.activate bleibt der Kalenderseite und Teil 2)
                 onActivated: panel.dayActivated(panel.todayDay)

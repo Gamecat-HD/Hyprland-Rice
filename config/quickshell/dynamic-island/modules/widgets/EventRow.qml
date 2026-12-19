@@ -25,6 +25,8 @@ Rectangle {
     property real timeWidth: 78
     // Tag, unter dem die Zeile steht ("JJJJ-MM-TT"); leer = Tag des Beginns
     property string day: ""
+    // Aus: kein Klick, kein Zeigecursor, kein Hover-Ton (reine Anzeige)
+    property bool interactive: true
 
     signal activated(var event)
 
@@ -45,10 +47,12 @@ Rectangle {
     HoverHandler {
         id: hover
 
+        enabled: row.interactive
         cursorShape: Qt.PointingHandCursor
     }
 
     TapHandler {
+        enabled: row.interactive
         onTapped: row.activated(row.event)
     }
 

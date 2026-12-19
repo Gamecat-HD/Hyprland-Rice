@@ -162,7 +162,9 @@ morpht über ihr `Morph on height` hinterher. `needVisible()` lädt beim Tageswe
 Start den sichtbaren Bereich (±7 Tage) über `Events.need` nach; das Mausrad dreht überall
 die Tage. Tippen auf einen Tag (`TapHandler` je Spalte, nur Tippen – wer zieht, gibt die Geste
 an den `DragHandler`) oder auf eine Zeile meldet `dayActivated(day)`; die Notch öffnet damit
-die Kalenderseite (`LauncherState.showCalendar(screen, day)`).
+die Kalenderseite (`LauncherState.showCalendar(screen, day)`). Klick und Zeigecursor gibt es nur,
+wenn die Kalenderseite in der Reihe steht (`dayClicks: LauncherState.calendarPage`, also
+angemeldet und `notch.pageCalendar` an); sonst tut der Klick nichts, auch `showCalendar` nicht.
 
 **DayColumn.qml**: Wochentag + Datums-Pille. Styling folgt dem Abstand zur Mitte
 (`opacity: [1, 0.72, 0.48, 0.3, 0.18][distance]`), heute = `Colors.error` (rot),
@@ -184,7 +186,7 @@ wie vorher. Die reine Rechenlogik (Tage, Wortlaute, Erinnerungszeiten) steht in
 angezeigten Kalendern), Zeit in fester 78-px-Spalte (11 px, laufender Termin in `primary`),
 Titel 13 px mit Auslassung. Vergangene Termine von heute sind auf Deckkraft 0,45 gedimmt
 (kommt nur auf der Kalenderseite vor), Hover legt `alpha(fgSurface, 0.04)` darunter; die ganze
-Zeile ist klickbar (`activated(event)`). Die Kalenderseite ruft damit `Events.activate(event)`
+Zeile ist klickbar (`activated(event)`; `interactive: false` nimmt Klick, Cursor und Hover). Die Kalenderseite ruft damit `Events.activate(event)`
 (in Teil 1 noch ohne Handler), die Übersicht öffnet die Kalenderseite.
 
 **Schalter in `Config.qml`** (Notch-Seite, `meta`):
@@ -206,7 +208,8 @@ mit `Events.now` jede Minute (nur der heutige Tag); die Zeilen werden nur neu ge
 die Auswahl wirklich ändert (Vergleich in `syncEvents()`). So erscheint die Liste 2 h vor einem
 Termin und verschwindet mit seinem Ende. Gedreht auf einen anderen Tag: keine Liste, die Punkte
 bleiben; die Höhe der Karte folgt um 150 ms verzögert. Ein Klick auf einen Tag im Streifen oder
-auf eine Zeile öffnet die Kalenderseite mit diesem Tag (Zeilen: heute). `LauncherState.calendarDay`
+auf eine Zeile öffnet die Kalenderseite mit diesem Tag (Zeilen: heute); ist sie abgeschaltet
+(`notch.pageCalendar`), tut der Klick nichts und es gibt keinen Zeigecursor. `LauncherState.calendarDay`
 trägt den Tag, `CalendarPanel` liest und leert ihn beim Entstehen. Außerhalb des Grundfensters
 wird nachgeladen, bis dahin keine Punkte. Die Reihenfolge in der Übersicht bleibt Streifen, Termine,
 „Jetzt läuft“, Systemwerte, Akkus.

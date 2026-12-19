@@ -174,8 +174,13 @@ Singleton {
     // in der Uebersicht der Notch). Die Seite entsteht beim Oeffnen neu, liest
     // `calendarDay` in ihrem Component.onCompleted und leert es wieder.
     property string calendarDay: ""
+    // Kalenderseite in der Reihe (angemeldet und notch.pageCalendar an).
+    // Nur dann fuehrt ein Klick in der Uebersicht dorthin.
+    readonly property bool calendarPage: root.views.includes("calendar")
 
     function showCalendar(target: ShellScreen, day: string): void {
+        if (!root.calendarPage)
+            return;
         root.calendarDay = day;
         root.showMode(target, "calendar");
         // Gesperrt (Vollbild, kein Kalender): der Tag soll nicht beim
