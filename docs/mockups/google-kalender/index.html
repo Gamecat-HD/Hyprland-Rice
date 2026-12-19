@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Kalender in der Shell – Mockups</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 40px 80px; background: #fff; color: #1a1a1a;
+  font: 15px/1.5 Rubik, "Inter", system-ui, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; }
+h1 { font-size: 26px; font-weight: 600; margin: 0 0 8px; }
+h2 { font-size: 20px; font-weight: 600; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 1px solid #1a1a1a; }
+h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 10px; max-width: 900px; }
+a { color: inherit; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 0; }
+article { padding: 28px 0 8px; border-bottom: 1px solid #ddd; }
+section > article:last-child { border-bottom: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.single { display: grid; grid-template-columns: 1fr; gap: 12px; max-width: 900px; }
+.single figure.wide, .pair figure.wide { grid-column: 1 / -1; }
+.single:has(figure.wide) { max-width: none; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 12px; color: #666; margin-bottom: 4px; }
+figure a { display: block; overflow: hidden; background: #3a4250; }
+figure img { display: block; width: 100%; height: auto; }
+ul { margin: 14px 0 12px; padding-left: 20px; max-width: 900px; }
+li { margin: 3px 0; }
+code { font: 13px/1.4 ui-monospace, "JetBrains Mono", monospace; background: #f0f0f0; padding: 1px 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 28px; }
+.cols h3 { margin-bottom: 4px; }
+.cols ul { margin-top: 6px; }
+table { border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+td { padding: 3px 14px 3px 0; vertical-align: top; }
+@media (max-width: 1000px) { .cols, .pair { grid-template-columns: 1fr; } body { padding: 20px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Google Kalender in der Shell – Mockups</h1>
+<p>Entwurf vom 19.12.2026, nichts davon ist gebaut. Die Beschreibung mit Machbarkeit, Bauwegen und offenen Fragen steht in <a href="../../superpowers/specs/2026-12-19-google-kalender-design.md"><code>docs/superpowers/specs/2026-12-19-google-kalender-design.md</code></a>.</p>
+<p>Alle Bilder sind Mockups, nach den Maßen im QML-Code und in <code>docs/menu-style.md</code> gebaut, in den Farben des laufenden Schemas. Die Quellen liegen in <code>mockup/src/</code>. Termine, Konto und Kalender sind Attrappen. Ein Klick öffnet das Bild in voller Größe.</p>
+<nav><a href="#uebersicht">Übersicht der Notch</a><a href="#erinnerung">Erinnerung</a><a href="#kalender">Kalenderseite</a><a href="#fenster">Einstellungsfenster</a></nav>
+
+<div class="cols">
+<div>
+<h3>Neue Schalter auf der Notch-Seite</h3>
+<p>Wirken nur mit angemeldetem Kalender.</p>
+<table>
+<tr><td><code>notch.events</code></td><td>Aufgeklappt → Termine</td></tr>
+<tr><td><code>notch.reminder</code></td><td>Eingeklappt → Erinnerung</td></tr>
+<tr><td><code>notch.pageCalendar</code></td><td>Seiten → Kalender</td></tr>
+</table>
+</div>
+<div>
+<h3>Was es bewusst nicht gibt</h3>
+<ul>
+<li>Keine Knöpfe zum Anlegen oder Ändern: die Shell liest nur, ein Klick auf einen Termin öffnet ihn im Browser.</li>
+<li>Kein Zähler, keine Legende der Kalenderfarben, keine Fußzeile.</li>
+<li>Kein Schlummern: der Countdown in der eingeklappten Notch ist die bleibende Erinnerung.</li>
+</ul>
+</div>
+<div>
+<h3>Was noch entschieden werden muss</h3>
+<ul>
+<li>Darf die Shell die Titel aller Termine lesen (lesender Scope)?</li>
+<li>Eigenes Google-Projekt für die Shell oder das von Timeboxing?</li>
+<li>Die übrigen Fragen stehen am Ende der Spec, jeweils mit Vorschlag.</li>
+</ul>
+</div>
+</div>
+
+<section id="uebersicht">
+<h2>Übersicht der Notch</h2>
+<article>
+<h3>Termine unter dem Tagesstreifen</h3>
+<div class="pair"><figure><figcaption>Heute, zwei Kalender angezeigt</figcaption><a href="mockup/notch-uebersicht.png" style="aspect-ratio: 900 / 277"><img src="mockup/notch-uebersicht.png" alt="Heute, zwei Kalender angezeigt"></a></figure><figure><figcaption>Streifen auf den 24. gedreht, ein Kalender, zweite Zeile überfahren</figcaption><a href="mockup/notch-uebersicht-tag.png" style="aspect-ratio: 900 / 315"><img src="mockup/notch-uebersicht-tag.png" alt="Streifen auf den 24. gedreht, ein Kalender, zweite Zeile überfahren"></a></figure></div>
+<ul><li>Die Liste zeigt die Termine des Tages in der Mitte des Streifens und folgt, wenn man den Streifen dreht.</li><li>Zeile 36 hoch, Radius 10, Abstand 2, Rand der Liste 6. Links die Zeit in 11 px, daneben der Titel in 13 px. Kein Bedienelement rechts, die Zeile selbst öffnet den Termin im Browser.</li><li>Vergangene Termine von heute sind gedimmt, beim laufenden steht die Zeit in <code>primary</code>.</li><li>Der Farbpunkt vor der Zeit erscheint nur, wenn mindestens zwei Kalender angezeigt werden.</li><li>Der Punkt unter der Tageszahl markiert Tage mit Terminen. Der Streifen ist dafür 4 px höher als heute.</li><li>Höchstens vier Zeilen, darüber hinaus rollt die Liste.</li></ul>
+</article>
+<article>
+<h3>Tag ohne Termine</h3>
+<div class="single"><figure><figcaption>Streifen auf dem 20.</figcaption><a href="mockup/notch-uebersicht-leer.png" style="aspect-ratio: 900 / 159"><img src="mockup/notch-uebersicht-leer.png" alt="Streifen auf dem 20."></a></figure></div>
+<ul><li>Die Karte endet mit dem Streifen, genau wie heute. Kein Leertext bei jedem Überfahren der Notch.</li><li>Ohne Plugin oder ohne Anmeldung sieht die Übersicht ebenfalls so aus, nur ohne Punkte.</li></ul>
+</article>
+</section>
+
+<section id="erinnerung">
+<h2>Erinnerung</h2>
+<article>
+<h3>Meldung</h3>
+<div class="single"><figure><figcaption>Die Notch klappt für 8 Sekunden auf</figcaption><a href="mockup/notch-erinnerung.png" style="aspect-ratio: 900 / 142"><img src="mockup/notch-erinnerung.png" alt="Die Notch klappt für 8 Sekunden auf"></a></figure></div>
+<ul><li>Aufbau wie der Kopf des pkexec-Dialogs: Symbol im 38-px-Kreis, Titel 13 px, darunter Zeit und Ort in 11 px.</li><li>Nur wenn die Notch eingeklappt und frei ist. Ist sie belegt (Dialog, Launcher, offene Übersicht, Blätter-Seite), gibt es keine Karte, auch nicht später; Klang, Eintrag und Countdown bleiben.</li><li>Keine Knöpfe. Überfahren hält die Karte offen, ein Klick öffnet den Termin im Browser. Die Karte nimmt nie den Tastaturfokus.</li><li>Dazu der Klang „Neue Nachricht“. Bei „Nicht stören“ und über einem Vollbild-Fenster klappt nichts auf.</li></ul>
+</article>
+<article>
+<h3>Countdown eingeklappt</h3>
+<div class="single"><figure><figcaption>Oben wie bisher, Mitte in der Stunde vor dem Termin, unten zum Beginn</figcaption><a href="mockup/notch-eingeklappt.png" style="aspect-ratio: 900 / 190"><img src="mockup/notch-eingeklappt.png" alt="Oben wie bisher, Mitte in der Stunde vor dem Termin, unten zum Beginn"></a></figure></div>
+<ul><li>Der Countdown steht dort, wo sonst das Datum steht, in <code>primary</code>. Die Notch wird dafür etwas breiter, die Uhr bleibt mittig.</li><li>Er läuft ab 60 Minuten vor Beginn, unabhängig vom Zeitpunkt der Meldung, und nur für Termine mit Uhrzeit.</li><li>Ab dem Beginn steht eine Minute lang „Jetzt“, dann wieder das Datum.</li><li>Der Titel des Termins steht eingeklappt nie da.</li></ul>
+</article>
+<article>
+<h3>Eintrag unter der Glocke</h3>
+<div class="single"><figure><figcaption>Seite Benachrichtigungen</figcaption><a href="mockup/notch-benachrichtigung.png" style="aspect-ratio: 900 / 202"><img src="mockup/notch-benachrichtigung.png" alt="Seite Benachrichtigungen"></a></figure></div>
+<ul><li>Die Erinnerung ist eine normale Benachrichtigung der App „Kalender“ und zählt an der Glocke und am Sperrbildschirm mit.</li><li>Je Termin ein Eintrag: Eine zweite Erinnerung desselben Termins aktualisiert ihn, statt einen weiteren daneben zu legen.</li><li>Wer die Meldung nicht gesehen hat, findet sie hier.</li></ul>
+</article>
+</section>
+
+<section id="kalender">
+<h2>Kalenderseite</h2>
+<article>
+<h3>Blätter-Seite „Kalender“</h3>
+<div class="single"><figure><figcaption>Heute gewählt</figcaption><a href="mockup/notch-kalender.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender.png" alt="Heute gewählt"></a></figure></div>
+<ul><li>Neue Seite am Ende der Reihe (sechster Seitenpunkt), Breite wie alle Seiten 548. Kopf 34 mit Titel, kein Symbol.</li><li>Links das Monatsblatt: heute rot wie im Streifen, gewählter Tag mit Fläche <code>alpha(primary, 0.18)</code>, Punkt an Tagen mit Terminen. Mausrad über dem Blatt oder die beiden Pfeile wechseln den Monat.</li><li>Rechts die Termine ab dem gewählten Tag mit denselben Zeilen wie in der Übersicht. Tagesüberschriften nur, wenn mindestens zwei Tage zu sehen sind.</li><li>Steht das Blatt auf einem anderen Monat, erscheint neben dem Monatsnamen ein Textknopf „Heute“ (nicht gezeigt).</li></ul>
+</article>
+<article>
+<h3>Leer und abgelaufen</h3>
+<div class="pair"><figure><figcaption>Gewählter Tag und die folgenden ohne Termine</figcaption><a href="mockup/notch-kalender-leer.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender-leer.png" alt="Gewählter Tag und die folgenden ohne Termine"></a></figure><figure><figcaption>Anmeldung abgelaufen</figcaption><a href="mockup/notch-kalender-abgelaufen.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender-abgelaufen.png" alt="Anmeldung abgelaufen"></a></figure></div>
+<ul><li>Leer: „Keine Termine“ in 12 px, mittig, ohne Symbol. Nur wenn der Zeitraum geladen ist: Solange ein Monat außerhalb von −7 bis +60 Tagen nachlädt oder ohne Netz fehlt, steht rechts nichts und das Blatt hat keine Punkte.</li><li>Abgelaufen: Das Monatsblatt bleibt benutzbar. Statt der Termine steht der Zustand in <code>error</code> und ein Textknopf, der die Seite „Kalender“ im Fenster öffnet.</li><li>Kein Banner, kein Symbol, keine dritte Stelle: In der Übersicht verschwinden nur die Termine.</li></ul>
+</article>
+<article>
+<h3>Nicht angemeldet</h3>
+<div class="single"><figure><figcaption>Über den Launcher-Befehl „Kalender“ geöffnet</figcaption><a href="mockup/notch-kalender-abgemeldet.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender-abgemeldet.png" alt="Über den Launcher-Befehl „Kalender“ geöffnet"></a></figure></div>
+<ul><li>Der Launcher-Befehl öffnet die Seite auch ohne Anmeldung und wenn sie in der Blätter-Reihe abgeschaltet ist. Sie steht dann nicht bei den Seitenpunkten.</li><li>Monatsblatt ohne Punkte, rechts der Leertext „Kein Kalender verbunden“ und der Textknopf „Einrichten“, der die Seite „Kalender“ im Einstellungsfenster öffnet.</li><li>Ein Tastenkürzel ist nicht vorbelegt; auf der Seite Tastenkürzel kann man eins vergeben.</li></ul>
+</article>
+</section>
+
+<section id="fenster">
+<h2>Einstellungsfenster</h2>
+<article>
+<h3>Seite „Kalender“, angemeldet</h3>
+<div class="single"><figure class="wide"><figcaption>Konto, Kalenderauswahl, Erinnerungen</figcaption><a href="mockup/settings-kalender.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-kalender.png" alt="Konto, Kalenderauswahl, Erinnerungen"></a></figure></div>
+<ul><li>Eigener Eintrag in der Leiste. Die Leiste im Bild stammt aus einem vorhandenen Render, der neue Eintrag liegt unterhalb des sichtbaren Bereichs.</li><li>Google-Konto: Titel ist die Adresse, Unterzeile der Stand des Abgleichs. Im ⋮ stehen „Jetzt abgleichen“ und „Abmelden“.</li><li>Anzeigen: je Kalender Farbpunkt, Name, Schalter. Abgeschaltete Kalender werden nicht mehr abgerufen.</li><li>Vorlaufzeit: „Wie in Google“, „Zum Beginn“, 5, 10, 15 oder 30 Minuten.</li><li>Was die Notch zeigt, steht auf der Notch-Seite und nicht noch einmal hier.</li></ul>
+</article>
+<article>
+<h3>Nicht angemeldet</h3>
+<div class="pair"><figure><figcaption>Ohne Zugangsdatei</figcaption><a href="mockup/settings-kalender-abgemeldet.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-kalender-abgemeldet.png" alt="Ohne Zugangsdatei"></a></figure><figure><figcaption>Zugangsdatei hinterlegt</figcaption><a href="mockup/settings-kalender-bereit.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-kalender-bereit.png" alt="Zugangsdatei hinterlegt"></a></figure></div>
+<ul><li>Nur die Gruppe „Google-Konto“. Die anderen Gruppen erscheinen erst nach der Anmeldung.</li><li>„Datei wählen“ öffnet die Dateiauswahl. „Anmelden“ ist die eine Hauptaktion der Seite und gesperrt, bis die Datei da ist.</li><li>Während der Anmeldung steht in der Unterzeile „Warte auf den Browser…“ und rechts „Abbrechen“ (nicht gezeigt).</li></ul>
+</article>
+<article>
+<h3>Anmeldung abgelaufen und Abmelden</h3>
+<div class="pair"><figure><figcaption>Anmeldung abgelaufen</figcaption><a href="mockup/settings-kalender-abgelaufen.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-kalender-abgelaufen.png" alt="Anmeldung abgelaufen"></a></figure><figure><figcaption>Rückfrage nach „Abmelden“ im ⋮</figcaption><a href="mockup/settings-kalender-abmelden.png" style="aspect-ratio: 1400 / 900"><img src="mockup/settings-kalender-abmelden.png" alt="Rückfrage nach „Abmelden“ im ⋮"></a></figure></div>
+<ul><li>Abgelaufen: Unterzeile in <code>error</code>, rechts „Neu anmelden“. Die Gruppen darunter bleiben mit dem letzten Stand stehen.</li><li>Abmelden: Die Zeile wechselt an Ort und Stelle zur Rückfrage, sichere Aktion links, gefährliche rechts. Abmelden widerruft den Zugriff bei Google und löscht Token und Cache.</li></ul>
+</article>
+</section>
+</main>
+</body>
+</html>

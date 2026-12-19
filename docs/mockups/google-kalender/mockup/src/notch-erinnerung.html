@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>notch-erinnerung</title>
+<!-- Erinnerungskarte: die Notch klappt fuer 8 Sekunden auf. Aufbau wie der Kopf von notch/AuthPanel.qml (Symbol im 38-px-Kreis alpha(primary, 0.18), Text 13 px, Unterzeile 11 px), Rand 14, Breite pageWidth. Keine Knoepfe, kein Kopf. -->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; }
+body { font-family: 'Rubik', sans-serif; font-size: 13px; color: #dde7eb; overflow: hidden;
+  -webkit-font-smoothing: antialiased; position: relative; }
+.ms { font-family: 'Material Symbols Outlined'; font-weight: 400; font-style: normal; line-height: 1;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
+  font-optical-sizing: none; font-variation-settings: 'FILL' 0; display: inline-block; }
+.abs { position: absolute; }
+.nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body { width: 900px; height: 142px; }
+</style>
+</head>
+<body>
+<div class="abs" style="left:160px;top:0;width:16px;height:16px;background:radial-gradient(circle at 0 100%, transparent 15.5px, #000 16px)"></div><div class="abs" style="left:724px;top:0;width:16px;height:16px;background:radial-gradient(circle at 100% 100%, transparent 15.5px, #000 16px)"></div><div class="abs" style="left:176px;top:0;width:548px;height:102px;background:#000;border-radius:0 0 18px 18px"></div><div class="abs" style="left:192px;top:14px;width:4px;height:14px;border-radius:2px;background:#9fcedd"></div><div class="abs" style="left:201px;top:17px;width:4px;height:8px;border-radius:2px;background:rgba(159,206,221,0.28)"></div><div class="abs" style="left:210px;top:17px;width:4px;height:8px;border-radius:2px;background:rgba(159,206,221,0.28)"></div><div class="abs" style="left:219px;top:17px;width:4px;height:8px;border-radius:2px;background:rgba(159,206,221,0.28)"></div><div class="abs" style="left:228px;top:17px;width:4px;height:8px;border-radius:2px;background:rgba(159,206,221,0.28)"></div><div class="abs" style="left:176px;top:8px;width:548px;text-align:center;font-size:22px;font-weight:800;line-height:26px;color:#9fcedd">15:20</div><div class="abs" style="left:190px;top:48px;width:520px;height:38px;display:flex;align-items:center;gap:12px"><div style="width:38px;height:38px;border-radius:50%;background:rgba(159,206,221,0.18);flex:none;display:flex;align-items:center;justify-content:center"><span class="ms" style="font-size:20px;color:#9fcedd">event</span></div><div style="min-width:0"><div class="nw" style="font-size:13px;line-height:17px;color:#dde7eb">Paket abholen</div><div class="nw" style="font-size:11px;line-height:15px;color:#a3adb0">In 10 Minuten · 15:30–16:00 · Postfiliale Lindenstraße</div></div></div>
+</body>
+</html>
