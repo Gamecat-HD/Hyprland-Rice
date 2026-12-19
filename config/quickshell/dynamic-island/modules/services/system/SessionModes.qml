@@ -19,6 +19,8 @@ Singleton {
 
     property bool gameMode: false
     property bool noSleep: false
+    // Sitzung gesperrt; gesetzt vom Sperrbildschirm (modules/lock/Lock.qml)
+    property bool locked: false
 
     // Gewaehlte Dauer in Sekunden; -1 = nichts gewaehlt (Standard),
     // 0 = unbegrenzt. sleepRemaining ist die Restlaufzeit in Sekunden.

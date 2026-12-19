@@ -7,6 +7,7 @@ import Quickshell.Wayland
 
 import qs
 import qs.modules.services.sounds
+import qs.modules.services.system
 
 // Sperrbildschirm der Shell (ext-session-lock). Ersetzt hyprlock, das als
 // Rueckfall bleibt: ~/.config/dynamic-island/scripts/lock.sh nimmt hyprlock, wenn die
@@ -74,6 +75,7 @@ Scope {
         }
         root.snapshots = shots;
         sessionLock.locked = true;
+        SessionModes.locked = true;
         Sounds.locked(true);
     }
 
@@ -119,6 +121,7 @@ Scope {
         onUnlocked: {
             root.leaving = true;
             leaveDelay.restart();
+            SessionModes.locked = false;
             Sounds.locked(false);
         }
     }
