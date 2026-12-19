@@ -6,9 +6,11 @@ import qs
 import qs.modules.launcher
 import qs.modules.bar.components.notch
 import qs.modules.services.calendar
+import "modules/services/calendar/eventlogic.js" as L
 
 // Notch offscreen: STATE = collapsed | overview | <LauncherState-Modus>
 // | plugin:<id> (Notch-Ansicht eines Plugins) | wallpaper:<id> (Sektion der Wallpaper-Auswahl)
+// | reminder (Erinnerungskarte zum FakeCalendar-Termin "Paket abholen", nur mit CAL=1)
 // CAL=1: FakeCalendar.qml als Kalender-Quelle an Events anmelden
 ShellRoot {
     id: shell
@@ -48,6 +50,13 @@ ShellRoot {
         onTriggered: {
             const s = Quickshell.env("STATE") || "collapsed";
             if (s === "overview") notch.expanded = true;
+            else if (s === "reminder") {
+                const ev = Events.upcoming.find(e => e.id === "bald");
+                if (ev)
+                    notch.showReminder(ev, L.subline(ev, Date.now(), Events.lx));
+                else
+                    console.warn("reminder: kein Termin (CAL=1?)");
+            }
             else if (s.startsWith("plugin:")) LauncherState.showPluginView(null, s.slice(7));
             else if (s.startsWith("wallpaper:")) LauncherState.showWallpaperSection(null, s.slice(10));
             else if (s !== "collapsed" && !s.startsWith("auth")) LauncherState.showMode(null, s);

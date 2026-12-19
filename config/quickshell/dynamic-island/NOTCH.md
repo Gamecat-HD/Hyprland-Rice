@@ -124,6 +124,8 @@ Verlauf, Rand und Schatten bringt Surface mit; die Kinder liegen in dessen Karte
 | `LauncherPanel` (`id: launcher`) | 323–335 | `active: notch.appsOpen` |
 | `WallpaperPanel` (`id: wallpapers`) | 337–349 | `active: notch.wallpaperOpen` |
 | `ThemePanel` (`id: themes`) | 351–363 | `active: notch.themeOpen` |
+| `ReminderCard` (`id: reminderView`) | | Erinnerungskarte (`Events.reminderFired` → `showReminder`), 8 s, ganz unten in jeder Vorrang-Kette (`reminderOpen`) |
+| Countdown in `compactRight` | | eingeklappt statt des Datums: `event` + `Events.countdown.label` (`Config.notch.reminder`), verdraengt die Pegel |
 
 > Hinweis: Die Medien-Karte ist das Untermenue „Medien“ der Notch (`MediaViewPanel` → `MediaPanel`).
 

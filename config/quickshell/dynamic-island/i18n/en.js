@@ -1264,5 +1264,7 @@ var strings = {
     "Morgen um": "Tomorrow at",
     "Am": "On",
     "um": "at",
-    "Anmeldung bei Google abgelaufen": "Google sign-in expired"
+    "Anmeldung bei Google abgelaufen": "Google sign-in expired",
+    // Schalter der eingeklappten Notch (Countdown zum naechsten Termin)
+    "Erinnerung": "Reminder"
 };

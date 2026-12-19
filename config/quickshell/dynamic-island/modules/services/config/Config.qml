@@ -105,6 +105,7 @@ Singleton {
         "notch.clock": { title: "Uhr", group: "Eingeklappt" },
         "notch.workspaces": { title: "Workspaces", group: "Eingeklappt" },
         "notch.date": { title: "Datum", group: "Eingeklappt" },
+        "notch.reminder": { title: "Erinnerung", group: "Eingeklappt" },
         "notch.media": { title: "Cover", group: "Eingeklappt" },
         "notch.visualizer": { title: "Visualiser", group: "Eingeklappt" },
         "notch.messages": { title: "Nachrichten-Zähler", group: "Eingeklappt" },
@@ -884,6 +885,8 @@ Singleton {
                 property bool clock: true
                 property bool workspaces: true
                 property bool date: true
+                // Countdown zum naechsten Termin statt des Datums (Kalender)
+                property bool reminder: true
                 property bool media: true
                 property bool visualizer: true
                 property bool record: true

@@ -10,6 +10,7 @@ import qs.modules.services.record
 import qs.modules.services.system
 import qs.modules.services.media
 import qs.modules.services.notifications
+import qs.modules.services.calendar
 
 import qs
 import qs.modules.launcher
@@ -221,7 +222,56 @@ Item {
     // Menue baute beim Oeffnen den App-Launcher mit (~25 ms) und warf ihn weg.
     readonly property bool appsOpen: launcherOpen && LauncherState.mode === "apps"
     readonly property bool authOpen: Auth.active && Auth.screen === hostScreen
-    readonly property bool open: expanded || launcherOpen || authOpen
+    // Erinnerungskarte (Events.reminderFired, showReminder): steht in jeder
+    // Vorrang-Kette ganz unten – alles, was die Notch oeffnet, schliesst sie
+    property bool reminderOpen: false
+    property var reminderEvent: null
+    property string reminderSubline: ""
+    readonly property bool reminderShown: reminderOpen && !expanded && !launcherOpen && !authOpen
+    readonly property bool open: expanded || launcherOpen || authOpen || reminderOpen
+
+    // Eine Karte nur auf dem Bildschirm mit dem Fokus, bei zugeklappter
+    // Notch, ohne Vollbild, Game Mode und "Nicht stoeren". Nicht nachgeholt:
+    // wer gerade nicht darf, bekommt keine Karte (Klang und Eintrag kommen
+    // von Events). Eine schon gezeigte Karte macht die naechste Platz.
+    readonly property bool reminderAllowed: !expanded && !launcherOpen && !authOpen
+        && !!hostScreen && hostScreen === LauncherState.focusedScreen()
+        && !LauncherState.fullscreenOn(hostScreen) && !SessionModes.gameMode && !Notifications.dnd
+
+    // Karte zeigen (Regeln oben prueft der Aufrufer, siehe Connections)
+    function showReminder(ev: var, subline: string): void {
+        notch.reminderEvent = ev;
+        notch.reminderSubline = subline;
+        notch.reminderOpen = true;
+        openTimer.stop();
+        reminderTimer.restart();
+    }
+
+    Connections {
+        target: Events
+
+        function onReminderFired(ev: var, subline: string): void {
+            if (notch.reminderAllowed)
+                notch.showReminder(ev, subline);
+        }
+    }
+
+    // 8 s offen; solange der Zeiger darauf liegt, laeuft die Zeit nicht
+    Timer {
+        id: reminderTimer
+
+        interval: 8000
+        onTriggered: {
+            if (notch.containsMouse)
+                reminderTimer.restart();
+            else
+                notch.reminderOpen = false;
+        }
+    }
+
+    // Countdown eingeklappt rechts statt des Datums (Events.countdown)
+    readonly property var countdown: Config.notch.reminder ? Events.countdown : null
+    readonly property bool countdownShown: countdown !== null
 
     // Die Uhr rutscht beim Aufklappen etwas nach unten
     readonly property real clockDropMax: 7
@@ -238,7 +288,9 @@ Item {
     // Uhr bleibt also mittig.
     readonly property bool showMedia: Config.notch.media && Media.playing
     // Pegel rechts – eigene Einstellung, unabhaengig vom Cover
+    // Der Countdown hat Vorrang vor den Pegeln (das Cover links bleibt)
     readonly property bool showVisualizer: visualizerWanted && !(batteryWanted && !batteryRingStyle && batteryWins)
+        && !countdownShown
     readonly property real mediaArtSize: 20
     readonly property real mediaEdge: 8
 
@@ -290,10 +342,14 @@ Item {
 
     readonly property real expandedWidth: authOpen ? Math.max(collapsedWidth, authPanel.outerWidth)
                                                    : launcherOpen ? (viewOpen ? pageWidth : Math.max(collapsedWidth, launcherWidth))
+                                                   // Uebersicht und Erinnerungskarte: beide pageWidth
                                                    : pageWidth
     readonly property real expandedHeight: authOpen ? launcherTop + authPanel.outerHeight
                                                     : launcherOpen ? launcherTop + launcherHeight
+                                                    : reminderShown ? reminderTop + reminderView.outerHeight
                                                     : overviewBottom + overviewInset
+    // Die Erinnerungskarte beginnt unter der Uhr (Ueberschrift wie in der Uebersicht)
+    readonly property real reminderTop: collapsedHeight + clockDropMax
 
     anchors.horizontalCenter: parent.horizontalCenter
     // Mit Kontur: die obere Randlinie liegt ausserhalb des Bildes
@@ -307,7 +363,8 @@ Item {
     onContainsMouseChanged: {
         if (containsMouse) {
             closeTimer.stop();
-            if (!expanded && !launcherOpen && Config.notch.hoverOpen)
+            // Ueber der Erinnerungskarte: sie bleibt (reminderTimer), keine Uebersicht
+            if (!expanded && !launcherOpen && !reminderOpen && Config.notch.hoverOpen)
                 openTimer.restart();
         } else {
             openTimer.stop();
@@ -316,19 +373,29 @@ Item {
     }
 
     // Beim Zuklappen wieder auf heute zurückspringen
-    onExpandedChanged: if (!expanded) panel.dayOffset = 0
+    // Was die Notch oeffnet, schliesst die Erinnerungskarte sofort
+    onExpandedChanged: {
+        if (!expanded)
+            panel.dayOffset = 0;
+        else
+            reminderOpen = false;
+    }
     // Der Launcher übernimmt die Karte: Datums-Ansicht dabei einklappen
     // Geht ein Untermenue (Escape/Kuerzel) zu, waehrend die Maus noch auf der
     // Notch liegt, wieder aufklappen – sonst klappt sie ganz zu.
     onLauncherOpenChanged: {
-        if (launcherOpen)
+        if (launcherOpen) {
             expanded = false;
-        else if (containsMouse && Config.notch.hoverOpen)
+            reminderOpen = false;
+        } else if (containsMouse && Config.notch.hoverOpen) {
             openTimer.restart();
+        }
     }
+    onReminderOpenChanged: if (!reminderOpen) reminderTimer.stop()
     onAuthOpenChanged: {
         if (authOpen) {
             expanded = false;
+            reminderOpen = false;
             LauncherState.close();
         }
     }
@@ -518,7 +585,7 @@ Item {
             // im Launcher-Modus macht sie ganz Platz
             y: (notch.bandHeight - height) / 2 + notch.clockDrop
             // Aufgeklappt wird sie zur Ueberschrift der Karte
-            scale: notch.expanded ? 1.3 : 1
+            scale: notch.expanded || notch.reminderShown ? 1.3 : 1
             // Aufgeklappt nimmt die Uhr die Akzentfarbe an
             color: notch.open ? Colors.primary : Colors.fgBackground
             opacity: notch.launcherOpen || notch.authOpen || notch.clockHidden ? 0 : 1
@@ -552,7 +619,7 @@ Item {
                 verticalCenter: clock.verticalCenter
             }
             opacity: !notch.showWorkspaces ? 0
-                   : notch.open ? (notch.overviewShown || notch.viewOpen ? 1 : 0)
+                   : notch.open ? (notch.overviewShown || notch.viewOpen || notch.reminderShown ? 1 : 0)
                    : notch.showMedia ? 0 : 1
             visible: opacity > 0
 
@@ -648,10 +715,35 @@ Item {
                 }
             }
 
+            // Countdown zum naechsten Termin statt des Datums: Symbol und
+            // "10 min" bzw. "Jetzt" in primary, nie der Titel
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: notch.countdownShown
+                spacing: 4
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "event"
+                    color: Colors.primary
+                    font.family: "Material Symbols Outlined"
+                    font.pixelSize: 14
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: notch.countdown?.label === "now" ? I18n.tr("Jetzt") : (notch.countdown?.label ?? "")
+                    color: Colors.primary
+                    font.family: Config.font
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+            }
+
             // Wochentag und Tag, gedaempft – die Uhr bleibt der Blickfang
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: Config.notch.date && !notch.showVisualizer
+                visible: Config.notch.date && !notch.showVisualizer && !notch.countdownShown
                 text: clock.date.toLocaleDateString(I18n.locale, "ddd d")
                 color: Colors.alpha(Colors.fgBackground, 0.55)
                 font.family: Config.font
@@ -1273,6 +1365,22 @@ Item {
                 cardRadius: notch.cardRadius
                 active: true
                 flow: Auth.flow
+            }
+        }
+
+        // Erinnerungskarte: Klick oeffnet den Termin und schliesst sie
+        LazyPanel {
+            id: reminderView
+
+            open: notch.reminderShown
+
+            sourceComponent: ReminderCard {
+                topOffset: notch.reminderTop
+                cardRadius: notch.cardRadius
+                active: true
+                event: notch.reminderEvent
+                subline: notch.reminderSubline
+                onClicked: notch.reminderOpen = false
             }
         }
     }

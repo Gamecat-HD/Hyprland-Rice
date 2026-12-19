@@ -5,6 +5,7 @@
 #              power, apps, clipboard, keys
 #              auth[:failed|:root|:long] (pkexec-Dialog mit Attrappe statt polkit)
 #              plugin:<id> (Notch-Ansicht), wallpaper:<id> (Sektion der Wallpaper-Auswahl)
+#              reminder (Erinnerungskarte, nur mit CAL=1)
 #   Umgebung: SRC, OUT, DELAY, LOG wie bei settings-shot; PRE = Befehl vor
 #             dem Start in der Sandbox (z. B. shell.json im Wegwerf-HOME ändern).
 #             CAL=1 = Termine aus FakeCalendar.qml (zwei Kalender, relativ zu jetzt).
