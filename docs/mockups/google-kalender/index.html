@@ -39,9 +39,9 @@ td { padding: 3px 14px 3px 0; vertical-align: top; }
 <body>
 <main>
 <h1>Google Kalender in der Shell – Mockups</h1>
-<p>Entwurf vom 19.12.2026, nichts davon ist gebaut. Die Beschreibung mit Machbarkeit, Bauwegen und offenen Fragen steht in <a href="../../superpowers/specs/2026-12-19-google-kalender-design.md"><code>docs/superpowers/specs/2026-12-19-google-kalender-design.md</code></a>.</p>
+<p>Entwurf vom 19.12.2026, erweitert um das Kalenderfenster mit Anlegen und Bearbeiten. Nichts davon ist gebaut. Die Beschreibung mit Machbarkeit, Bauwegen und offenen Fragen steht in <a href="../../superpowers/specs/2026-12-19-google-kalender-design.md"><code>docs/superpowers/specs/2026-12-19-google-kalender-design.md</code></a>.</p>
 <p>Alle Bilder sind Mockups, nach den Maßen im QML-Code und in <code>docs/menu-style.md</code> gebaut, in den Farben des laufenden Schemas. Die Quellen liegen in <code>mockup/src/</code>. Termine, Konto und Kalender sind Attrappen. Ein Klick öffnet das Bild in voller Größe.</p>
-<nav><a href="#uebersicht">Übersicht der Notch</a><a href="#erinnerung">Erinnerung</a><a href="#kalender">Kalenderseite</a><a href="#fenster">Einstellungsfenster</a></nav>
+<nav><a href="#uebersicht">Übersicht der Notch</a><a href="#erinnerung">Erinnerung</a><a href="#kalender">Kalenderseite der Notch</a><a href="#kalenderfenster">Kalenderfenster</a><a href="#fenster">Einstellungsfenster</a></nav>
 
 <div class="cols">
 <div>
@@ -56,17 +56,18 @@ td { padding: 3px 14px 3px 0; vertical-align: top; }
 <div>
 <h3>Was es bewusst nicht gibt</h3>
 <ul>
-<li>Keine Knöpfe zum Anlegen oder Ändern: die Shell liest nur, ein Klick auf einen Termin öffnet ihn im Browser.</li>
+<li>Anlegen und Ändern nur im Kalenderfenster. Die Notch zeigt und erinnert, ein Klick auf einen Termin öffnet ihn im Fenster.</li>
 <li>Kein Zähler, keine Legende der Kalenderfarben, keine Fußzeile.</li>
 <li>Kein Schlummern: der Countdown in der eingeklappten Notch ist die bleibende Erinnerung.</li>
+<li>Keine Warteschlange: ohne Netz ist Bearbeiten gesperrt.</li>
 </ul>
 </div>
 <div>
-<h3>Was noch entschieden werden muss</h3>
+<h3>Entschieden</h3>
 <ul>
-<li>Darf die Shell die Titel aller Termine lesen (lesender Scope)?</li>
-<li>Eigenes Google-Projekt für die Shell oder das von Timeboxing?</li>
-<li>Die übrigen Fragen stehen am Ende der Spec, jeweils mit Vorschlag.</li>
+<li>Scopes <code>calendar.events</code> (lesen und schreiben) und <code>calendar.calendarlist.readonly</code>, eigenes Google-Projekt, getrennt von Timeboxing.</li>
+<li>Alle früheren Fragen sind beantwortet, die Antworten stehen am Ende der Spec.</li>
+<li>Termine mit Gästen sind in der Shell gesperrt und über „In Google öffnen“ erreichbar. Offene Fragen gibt es keine mehr.</li>
 </ul>
 </div>
 </div>
@@ -76,11 +77,11 @@ td { padding: 3px 14px 3px 0; vertical-align: top; }
 <article>
 <h3>Termine unter dem Tagesstreifen</h3>
 <div class="pair"><figure><figcaption>Heute, zwei Kalender angezeigt</figcaption><a href="mockup/notch-uebersicht.png" style="aspect-ratio: 900 / 277"><img src="mockup/notch-uebersicht.png" alt="Heute, zwei Kalender angezeigt"></a></figure><figure><figcaption>Streifen auf den 24. gedreht, ein Kalender, zweite Zeile überfahren</figcaption><a href="mockup/notch-uebersicht-tag.png" style="aspect-ratio: 900 / 315"><img src="mockup/notch-uebersicht-tag.png" alt="Streifen auf den 24. gedreht, ein Kalender, zweite Zeile überfahren"></a></figure></div>
-<ul><li>Die Liste zeigt die Termine des Tages in der Mitte des Streifens und folgt, wenn man den Streifen dreht.</li><li>Zeile 36 hoch, Radius 10, Abstand 2, Rand der Liste 6. Links die Zeit in 11 px, daneben der Titel in 13 px. Kein Bedienelement rechts, die Zeile selbst öffnet den Termin im Browser.</li><li>Vergangene Termine von heute sind gedimmt, beim laufenden steht die Zeit in <code>primary</code>.</li><li>Der Farbpunkt vor der Zeit erscheint nur, wenn mindestens zwei Kalender angezeigt werden.</li><li>Der Punkt unter der Tageszahl markiert Tage mit Terminen. Der Streifen ist dafür 4 px höher als heute.</li><li>Höchstens vier Zeilen, darüber hinaus rollt die Liste.</li></ul>
+<ul><li>Die Liste zeigt die Termine des Tages in der Mitte des Streifens und folgt, wenn man den Streifen dreht.</li><li>Zeile 36 hoch, Radius 10, Abstand 2, Rand der Liste 6. Links die Zeit in 11 px, daneben der Titel in 13 px. Kein Bedienelement rechts, die Zeile selbst öffnet den Termin im Kalenderfenster.</li><li>Vergangene Termine von heute sind gedimmt, beim laufenden steht die Zeit in <code>primary</code>.</li><li>Der Farbpunkt vor der Zeit erscheint nur, wenn mindestens zwei Kalender angezeigt werden.</li><li>Der Punkt unter der Tageszahl markiert Tage mit Terminen. Der Streifen ist dafür 4 px höher als heute.</li><li>Höchstens vier Zeilen, darüber hinaus rollt die Liste.</li></ul>
 </article>
 <article>
 <h3>Tag ohne Termine</h3>
-<div class="single"><figure><figcaption>Streifen auf dem 20.</figcaption><a href="mockup/notch-uebersicht-leer.png" style="aspect-ratio: 900 / 159"><img src="mockup/notch-uebersicht-leer.png" alt="Streifen auf dem 20."></a></figure></div>
+<div class="single"><figure><figcaption>Streifen auf dem 23.</figcaption><a href="mockup/notch-uebersicht-leer.png" style="aspect-ratio: 900 / 159"><img src="mockup/notch-uebersicht-leer.png" alt="Streifen auf dem 23."></a></figure></div>
 <ul><li>Die Karte endet mit dem Streifen, genau wie heute. Kein Leertext bei jedem Überfahren der Notch.</li><li>Ohne Plugin oder ohne Anmeldung sieht die Übersicht ebenfalls so aus, nur ohne Punkte.</li></ul>
 </article>
 </section>
@@ -90,7 +91,7 @@ td { padding: 3px 14px 3px 0; vertical-align: top; }
 <article>
 <h3>Meldung</h3>
 <div class="single"><figure><figcaption>Die Notch klappt für 8 Sekunden auf</figcaption><a href="mockup/notch-erinnerung.png" style="aspect-ratio: 900 / 142"><img src="mockup/notch-erinnerung.png" alt="Die Notch klappt für 8 Sekunden auf"></a></figure></div>
-<ul><li>Aufbau wie der Kopf des pkexec-Dialogs: Symbol im 38-px-Kreis, Titel 13 px, darunter Zeit und Ort in 11 px.</li><li>Nur wenn die Notch eingeklappt und frei ist. Ist sie belegt (Dialog, Launcher, offene Übersicht, Blätter-Seite), gibt es keine Karte, auch nicht später; Klang, Eintrag und Countdown bleiben.</li><li>Keine Knöpfe. Überfahren hält die Karte offen, ein Klick öffnet den Termin im Browser. Die Karte nimmt nie den Tastaturfokus.</li><li>Dazu der Klang „Neue Nachricht“. Bei „Nicht stören“ und über einem Vollbild-Fenster klappt nichts auf.</li></ul>
+<ul><li>Aufbau wie der Kopf des pkexec-Dialogs: Symbol im 38-px-Kreis, Titel 13 px, darunter Zeit und Ort in 11 px.</li><li>Nur wenn die Notch eingeklappt und frei ist. Ist sie belegt (Dialog, Launcher, offene Übersicht, Blätter-Seite), gibt es keine Karte, auch nicht später; Klang, Eintrag und Countdown bleiben.</li><li>Keine Knöpfe. Überfahren hält die Karte offen, ein Klick öffnet den Termin im Kalenderfenster. Die Karte nimmt nie den Tastaturfokus.</li><li>Dazu der Klang „Neue Nachricht“. Bei „Nicht stören“ und über einem Vollbild-Fenster klappt nichts auf.</li></ul>
 </article>
 <article>
 <h3>Countdown eingeklappt</h3>
@@ -105,21 +106,50 @@ td { padding: 3px 14px 3px 0; vertical-align: top; }
 </section>
 
 <section id="kalender">
-<h2>Kalenderseite</h2>
+<h2>Kalenderseite der Notch</h2>
 <article>
 <h3>Blätter-Seite „Kalender“</h3>
-<div class="single"><figure><figcaption>Heute gewählt</figcaption><a href="mockup/notch-kalender.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender.png" alt="Heute gewählt"></a></figure></div>
-<ul><li>Neue Seite am Ende der Reihe (sechster Seitenpunkt), Breite wie alle Seiten 548. Kopf 34 mit Titel, kein Symbol.</li><li>Links das Monatsblatt: heute rot wie im Streifen, gewählter Tag mit Fläche <code>alpha(primary, 0.18)</code>, Punkt an Tagen mit Terminen. Mausrad über dem Blatt oder die beiden Pfeile wechseln den Monat.</li><li>Rechts die Termine ab dem gewählten Tag mit denselben Zeilen wie in der Übersicht. Tagesüberschriften nur, wenn mindestens zwei Tage zu sehen sind.</li><li>Steht das Blatt auf einem anderen Monat, erscheint neben dem Monatsnamen ein Textknopf „Heute“ (nicht gezeigt).</li></ul>
+<div class="single"><figure><figcaption>Heute gewählt</figcaption><a href="mockup/notch-kalender.png" style="aspect-ratio: 900 / 344"><img src="mockup/notch-kalender.png" alt="Heute gewählt"></a></figure></div>
+<ul><li>Neue Seite am Ende der Reihe (sechster Seitenpunkt), Breite wie alle Seiten 548. Kopf 34 mit Titel, kein Symbol.</li><li>Links das Monatsblatt: heute rot wie im Streifen, gewählter Tag mit Fläche <code>alpha(primary, 0.18)</code>, Punkt an Tagen mit Terminen. Mausrad über dem Blatt oder die beiden Pfeile wechseln den Monat.</li><li>Rechts die Termine ab dem gewählten Tag mit denselben Zeilen wie in der Übersicht. Tagesüberschriften nur, wenn mindestens zwei Tage zu sehen sind.</li><li>Rechts in der Monatszeile der eine Symbolknopf der Seite: er öffnet das Kalenderfenster. Anlegen und Ändern gibt es in der Notch nicht (G4).</li><li>Ein Klick auf einen Termin öffnet ihn im Fenster.</li><li>Steht das Blatt auf einem anderen Monat, erscheint neben dem Monatsnamen ein Textknopf „Heute“ (nicht gezeigt).</li></ul>
 </article>
 <article>
 <h3>Leer und abgelaufen</h3>
-<div class="pair"><figure><figcaption>Gewählter Tag und die folgenden ohne Termine</figcaption><a href="mockup/notch-kalender-leer.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender-leer.png" alt="Gewählter Tag und die folgenden ohne Termine"></a></figure><figure><figcaption>Anmeldung abgelaufen</figcaption><a href="mockup/notch-kalender-abgelaufen.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender-abgelaufen.png" alt="Anmeldung abgelaufen"></a></figure></div>
-<ul><li>Leer: „Keine Termine“ in 12 px, mittig, ohne Symbol. Nur wenn der Zeitraum geladen ist: Solange ein Monat außerhalb von −7 bis +60 Tagen nachlädt oder ohne Netz fehlt, steht rechts nichts und das Blatt hat keine Punkte.</li><li>Abgelaufen: Das Monatsblatt bleibt benutzbar. Statt der Termine steht der Zustand in <code>error</code> und ein Textknopf, der die Seite „Kalender“ im Fenster öffnet.</li><li>Kein Banner, kein Symbol, keine dritte Stelle: In der Übersicht verschwinden nur die Termine.</li></ul>
+<div class="pair"><figure><figcaption>Gewählter Tag und die folgenden ohne Termine</figcaption><a href="mockup/notch-kalender-leer.png" style="aspect-ratio: 900 / 344"><img src="mockup/notch-kalender-leer.png" alt="Gewählter Tag und die folgenden ohne Termine"></a></figure><figure><figcaption>Anmeldung abgelaufen</figcaption><a href="mockup/notch-kalender-abgelaufen.png" style="aspect-ratio: 900 / 344"><img src="mockup/notch-kalender-abgelaufen.png" alt="Anmeldung abgelaufen"></a></figure></div>
+<ul><li>Leer: „Keine Termine“ in 12 px, mittig, ohne Symbol. Nur wenn der Zeitraum geladen ist: Solange ein Monat außerhalb von −7 bis +60 Tagen nachlädt oder ohne Netz fehlt, steht rechts nichts und das Blatt hat keine Punkte.</li><li>Abgelaufen: Das Monatsblatt bleibt benutzbar. Statt der Termine steht der Zustand in <code>error</code> und ein Textknopf, der die Seite „Kalender“ im Einstellungsfenster öffnet. Der Sprung ins Kalenderfenster entfällt in diesem Zustand.</li><li>Kein Banner, kein Symbol, keine dritte Stelle: In der Übersicht verschwinden nur die Termine.</li></ul>
+</article>
+</section>
+
+<section id="kalenderfenster">
+<h2>Kalenderfenster</h2>
+<article>
+<h3>Woche</h3>
+<div class="single"><figure class="wide"><figcaption>Laufende Woche, Samstag 14:52</figcaption><a href="mockup/fenster-woche.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-woche.png" alt="Laufende Woche, Samstag 14:52"></a></figure></div>
+<ul><li>Eigenes Fenster mit dem Rahmen des Einstellungsfensters, ohne Leiste links. Öffnet über den Launcher-Befehl „Kalender“, einen Klick auf einen Termin in der Notch und den Symbolknopf der Kalenderseite.</li><li>Der Titel ist der Zeitraum (24 px Medium), es gibt keine zweite Zeile darunter. Rechts: Zurück und Vor, „Heute“ (nur wenn der Zeitraum heute nicht enthält, der Platz bleibt frei), Dropdown Woche/Monat, „Neuer Termin“ als die eine Hauptaktion, ⋮ und Schließen.</li><li>Zeitraster mit Stundenspalte, Ganztagsleiste über dem Raster, Linie für jetzt in <code>error</code> (heute ist überall rot). Überlappende Termine stehen nebeneinander (Mittwoch).</li><li>Block: Radius 8, Fläche in der gedämpften Kalenderfarbe, Titel 12 px, Zeit 11 px ab 38 px Höhe. Kein Balken, kein Symbol.</li><li>Ziehen verschiebt einen Termin (Raster 15 Minuten, auch auf einen anderen Tag), Ziehen an der Unterkante ändert die Länge. Klick oder Ziehen in eine freie Stelle legt einen Entwurf an.</li><li>In der Ganztagsleiste zieht man tageweise und verlängert am rechten Rand; zwischen Leiste und Raster wird nicht gezogen. Termine mit Uhrzeit über Mitternacht oder mehrere Tage stehen in der Leiste, mit der Uhrzeit vor dem Titel.</li><li>Nach dem Loslassen steht der Block sofort am neuen Platz und springt bei einem Fehler zurück.</li></ul>
 </article>
 <article>
-<h3>Nicht angemeldet</h3>
-<div class="single"><figure><figcaption>Über den Launcher-Befehl „Kalender“ geöffnet</figcaption><a href="mockup/notch-kalender-abgemeldet.png" style="aspect-ratio: 900 / 328"><img src="mockup/notch-kalender-abgemeldet.png" alt="Über den Launcher-Befehl „Kalender“ geöffnet"></a></figure></div>
-<ul><li>Der Launcher-Befehl öffnet die Seite auch ohne Anmeldung und wenn sie in der Blätter-Reihe abgeschaltet ist. Sie steht dann nicht bei den Seitenpunkten.</li><li>Monatsblatt ohne Punkte, rechts der Leertext „Kein Kalender verbunden“ und der Textknopf „Einrichten“, der die Seite „Kalender“ im Einstellungsfenster öffnet.</li><li>Ein Tastenkürzel ist nicht vorbelegt; auf der Seite Tastenkürzel kann man eins vergeben.</li></ul>
+<h3>Monat</h3>
+<div class="single"><figure class="wide"><figcaption>Dezember, heute gewählt</figcaption><a href="mockup/fenster-monat.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-monat.png" alt="Dezember, heute gewählt"></a></figure></div>
+<ul><li>Wie die Kalenderseite der Notch, nur größer: links das Monatsblatt, rechts die Termine ab dem gewählten Tag mit denselben Zeilen.</li><li>Im Blatt stehen je Tag so viele Titel, wie in die Zelle passen. Kein „weitere“ und keine Zahl; die vollständige Liste steht rechts.</li><li>Ein Klick auf einen Tag wählt ihn, „Neuer Termin“ legt am gewählten Tag an. Ein Klick auf einen Termin öffnet die Seitenleiste an der Stelle der Liste.</li></ul>
+</article>
+<article>
+<h3>Termin bearbeiten</h3>
+<div class="single"><figure class="wide"><figcaption>Termin angeklickt, Ort geändert</figcaption><a href="mockup/fenster-bearbeiten.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-bearbeiten.png" alt="Termin angeklickt, Ort geändert"></a></figure></div>
+<ul><li>Seitenleiste rechts (360 breit): Titel, Ganztägig, Beginn, Ende, Ort, Kalender, Erinnerung, Wiederholung. Rand 14, Gruppen wie im Einstellungsfenster, je Zeile ein Bedienelement.</li><li>Der gewählte Block bekommt einen Rand in <code>primary</code>.</li><li>„Speichern“ ist die Hauptaktion und erst frei, wenn etwas geändert ist. Solange die Seitenleiste offen ist, ist „Neuer Termin“ im Kopf ein schlichter Textknopf: Es gibt immer nur eine gefüllte Aktion.</li><li>Im ⋮ der Seitenleiste: „Löschen“ und „In Google öffnen“. Das Kreuz schließt die Seitenleiste.</li><li>Mit ungespeicherten Änderungen fragt die Aktionszeile bei allem, was den Inhalt ersetzen würde (Schließen, anderer Termin, „Neuer Termin“, Blättern), „Änderungen verwerfen?“ mit „Weiter bearbeiten“ links und „Verwerfen“ rechts.</li><li>Gespeichert werden nur die geänderten Felder. Beschreibung, Gäste und Konferenz-Link eines Termins bleiben unberührt, die Shell holt sie gar nicht erst.</li></ul>
+</article>
+<article>
+<h3>Neuer Termin</h3>
+<div class="single"><figure class="wide"><figcaption>Klick in eine freie Stelle am Sonntag</figcaption><a href="mockup/fenster-neu.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-neu.png" alt="Klick in eine freie Stelle am Sonntag"></a></figure></div>
+<ul><li>Der Entwurf steht als Block im Raster und lässt sich dort weiter ziehen; die Felder folgen.</li><li>Die Seitenleiste öffnet mit dem Titel im Fokus. Kein ⋮, weil es nichts zu löschen gibt.</li><li>Zu Google geht erst etwas mit „Speichern“. Im Dropdown „Kalender“ stehen nur Kalender mit Schreibrecht.</li></ul>
+</article>
+<article>
+<h3>Rückfragen</h3>
+<div class="pair"><figure><figcaption>Serientermin geändert und „Speichern“ gedrückt</figcaption><a href="mockup/fenster-serie.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-serie.png" alt="Serientermin geändert und „Speichern“ gedrückt"></a></figure><figure><figcaption>„Löschen“ im ⋮ der Seitenleiste</figcaption><a href="mockup/fenster-loeschen.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-loeschen.png" alt="„Löschen“ im ⋮ der Seitenleiste"></a></figure></div>
+<ul><li>Die Aktionszeile der Seitenleiste wechselt an Ort und Stelle: ein Text mit Fragezeichen, sichere Aktion links.</li><li>Bei Serienterminen sind „Kalender“ und „Wiederholung“ gesperrt (gedämpft, ohne Symbol); die Regel ändert man über „In Google öffnen“ im ⋮.</li><li>„Alle Termine“ gibt es nur, wenn sich Uhrzeit, Dauer, Titel, Ort oder Erinnerung ändern. Wechselt der Tag, bietet die Rückfrage nur „Abbrechen“ und „Nur dieser Termin“.</li><li>Serie: „Nur dieser Termin“ oder „Alle Termine“. „Dieser und alle folgenden“ gibt es nicht. Beim Löschen einer Serie heißt der Text „Serientermin löschen?“ und beide Knöpfe rechts sind <code>danger</code>.</li><li>Nach dem Ziehen eines Serientermins im Raster öffnet die Seitenleiste mit derselben Rückfrage; der Block steht solange vorläufig am neuen Platz.</li></ul>
+</article>
+<article>
+<h3>Gesperrt und nicht angemeldet</h3>
+<div class="pair"><figure><figcaption>Ohne Netz</figcaption><a href="mockup/fenster-gesperrt.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-gesperrt.png" alt="Ohne Netz"></a></figure><figure><figcaption>Kein Kalender angemeldet</figcaption><a href="mockup/fenster-abgemeldet.png" style="aspect-ratio: 1200 / 780"><img src="mockup/fenster-abgemeldet.png" alt="Kein Kalender angemeldet"></a></figure></div>
+<ul><li>Ohne Netz: Termine aus dem Cache, eine Textzeile im Kopf. „Neuer Termin“, Ziehen und alle Felder sind gesperrt. Nichts wird für später vorgemerkt.</li><li>Anmeldung abgelaufen: wie „nicht angemeldet“, mit „Anmeldung abgelaufen“ in <code>error</code> und dem Textknopf „Neu anmelden“ (nicht gezeigt).</li><li>Nicht angemeldet: Leertext „Kein Kalender verbunden“ und der Textknopf „Einrichten“, der die Seite „Kalender“ im Einstellungsfenster öffnet. Dieser Zustand lag vorher auf der Kalenderseite der Notch; der Launcher-Befehl öffnet jetzt das Fenster.</li></ul>
 </article>
 </section>
 
