@@ -78,6 +78,7 @@ var strings = {
     "Anordnung": "Layout",
     "Anzeige": "Display",
     "Anzeigen": "Indicators",
+    "calendar|Anzeigen": "Calendars shown",
     "Anzeigename": "Display name",
     "API-Key ungültig": "Invalid API key",
     "App-Menü": "App menu",

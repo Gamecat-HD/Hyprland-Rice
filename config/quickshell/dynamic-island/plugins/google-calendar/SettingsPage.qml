@@ -21,7 +21,7 @@ Item {
     readonly property var svc: page.plugin ? page.plugin.main : null
 
     // Zustand des Dienstes, mit sicheren Vorgaben solange er fehlt
-    readonly property string state: page.svc?.state ?? "setup"
+    readonly property string svcState: page.svc?.state ?? "setup"
     readonly property string error: page.svc?.error ?? ""
     readonly property real updated: page.svc?.updated ?? 0
     readonly property string account: page.svc?.account ?? ""
@@ -31,7 +31,7 @@ Item {
 
     // Angemeldet = Konto vorhanden (auch abgelaufene Anmeldung); dann stehen
     // Anzeigen und Erinnerungen mit dem letzten Stand da
-    readonly property bool signedIn: page.state === "ok" || page.state === "auth"
+    readonly property bool signedIn: page.svcState === "ok" || page.svcState === "auth"
 
     // Kalenderliste aus dem Dienst; bei abgelaufener Anmeldung nach dem Start
     // holt die Seite sie einmal aus dem Cache des Helfers
@@ -65,13 +65,13 @@ Item {
     function clientSubtitle(): string {
         if (page.clientError !== "")
             return I18n.tr("Keine Desktop-Client-Datei");
-        if (page.state === "setup")
+        if (page.svcState === "setup")
             return I18n.tr("Desktop-Client aus der Google Cloud Console");
         return I18n.tr("Hinterlegt");
     }
 
     function loginSubtitle(): string {
-        return page.state === "waiting" ? I18n.tr("Warte auf den Browser…") : I18n.tr("Öffnet den Browser");
+        return page.svcState === "waiting" ? I18n.tr("Warte auf den Browser…") : I18n.tr("Öffnet den Browser");
     }
 
     function leadLabel(value: var): string {
@@ -107,17 +107,25 @@ Item {
     }
 
     function toggleCalendar(id: string, on: bool): void {
+        if (!page.svc)
+            return;
         if (page.extraCalendars.length > 0) {
-            page.extraCalendars = page.extraCalendars.map(c => c.id === id
-                ? Object.assign({}, c, { shown: on })
-                : c);
+            // Erst nach der Bestaetigung des Helfers umschalten; schlaegt
+            // `show` fehl, bleibt der Schalter auf dem alten Stand
+            page.svc.request("show", { calendar: id, on: on }, res => {
+                if (!res?.ok)
+                    return;
+                page.extraCalendars = page.extraCalendars.map(c => c.id === id
+                    ? Object.assign({}, c, { shown: on })
+                    : c);
+            });
+            return;
         }
-        if (page.svc)
-            page.svc.setShown(id, on);
+        page.svc.setShown(id, on);
     }
 
     onVisibleChanged: if (!visible) page.logoutAsk = false
-    onStateChanged: page.ensureCalendars()
+    onSvcStateChanged: page.ensureCalendars()
 
     Component.onCompleted: page.ensureCalendars()
 
@@ -248,6 +256,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                 }
                                 label: I18n.tr("Datei wählen")
+                                enabled: page.svcState !== "waiting"
                                 onClicked: if (page.svc)
                                     page.svc.pickClient()
                             }
@@ -305,13 +314,13 @@ Item {
                                     rightMargin: 16
                                     verticalCenter: parent.verticalCenter
                                 }
-                                label: page.state === "waiting" ? I18n.tr("Abbrechen") : I18n.tr("Anmelden")
-                                filled: page.state !== "waiting"
-                                enabled: page.state === "waiting" || page.state === "signedout"
+                                label: page.svcState === "waiting" ? I18n.tr("Abbrechen") : I18n.tr("Anmelden")
+                                filled: page.svcState !== "waiting"
+                                enabled: page.svcState === "waiting" || page.svcState === "signedout"
                                 onClicked: {
                                     if (!page.svc)
                                         return;
-                                    if (page.state === "waiting")
+                                    if (page.svcState === "waiting")
                                         page.svc.cancelLogin();
                                     else
                                         page.svc.login();
@@ -325,7 +334,7 @@ Item {
 
                             width: parent.width
                             height: 60
-                            visible: page.state === "ok" && !page.logoutAsk
+                            visible: page.svcState === "ok" && !page.logoutAsk
 
                             Column {
                                 anchors {
@@ -381,7 +390,7 @@ Item {
 
                             width: parent.width
                             height: 50
-                            visible: page.state === "ok" && page.logoutAsk
+                            visible: page.svcState === "ok" && page.logoutAsk
 
                             Text {
                                 anchors {
@@ -427,7 +436,7 @@ Item {
 
                             width: parent.width
                             height: 60
-                            visible: page.state === "auth"
+                            visible: page.svcState === "auth"
 
                             Column {
                                 anchors {
@@ -488,7 +497,7 @@ Item {
                     id: calendarsHeading
 
                     leftPadding: 4
-                    text: I18n.tr("Anzeigen")
+                    text: I18n.tr("Anzeigen", "calendar")
                     color: Colors.fgSurfaceVariant
                     font.family: Config.font
                     font.pixelSize: 13
