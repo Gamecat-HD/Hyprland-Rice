@@ -11,8 +11,8 @@ Dauerprozess:
 
 `serve` spricht auf stdin/stdout JSON-Zeilen, je Zeile eine Anfrage
 {"id": <n>, "cmd": "<name>", ...} und je Zeile eine Antwort
-{"id": <n>, ...}. Unbekannte Auftraege, kaputte Zeilen (auch kein UTF-8)
-und Fehler ergeben {"id": <n>, "ok": false, "error": "api"}, der Prozess
+{"id": <n>, ...}. Unbekannte Auftraege und kaputte Zeilen (auch kein UTF-8)
+ergeben {"id": <n>, "ok": false, "error": "api"}, der Prozess
 laeuft weiter. `serve` endet bei EOF auf stdin. `serve` und `login` haengen
 am Elternprozess (PDEATHSIG).
 
@@ -22,6 +22,17 @@ Befehle von `serve`:
     reload   wie status, verwirft vorher das Access-Token im Speicher
     logout   widerruft das Token (Fehler egal), loescht token.json,
              calendars.json, fired.json und den Cache-Ordner -> { ok: true }
+    sync     Feld `force`; Kalenderliste (hoechstens stuendlich, mit force
+             sofort) und Termine des Grundfensters (heute - 7 bis heute + 60,
+             lokale Tage) je sichtbarem Kalender, mit If-None-Match
+             -> { ok, updated, stale, error, from, to, calendars, events }.
+             Fehler: letzter Stand mit stale: true (wie weather.py), ohne
+             Cache ok: false; bei "auth"/"setup" nie Termine.
+    calendars  { ok, calendars: [{ id, name, color, primary, role, shown }] }
+    show     Felder `calendar`, `on` (bool) -> { ok: true }
+
+Fehler, die aus einem Befehl entkommen, ergeben ihren Code (GcalError.code),
+alles andere "api".
 
 Kurzprozesse schreiben je eine JSON-Zeile auf stdout:
 
@@ -66,7 +77,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zoneinfo
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from http.client import HTTPException     # `http` ist hier die Funktion unten
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -82,6 +95,17 @@ MAX_CALLBACK_REQUEST = 64 * 1024        # groesste Anfrage an den Loopback
 MAX_CLIENT_FILE = 64 * 1024             # groesste Zugangsdatei
 LOGIN_TIMEOUT = 300                     # s Warten auf den Browser
 TOKEN_MARGIN = 60                       # s vor Ablauf neu holen
+WINDOW_BEFORE = 7                       # Tage vor heute im Grundfenster
+WINDOW_AFTER = 60                       # Tage nach heute (Ende exklusiv)
+LIST_MAX_AGE = 3600                     # s, Kalenderliste hoechstens einmal je Stunde
+MONTH_KEEP = 30 * 86400                 # s ohne Anzeige, dann wird ein Monat geloescht
+MAX_PAGES = 50                          # Seiten je Liste, Schutz vor Endlosschleifen
+# Feldauswahl nach Spec "Abruf": nie description, Gaeste-Namen/-Adressen,
+# conferenceData, attachments, extendedProperties.
+EVENT_FIELDS = ("etag,accessRole,defaultReminders,nextPageToken,"
+                "items(id,etag,status,summary,start,end,location,htmlLink,reminders,eventType,"
+                "recurringEventId,originalStartTime,organizer(self),attendees(self,responseStatus))")
+LIST_FIELDS = "items(id,summary,summaryOverride,backgroundColor,primary,selected,accessRole),nextPageToken"
 PAGE_OK = "Angemeldet. Dieses Fenster kann geschlossen werden."
 PAGE_FAIL = "Anmeldung fehlgeschlagen. Dieses Fenster kann geschlossen werden."
 PAGE_NOT_FOUND = "Nicht gefunden."
@@ -632,6 +656,149 @@ def run_login(paths: Paths, endpoints: Endpoints, emit: Callable[[dict], None],
         server.server_close()
 
 
+# --- Abgleich --------------------------------------------------------------
+
+def _zone_from_system() -> str:
+    """IANA-Name aus /etc/localtime (Verweis in zoneinfo/) oder /etc/timezone, sonst ""."""
+    target = os.path.realpath("/etc/localtime")
+    if "/zoneinfo/" in target:
+        return target.split("/zoneinfo/", 1)[1]
+    try:
+        return Path("/etc/timezone").read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def _valid_zone(name: str) -> bool:
+    if not name or name.startswith("/"):
+        return False
+    try:
+        zoneinfo.ZoneInfo(name)
+    except (ValueError, OSError, zoneinfo.ZoneInfoNotFoundError):
+        return False
+    return True
+
+
+def local_zone() -> str:
+    """IANA-Name der Zeitzone des Rechners: `TZ`, dann /etc/localtime, sonst "UTC".
+
+    Gerechnet wird ueber die Zone der C-Bibliothek (`datetime.astimezone()`),
+    die denselben Quellen folgt; der Name geht nur als `timeZone` an Google.
+    """
+    for name in (os.environ.get("TZ", "").removeprefix(":"), _zone_from_system()):
+        if _valid_zone(name):
+            return name
+    return "UTC"
+
+
+def base_window(now: float) -> tuple[date, date]:
+    """Grundfenster als lokale Tage: heute - 7 bis heute + 60 (exklusiv)."""
+    today = datetime.fromtimestamp(now).date()
+    return today - timedelta(days=WINDOW_BEFORE), today + timedelta(days=WINDOW_AFTER)
+
+
+def _local_midnight(day: date) -> str:
+    return datetime(day.year, day.month, day.day).astimezone().isoformat(timespec="seconds")
+
+
+def _local_iso(now: float) -> str:
+    return datetime.fromtimestamp(now, tz=timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def _text(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _number(value: object) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
+def _when(obj: object) -> tuple[str, bool] | None:
+    """(Wert, ganztaegig) aus start/end/originalStartTime."""
+    if not isinstance(obj, dict):
+        return None
+    if _text(obj.get("dateTime")):
+        return obj["dateTime"], False
+    if _text(obj.get("date")):
+        return obj["date"], True
+    return None
+
+
+def _dicts(value: object) -> list[dict]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _popup_minutes(entries: list[dict]) -> list[int]:
+    return [e["minutes"] for e in entries
+            if e.get("method") == "popup" and isinstance(e.get("minutes"), int)
+            and not isinstance(e.get("minutes"), bool) and e["minutes"] >= 0]
+
+
+def normalize(item: object, cal: dict) -> dict | None:
+    """Termin von Google -> Termin-Form; None fuer Abgesagtes, selbst
+    Abgelehntes, `workingLocation` und Eintraege ohne id oder Beginn."""
+    if not isinstance(item, dict):
+        return None
+    if item.get("status") == "cancelled" or item.get("eventType") == "workingLocation":
+        return None
+    attendees = _dicts(item.get("attendees"))
+    if any(a.get("self") is True and a.get("responseStatus") == "declined" for a in attendees):
+        return None
+    start = _when(item.get("start"))
+    if start is None or not _text(item.get("id")):
+        return None
+    end = _when(item.get("end")) or start
+    organizer = item.get("organizer")
+    original = _when(item.get("originalStartTime"))
+
+    rem = item.get("reminders")
+    rem = rem if isinstance(rem, dict) else {}
+    overrides = _dicts(rem.get("overrides"))
+    if rem.get("useDefault", not overrides) is True:
+        minutes, mode = _popup_minutes(_dicts(cal.get("defaultReminders"))), "default"
+    else:
+        minutes = _popup_minutes(overrides)
+        single_popup = len(overrides) == 1 and len(minutes) == 1
+        mode = "custom" if not overrides or single_popup else "other"
+
+    return {
+        "id": item["id"],
+        "calendar": _text(cal.get("id")),
+        "title": _text(item.get("summary")),
+        "location": _text(item.get("location")),
+        "allDay": start[1],
+        "start": start[0],
+        "end": end[0],
+        "timeZone": _text(item["start"].get("timeZone")),
+        "etag": _text(item.get("etag")),
+        "link": _text(item.get("htmlLink")),
+        "series": _text(item.get("recurringEventId")),
+        "originalStart": original[0] if original else "",
+        "own": organizer.get("self") is True if isinstance(organizer, dict) else True,
+        "guests": any(a.get("self") is not True for a in attendees),
+        "kind": _text(item.get("eventType")) or "default",
+        "reminders": minutes,
+        "reminderMode": mode,
+    }
+
+
+def _calendar(item: dict, shown: dict) -> dict | None:
+    """Eintrag der Kalenderliste -> Kalender-Form; Auswahl, sonst Googles `selected`."""
+    cid = _text(item.get("id"))
+    if not cid:
+        return None
+    return {
+        "id": cid,
+        "name": _text(item.get("summaryOverride")) or _text(item.get("summary")),
+        "color": _text(item.get("backgroundColor")),
+        "primary": item.get("primary") is True,
+        "role": _text(item.get("accessRole")),
+        "shown": shown[cid] if cid in shown else item.get("selected") is True,
+    }
+
+
 # --- Dauerprozess ----------------------------------------------------------
 
 def _describe(exc: BaseException) -> str:
@@ -639,6 +806,11 @@ def _describe(exc: BaseException) -> str:
     if isinstance(exc, ApiError):
         return f"ApiError {exc.status}"
     return type(exc).__name__
+
+
+def _log(exc: BaseException) -> None:
+    sys.stderr.write(f"gcal: {_describe(exc)}\n")
+    sys.stderr.flush()
 
 
 class Helper:
@@ -652,6 +824,9 @@ class Helper:
             "status": self._status,
             "reload": self._reload,
             "logout": self._logout,
+            "sync": self._sync,
+            "calendars": self._calendars,
+            "show": self._show,
         }
 
     def handle(self, msg: dict) -> dict:
@@ -662,9 +837,8 @@ class Helper:
                 raise KeyError(cmd)
             return method(msg)
         except Exception as exc:  # noqa: BLE001
-            sys.stderr.write(f"gcal: {_describe(exc)}\n")
-            sys.stderr.flush()
-            return {"ok": False, "error": "api"}
+            _log(exc)
+            return {"ok": False, "error": exc.code if isinstance(exc, GcalError) else "api"}
 
     def _status(self, msg: dict) -> dict:
         if load_client(self.paths) is None:
@@ -695,6 +869,185 @@ class Helper:
             (self.paths.state / name).unlink(missing_ok=True)
         shutil.rmtree(self.paths.cache, ignore_errors=True)
         return {"ok": True}
+
+    # Kalenderliste und Auswahl
+
+    def _selection(self) -> dict:
+        """calendars.json; kaputt oder fehlend -> leere Auswahl."""
+        data = read_json(self.paths.state / "calendars.json")
+        data = data if isinstance(data, dict) else {}
+        shown = data.get("shown")
+        shown = shown if isinstance(shown, dict) else {}
+        return {
+            "shown": {k: v for k, v in shown.items() if isinstance(k, str) and isinstance(v, bool)},
+            "lastUsed": _text(data.get("lastUsed")),
+        }
+
+    def _list_cache(self) -> tuple[float, list[dict]] | None:
+        data = read_json(self.paths.cache / "calendarlist.json")
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            return None
+        fetched = _number(data.get("fetched"))
+        return (fetched if fetched is not None else 0.0), _dicts(data["items"])
+
+    def _calendar_rows(self, items: list[dict]) -> list[dict]:
+        shown = self._selection()["shown"]
+        return [c for c in (_calendar(i, shown) for i in items) if c is not None]
+
+    def _calendars(self, msg: dict) -> dict:
+        listing = self._list_cache()
+        return {"ok": True, "calendars": self._calendar_rows(listing[1] if listing else [])}
+
+    def _show(self, msg: dict) -> dict:
+        cid, on = msg.get("calendar"), msg.get("on")
+        if not _text(cid) or not isinstance(on, bool):
+            raise ValueError("show")
+        sel = self._selection()
+        sel["shown"][cid] = on
+        write_private(self.paths.state / "calendars.json", sel)
+        return {"ok": True}
+
+    def _fetch_calendar_list(self) -> list[dict]:
+        params = {"fields": LIST_FIELDS}
+        items: list[dict] = []
+        for _page in range(MAX_PAGES):
+            _status, _h, body = self.api.request("GET", "/users/me/calendarList", params)
+            items += [i for i in _dicts(body.get("items")) if _text(i.get("id"))]
+            nxt = _text(body.get("nextPageToken"))
+            if not nxt:
+                return items
+            params = {**params, "pageToken": nxt}
+        raise ApiError(200)     # mehr Seiten als MAX_PAGES
+
+    # Abgleich
+
+    def _events_cache(self) -> dict | None:
+        data = read_json(self.paths.cache / "events.json")
+        if not isinstance(data, dict):
+            return None
+        if not all(_text(data.get(k)) for k in ("updated", "from", "to")):
+            return None
+        etags = data.get("etags")
+        if not isinstance(etags, dict) or not isinstance(data.get("events"), list):
+            return None
+        return {
+            "updated": data["updated"], "from": data["from"], "to": data["to"],
+            "etags": {k: v for k, v in etags.items() if isinstance(k, str) and _text(v)},
+            "events": _dicts(data["events"]),
+        }
+
+    def _fetch_events(self, cid: str, first: date, last: date,
+                      etag: str | None) -> tuple[str, list[dict]] | None:
+        """(ETag, Termine) eines Kalenders im Fenster; None bei 304 auf `etag`."""
+        path = "/calendars/" + urllib.parse.quote(cid, safe="") + "/events"
+        params = {
+            "timeMin": _local_midnight(first),
+            "timeMax": _local_midnight(last),
+            "singleEvents": "true",
+            "orderBy": "startTime",
+            "timeZone": local_zone(),
+            "maxResults": "2500",
+            "fields": EVENT_FIELDS,
+        }
+        new_etag = ""
+        defaults: object = None
+        events: list[dict] = []
+        for page in range(MAX_PAGES):
+            headers = {"If-None-Match": etag} if etag and page == 0 else None
+            status, hdrs, body = self.api.request("GET", path, params, headers=headers)
+            if status == 304:
+                if headers:
+                    return None
+                raise ApiError(status)
+            if page == 0:
+                new_etag = _text(hdrs.get("etag")) or _text(body.get("etag"))
+            if defaults is None:
+                defaults = body.get("defaultReminders")
+            cal = {"id": cid, "defaultReminders": defaults}
+            for item in _dicts(body.get("items")):
+                ev = normalize(item, cal)
+                if ev is not None:
+                    events.append(ev)
+            nxt = _text(body.get("nextPageToken"))
+            if not nxt:
+                return new_etag, events
+            params = {**params, "pageToken": nxt}
+        raise ApiError(200)     # mehr Seiten als MAX_PAGES
+
+    def _prune_months(self, now: float) -> None:
+        """Loescht Monatsdateien, die laenger als 30 Tage nicht angezeigt wurden."""
+        try:
+            files = list((self.paths.cache / "months").glob("*.json"))
+        except OSError:
+            return
+        for path in files:
+            data = read_json(path)
+            shown = _number(data.get("lastShown")) if isinstance(data, dict) else None
+            if shown is None:
+                try:
+                    shown = path.stat().st_mtime
+                except OSError:
+                    continue
+            if now - shown > MONTH_KEEP:
+                path.unlink(missing_ok=True)
+
+    def _sync(self, msg: dict) -> dict:
+        """Kalenderliste (hoechstens stuendlich, `force` sofort) und Termine des
+        Grundfensters je sichtbarem Kalender; bei Fehler der Cache mit `stale`."""
+        force = msg.get("force") is True
+        now = self.clock()
+        first, last = base_window(now)
+        frm, to = first.isoformat(), last.isoformat()
+        self._prune_months(now)
+        cache = self._events_cache()
+        listing = self._list_cache()
+        if load_client(self.paths) is None:
+            return self._failed("setup", cache, listing, frm, to)
+        try:
+            if force or listing is None or not 0 <= now - listing[0] < LIST_MAX_AGE:
+                items = self._fetch_calendar_list()
+                write_private(self.paths.cache / "calendarlist.json", {"fetched": now, "items": items})
+                listing = (now, items)
+            calendars = self._calendar_rows(listing[1])
+            same_window = cache is not None and (cache["from"], cache["to"]) == (frm, to)
+            etags: dict[str, str] = {}
+            events: list[dict] = []
+            for cal in calendars:
+                if not cal["shown"]:
+                    continue
+                cid = cal["id"]
+                old = cache["etags"].get(cid) if same_window else None
+                got = self._fetch_events(cid, first, last, old)
+                if got is None:         # 304: Stand aus dem Cache
+                    etags[cid] = old
+                    events += [e for e in cache["events"] if e.get("calendar") == cid]
+                    continue
+                if got[0]:
+                    etags[cid] = got[0]
+                events += got[1]
+        except GcalError as exc:
+            _log(exc)
+            return self._failed(exc.code, cache, listing, frm, to)
+        updated = _local_iso(now)
+        write_private(self.paths.cache / "events.json",
+                      {"updated": updated, "from": frm, "to": to, "etags": etags, "events": events})
+        return {"ok": True, "updated": updated, "stale": False, "error": "",
+                "from": frm, "to": to, "calendars": calendars, "events": events}
+
+    def _failed(self, code: str, cache: dict | None, listing: tuple | None,
+                frm: str, to: str) -> dict:
+        """Wie weather.py: letzter Stand mit `stale`, ohne Cache `ok: false`.
+        Bei `auth` und `setup` keine Termine (Spec "Fehler")."""
+        calendars = self._calendar_rows(listing[1] if listing else [])
+        if cache is not None and code not in ("auth", "setup"):
+            known = {c["id"]: c["shown"] for c in calendars}
+            shown = self._selection()["shown"]
+            events = [e for e in cache["events"]
+                      if known.get(_text(e.get("calendar")), shown.get(_text(e.get("calendar")), True))]
+            return {"ok": True, "updated": cache["updated"], "stale": True, "error": code,
+                    "from": cache["from"], "to": cache["to"], "calendars": calendars, "events": events}
+        return {"ok": False, "updated": cache["updated"] if cache else "", "stale": False,
+                "error": code, "from": frm, "to": to, "calendars": calendars, "events": []}
 
 
 def _answer(out: TextIO, result: dict, rid: object) -> None:
