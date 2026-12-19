@@ -31,8 +31,9 @@ import "eventlogic.js" as L
 // Erinnerungen: Zeitgeber auf die naechste faellige Erinnerung (hoechstens
 // 60 s), bei Start, Entsperren und woke wird nachgeholt. Je Faelligkeit ein
 // Eintrag unter der Glocke (je Termin einer, Notifications.postLocal), der
-// Klang und – nur ungesperrt – reminderFired fuer die Karte der Notch.
-// Gemeldetes steht in fired.json (firedPath der Quelle).
+// Klang und – nur ungesperrt – reminderFired fuer die Karte der Notch; je
+// Durchgang hoechstens ein Klang und eine Karte (L.passPlan). Gemeldetes
+// steht sofort in fired.json (firedPath der Quelle).
 //
 // Benutzung:  import qs.modules.services.calendar
 Singleton {
@@ -288,14 +289,10 @@ Singleton {
     // Termine mit Eintrag unter der Glocke: { key: true }
     property var posted: ({})
 
-    onFiredPathChanged: saveTimer.stop()
-
     // Nach dem Abmelden loescht der Helfer fired.json; nichts mehr schreiben
     onSignedOutChanged: {
-        if (root.signedOut) {
-            saveTimer.stop();
+        if (root.signedOut)
             root.fired = {};
-        }
     }
 
     onCanRemindChanged: {
@@ -349,27 +346,44 @@ Singleton {
         onLoadFailed: root.readFired("")
     }
 
-    Timer {
-        id: saveTimer
-
-        interval: 1000
-        onTriggered: {
-            if (root.firedPath === "" || root.signedOut || !root.firedReady)
-                return;
-            const data = L.pruneFired(root.fired, Date.now());
-            if (typeof root.source?.saveFired === "function")
-                root.source.saveFired(data);
-            else
-                firedFile.setText(JSON.stringify(data) + "\n");
-        }
+    // Sofort schreiben, sobald etwas gemeldet ist: ein Neuladen gleich
+    // danach meldet sonst noch einmal. Alte Schluessel fallen dabei weg.
+    function saveFired(): void {
+        if (root.firedPath === "" || root.signedOut || !root.firedReady)
+            return;
+        const data = L.pruneFired(root.fired, Date.now());
+        if (typeof root.source?.saveFired === "function")
+            root.source.saveFired(data);
+        else
+            firedFile.setText(JSON.stringify(data) + "\n");
     }
 
-    function markFired(ev: var, minutes: var): void {
+    // Ein Durchgang (due oder catchUp): doppelte Termine (zwei Kalender)
+    // einmal, je Termin ein Eintrag, Klang einmal, hoechstens eine Karte
+    // (frueheste Beginn), gemeldet wird alles auf einmal (fired.json)
+    function firePass(items: var): void {
+        const plan = L.passPlan(items);
+        if (plan.length === 0)
+            return;
         const next = Object.assign({}, root.fired);
-        for (let i = 0; i < minutes.length; i++)
-            next[L.firedKey(ev, minutes[i])] = ev.endMs;
+        for (let i = 0; i < plan.length; i++) {
+            for (let j = 0; j < plan[i].minutes.length; j++)
+                next[L.firedKey(plan[i].ev, plan[i].minutes[j])] = plan[i].ev.endMs;
+        }
         root.fired = next;
-        saveTimer.restart();
+        root.saveFired();
+        const at = Date.now();
+        let card = null;
+        for (let i = 0; i < plan.length; i++) {
+            root.post(plan[i].ev, at);
+            if (plan[i].card)
+                card = plan[i].ev;
+        }
+        if (!card || SessionModes.locked || Notifications.dnd)
+            return;
+        if (Config.sounds.notifications)
+            Sounds.play("message");
+        root.reminderFired(card, L.subline(card, at, root.lx));
     }
 
     // Nachholen (Start, Entsperren, Aufwachen): je Termin hoechstens eine
@@ -380,8 +394,7 @@ Singleton {
         const now = Date.now();
         root.lastCheck = now;
         const list = L.catchUp(root.upcoming, root.lead, root.fired, now);
-        for (let i = 0; i < list.length; i++)
-            root.fire(list[i].ev, list[i].allMinutes, list[i].kind === "card");
+        root.firePass(list.map(r => ({ ev: r.ev, minutes: r.allMinutes, card: r.kind === "card" })));
         root.scheduleReminder();
     }
 
@@ -395,15 +408,11 @@ Singleton {
         const from = root.lastCheck > 0 ? root.lastCheck : now;
         root.lastCheck = now;
         const list = L.due(root.upcoming, root.lead, root.fired, from, now);
-        for (let i = 0; i < list.length; i++)
-            root.fire(list[i].ev, [list[i].minutes], true);
+        root.firePass(list.map(r => ({ ev: r.ev, minutes: [r.minutes], card: true })));
         root.scheduleReminder();
     }
 
-    function fire(ev: var, minutes: var, card: bool): void {
-        root.markFired(ev, minutes);
-        const at = Date.now();
-        const subline = L.subline(ev, at, root.lx);
+    function post(ev: var, at: real): void {
         // Je Termin ein Eintrag: der alte geht, der neue steht oben. Die
         // Texte erst beim Anzeigen (Sprache), der Abstand bleibt der vom
         // Zeitpunkt der Meldung
@@ -419,11 +428,6 @@ Singleton {
             activate: () => root.activate(ev)
         }, true);
         root.posted = Object.assign({}, root.posted, { [ev.key]: true });
-        if (!card || SessionModes.locked || Notifications.dnd)
-            return;
-        if (Config.sounds.notifications)
-            Sounds.play("message");
-        root.reminderFired(ev, subline);
     }
 
     // Abgesagt oder geloescht: Eintrag weg, sobald ein Abgleich ihn nicht

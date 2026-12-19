@@ -170,9 +170,13 @@ Scope {
         root.account = res.account ?? "";
         root.helperState = res.state ?? "setup";
         if (root.helperState === "ok") {
+            root.clearAuthNotice();
             if (!SessionModes.locked)
                 root.sync(false);
-        } else if (root.helperState !== "auth") {
+        } else if (root.helperState === "auth") {
+            // Schon beim Start abgelaufen: auch melden (einmal je Vorfall)
+            root.notifyAuth();
+        } else {
             root.clearData();
         }
         root.schedule();
@@ -273,6 +277,14 @@ Scope {
             key: "google-calendar:auth",
             symbol: "event"
         }, false);
+    }
+
+    // Wieder angemeldet: der Hinweis unter der Glocke ist erledigt
+    function clearAuthNotice(): void {
+        root.authNotified = false;
+        const old = Notifications.findLocal("google-calendar:auth");
+        if (old)
+            Notifications.dismiss(old);
     }
 
     function delay(): int {
@@ -496,7 +508,7 @@ Scope {
                 // neu und gleicht dann ab (applyStatus)
                 if (res?.ok) {
                     root.failures = 0;
-                    root.authNotified = false;
+                    root.clearAuthNotice();
                     root.reload();
                 } else if (res?.error) {
                     root.plugin.log(`Anmeldung: ${res.error}`);

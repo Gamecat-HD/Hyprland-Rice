@@ -277,6 +277,52 @@ function catchUp(events, lead, fired, now) {
     return out;
 }
 
+// Ein Durchgang der Erinnerungen (Ergebnis von due oder catchUp, je Eintrag
+// { ev, minutes: [..], card }) -> was gemeldet wird:
+// - Derselbe Termin in zwei Kalendern (gleiche firedKeys) oder mehrmals
+//   (gleicher key, mehrere Minuten faellig) zaehlt einmal; der zuerst
+//   gelieferte bleibt, die Minuten werden vereinigt.
+// - Hoechstens eine Karte: der frueheste Beginn, bei Gleichstand der zuerst
+//   gelieferte. Alle anderen nur als Eintrag (card false).
+// Rueckgabe in der Reihenfolge der Eingabe.
+function passPlan(items) {
+    var out = [];
+    var byKey = {};
+    var list = items || [];
+    for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var mins = it.minutes || [];
+        var evKey = it.ev.key !== undefined ? "key:" + it.ev.key : "";
+        var hit = evKey !== "" && hasOwn(byKey, evKey) ? byKey[evKey] : -1;
+        for (var j = 0; j < mins.length && hit < 0; j++) {
+            var k = firedKey(it.ev, mins[j]);
+            if (hasOwn(byKey, k)) hit = byKey[k];
+        }
+        if (hit < 0) {
+            hit = out.length;
+            out.push({ ev: it.ev, minutes: [], card: false, want: !!it.card });
+        } else if (it.card) {
+            out[hit].want = true;
+        }
+        if (evKey !== "" && !hasOwn(byKey, evKey)) byKey[evKey] = hit;
+        for (var n = 0; n < mins.length; n++) {
+            var key = firedKey(it.ev, mins[n]);
+            if (hasOwn(byKey, key)) continue;
+            byKey[key] = hit;
+            out[hit].minutes.push(mins[n]);
+        }
+    }
+    var best = -1;
+    for (var b = 0; b < out.length; b++) {
+        if (!out[b].want) continue;
+        if (best < 0 || eventStartMs(out[b].ev) < eventStartMs(out[best].ev)) best = b;
+    }
+    var res = [];
+    for (var r = 0; r < out.length; r++)
+        res.push({ ev: out[r].ev, minutes: out[r].minutes, card: r === best });
+    return res;
+}
+
 // Zeitpunkt (ms) der naechsten noch nicht gemeldeten Erinnerung nach now,
 // null wenn keine kommt
 function nextDue(events, lead, fired, now) {

@@ -347,6 +347,47 @@ TestCase {
         compare(L.nextDue([], "google", {}, t), null)
     }
 
+    // Gleicher Termin in zwei Kalendern: ein Eintrag, beide Minuten vereinigt
+    function test_pass_plan_dedupes_calendars() {
+        var a = L.decorate(at("15:30", "16:00", [10]))
+        var b0 = at("15:30", "16:00", [10])
+        b0.calendar = "familie"
+        var b = L.decorate(b0)
+        var plan = L.passPlan([{ ev: a, minutes: [10], card: true }, { ev: b, minutes: [10], card: true }])
+        compare(plan.length, 1)
+        compare(plan[0].ev.calendar, "cal")
+        compare(plan[0].minutes, [10])
+        compare(plan[0].card, true)
+    }
+
+    // Mehrere Minuten desselben Termins in einem Durchgang: ein Eintrag
+    function test_pass_plan_merges_minutes() {
+        var a = L.decorate(at("15:30", "16:00", [10, 30]))
+        var plan = L.passPlan([{ ev: a, minutes: [30], card: true }, { ev: a, minutes: [10], card: true }])
+        compare(plan.length, 1)
+        compare(plan[0].minutes, [30, 10])
+        compare(plan[0].card, true)
+    }
+
+    // Hoechstens eine Karte: frueheste Beginn, bei Gleichstand der erste
+    function test_pass_plan_one_card() {
+        var late = L.decorate(baseEvent({ id: "late", start: "2026-12-19T15:40:00+01:00", end: "2026-12-19T16:00:00+01:00", reminders: [20] }))
+        var early = L.decorate(baseEvent({ id: "early", start: "2026-12-19T15:30:00+01:00", end: "2026-12-19T16:00:00+01:00", reminders: [10] }))
+        var tie = L.decorate(baseEvent({ id: "tie", start: "2026-12-19T15:30:00+01:00", end: "2026-12-19T16:00:00+01:00", reminders: [10] }))
+        var plan = L.passPlan([
+            { ev: late, minutes: [20], card: true },
+            { ev: early, minutes: [10], card: true },
+            { ev: tie, minutes: [10], card: true }
+        ])
+        compare(plan.length, 3)
+        compare(plan.map(function(p) { return p.ev.id }), ["late", "early", "tie"])
+        compare(plan.map(function(p) { return p.card }), [false, true, false])
+        // Nur Eintraege (laufender Termin beim Nachholen): keine Karte
+        var entries = L.passPlan([{ ev: early, minutes: [10], card: false }])
+        compare(entries[0].card, false)
+        compare(L.passPlan([]), [])
+    }
+
     function test_prune_fired_ignores_garbage() {
         var t = now.getTime()
         compare(L.pruneFired({ a: t - 3 * 86400000, b: t, c: "x" }, t), { b: t })
