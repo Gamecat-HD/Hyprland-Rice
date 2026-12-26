@@ -112,6 +112,11 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
+-- SSH ohne Terminal fragt in der Notch (services/auth/Askpass.qml), ohne Shell
+-- per zenity. SSH_ASKPASS_REQUIRE bleibt frei: im Terminal fragt ssh dort.
+-- git nimmt es bei HTTPS dagegen immer, auch im Terminal.
+hl.env("SSH_ASKPASS", home .. "/.config/dynamic-island/scripts/ssh-askpass")
+
 --------------------------------------------------------------------------------
 -- Basis-Config
 --------------------------------------------------------------------------------
@@ -223,6 +228,8 @@ hl.window_rule({
 	},
 	opaque = true,
 })
+-- Abfragen per zenity (SSH ohne Shell) muessen lesbar sein
+hl.window_rule({ match = { class = "zenity" }, opaque = true })
 -- Spiele ueber Hyprlands Content-Type (wp_content_type_v1, "game")
 hl.window_rule({
 	match = { content = "game" },
@@ -319,6 +326,9 @@ hl.layer_rule({ match = { namespace = "hyprpicker" }, animation = "fade" })
 -- Autostart (nur beim Hyprland-Start, nicht bei jedem Reload)
 --------------------------------------------------------------------------------
 hl.on("hyprland.start", function()
+	-- Auch fuer User-Dienste wie ssh-agent (die uebrigen Variablen: hyprland.lua)
+	hl.exec_cmd("dbus-update-activation-environment --systemd SSH_ASKPASS")
+
 	-- Zwischenablage-Verlauf
 	hl.exec_cmd("wl-paste --type text --watch cliphist store")
 	hl.exec_cmd("wl-paste --type image --watch cliphist store")

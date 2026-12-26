@@ -136,6 +136,7 @@ hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher
 hl.bind("SUPER + A", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher control"))
 hl.bind("SUPER + X", hl.dsp.exec_cmd("qs -c dynamic-island ipc call launcher power"))
 hl.bind("SUPER + L", hl.dsp.exec_cmd(home .. "/.config/dynamic-island/scripts/lock.sh"))
+hl.env("SSH_ASKPASS", home .. "/.config/dynamic-island/scripts/ssh-askpass")  -- ssh ohne Terminal fragt in der Notch
 ```
 
 Eigene Leiste, Benachrichtigungen, Wallpaper-Programm, Polkit-Agent und hypridle

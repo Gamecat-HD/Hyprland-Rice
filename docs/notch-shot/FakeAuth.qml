@@ -8,6 +8,8 @@ Singleton {
     readonly property string variant: (Quickshell.env("STATE") || "").split(":")[1] ?? ""
     readonly property bool active: true
     readonly property bool registered: true
+    readonly property bool locked: false
+    function isYesNo(flow) { return false; }
     property ShellScreen screen: null
     // Panel entsteht erst nach dem Harness-Start → Fehlschlag spaeter ausloesen
     Timer {
