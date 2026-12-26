@@ -1,0 +1,182 @@
+#!/usr/bin/env -S python3 -I
+"""SSH-Askpass: laesst die Shell dynamic-island in der Notch fragen.
+
+ssh, ssh-add und ssh-agent rufen das Programm ueber SSH_ASKPASS (rice.lua) mit
+dem Prompt als Argument auf. Die Antwort geht auf stdout, Exit 0; Abbruch oder
+"Nein" ist Exit 1 ohne Ausgabe. SSH_ASKPASS_PROMPT=confirm|none siehe ssh-add(1)
+und readpass.c.
+
+Verbindung: Unix-Socket (services/auth/Askpass.qml), je Richtung JSON-Zeilen:
+
+  ->  {"kind", "prompt", "program", "parent"}
+  <-  {"queued": true}                  angenommen, kommt nur einmal
+  <-  {"answer": "..."} | {"cancel": true}
+
+Das Ende der Verbindung nimmt die Anfrage zurueck. Laeuft die Shell nicht oder
+meldet sie sich nicht, fragt zenity. Die Antwort steht nie in argv, Umgebung,
+Dateien oder Logs.
+"""
+
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+SOCKET = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}",
+                      "dynamic-island-askpass.sock")
+# So lange darf die Shell bis zum "queued" brauchen
+TIMEOUT = 2.0
+
+
+class Unavailable(Exception):
+    """Die Shell kann nicht fragen, zenity ist dran."""
+
+
+class Cancelled(Exception):
+    """Abgebrochen, abgelehnt oder das aufrufende Programm ist weg."""
+
+
+def prompt_kind(prompt: str) -> str:
+    hint = os.environ.get("SSH_ASKPASS_PROMPT", "")
+    if hint == "confirm":
+        return "confirm"
+    if hint == "none":
+        return "notice"
+    # Host-Schluessel: ssh setzt hier keinen Hinweis und erwartet das Wort "yes"
+    if re.search(r"\(yes/no(/\[fingerprint\])?\)\?\s*$", prompt):
+        return "hostkey"
+    # git fragt ueber SSH_ASKPASS auch nach dem Benutzernamen, der ist nicht geheim
+    if prompt.startswith("Username for "):
+        return "text"
+    return "secret"
+
+
+def process_info(pid: int) -> tuple[str, str]:
+    """Name und "pid:startzeit" (erkennt denselben Prozess trotz neuer PIDs)."""
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+            stat = f.read()
+    except OSError:
+        return "", str(pid)
+    name = stat[stat.index("(") + 1:stat.rindex(")")]
+    return name, f"{pid}:{stat[stat.rindex(')') + 2:].split()[19]}"
+
+
+def wait_for(fd: int, parent_fd: int, timeout: float | None = None) -> bool:
+    """Wartet auf fd; False bei Zeitablauf. Endet der Aufrufer, ist Schluss."""
+    poll = select.poll()
+    poll.register(fd, select.POLLIN)
+    poll.register(parent_fd, select.POLLIN)
+    ready = [f for f, _ in poll.poll(None if timeout is None else max(0, timeout) * 1000)]
+    if parent_fd in ready:
+        raise Cancelled
+    return bool(ready)
+
+
+def ask_shell(request: dict, parent_fd: int) -> str:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        try:
+            sock.settimeout(TIMEOUT)
+            sock.connect(SOCKET)
+            peer = sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            if struct.unpack("3i", peer)[1] != os.getuid():
+                raise Unavailable
+            sock.sendall(json.dumps(request).encode() + b"\n")
+
+            deadline = time.monotonic() + TIMEOUT
+            queued = False
+            buffer = b""
+            while True:
+                if not wait_for(sock.fileno(), parent_fd, None if queued else deadline - time.monotonic()):
+                    raise Unavailable
+                data = sock.recv(65536)
+                if not data:  # Shell beendet oder neu gestartet
+                    raise Unavailable
+                buffer += data
+                while b"\n" in buffer:
+                    line, buffer = buffer.split(b"\n", 1)
+                    reply = json.loads(line)
+                    if "answer" in reply:
+                        return reply["answer"]
+                    if "cancel" in reply:
+                        raise Cancelled
+                    queued = True
+        except (OSError, ValueError) as exc:
+            raise Unavailable from exc
+
+
+def ask_zenity(kind: str, prompt: str, parent_fd: int) -> str:
+    zenity = shutil.which("zenity")
+    if not zenity:
+        raise Cancelled
+    if kind in ("confirm", "hostkey"):
+        args = ["--question", "--no-markup", "--default-cancel", f"--text={prompt}"]
+    elif kind == "notice":
+        args = ["--info", "--no-markup", f"--text={prompt}"]
+    else:
+        # Im Eingabedialog ist "_" sonst ein Tastenkuerzel (id_ed25519)
+        args = ["--entry", f"--text={prompt.replace('_', '__')}"]
+        if kind == "secret":
+            args.append("--hide-text")
+
+    proc = subprocess.Popen([zenity, "--title=SSH", *args], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        output = b""
+        while True:
+            wait_for(proc.stdout.fileno(), parent_fd)
+            data = os.read(proc.stdout.fileno(), 65536)
+            if not data:
+                break
+            output += data
+        if proc.wait() != 0:
+            raise Cancelled
+        return output.decode("utf-8", "replace").removesuffix("\n")
+    finally:
+        # auch bei SIGTERM (ssh nimmt den Hinweis zurueck) kein Fenster stehen lassen
+        if proc.poll() is None:
+            proc.terminate()
+
+
+def main() -> int:
+    prompt = os.fsencode(" ".join(sys.argv[1:])).decode("utf-8", "replace")
+    kind = prompt_kind(prompt)
+
+    parent = os.getppid()
+    try:
+        parent_fd = os.pidfd_open(parent)
+    except OSError:
+        return 1
+    if os.getppid() != parent:
+        return 1
+    program, parent_id = process_info(parent)
+
+    try:
+        try:
+            answer = ask_shell({"kind": kind, "prompt": prompt, "program": program, "parent": parent_id}, parent_fd)
+        except Unavailable:
+            answer = ask_zenity(kind, prompt, parent_fd)
+    except Cancelled:
+        return 1
+
+    if kind == "hostkey":
+        answer = "yes"
+    if kind not in ("confirm", "notice"):
+        sys.stdout.buffer.write(answer.encode() + b"\n")
+        sys.stdout.buffer.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    try:
+        sys.exit(main())
+    except (KeyboardInterrupt, BrokenPipeError):
+        os._exit(1)

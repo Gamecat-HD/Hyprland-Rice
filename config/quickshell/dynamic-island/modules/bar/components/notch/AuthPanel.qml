@@ -16,7 +16,13 @@ Item {
     property real cardRadius: 18
     property real inset: 2
     property bool active: false
+    // AuthFlow von polkit oder AskRequest (SSH), nur letztere hat `kind`
     property var flow: null
+
+    readonly property bool ssh: (flow?.kind ?? "") !== ""
+    readonly property bool notice: flow?.kind === "notice"
+    readonly property bool yesNo: flow?.kind === "confirm" || flow?.kind === "hostkey"
+    readonly property bool hasField: !notice && !yesNo
 
     readonly property real outerWidth: implicitWidth + inset * 2
     readonly property real outerHeight: implicitHeight + inset
@@ -24,6 +30,9 @@ Item {
 
     implicitWidth: 440
     implicitHeight: buttons.y + buttons.height + 18
+
+    // Mehrzeilige Meldung ragt unter den Kreis
+    readonly property real headingOverhang: Math.max(0, heading.y + heading.height - shield.y - shield.height)
 
     // Fehlschlag: rot + schuetteln wie im Lock; Pruefen: Punkte als Welle
     property bool failed: false
@@ -41,13 +50,9 @@ Item {
     // Wechsel-Signal, die Startarbeit (Fokus, Suchfeld) wird nachgeholt
     Component.onCompleted: if (panel.active) Qt.callLater(panel.activeChanged)
 
-    onActiveChanged: {
-        password.clear();
-        panel.failed = false;
-        panel.checking = false;
-        if (active)
-            Qt.callLater(password.forceActiveFocus);
-    }
+    onActiveChanged: reset()
+    // Die naechste Abfrage loest die vorige ab, ohne dass die Karte zugeht
+    onFlowChanged: if (active && flow) reset()
 
     Keys.onEscapePressed: panel.flow?.cancelAuthenticationRequest()
 
@@ -69,7 +74,7 @@ Item {
 
         Text {
             anchors.centerIn: parent
-            text: "shield_lock"
+            text: panel.ssh ? "key" : "shield_lock"
             color: Colors.primary
             font.family: "Material Symbols Outlined"
             font.pixelSize: 20
@@ -99,9 +104,11 @@ Item {
             color: Colors.fgSurface
             font.family: Config.font
             font.pixelSize: 13
+            textFormat: Text.PlainText
             // Die Meldung ist der freizugebende Befehl: lange Pfade umbrechen, nicht kuerzen
             wrapMode: Text.Wrap
-            maximumLineCount: 6
+            // Unbekannte SSH-Fragen stehen ganz da
+            maximumLineCount: panel.ssh ? 30 : 6
             elide: Text.ElideRight
         }
 
@@ -116,6 +123,49 @@ Item {
             font.pixelSize: 11
             elide: Text.ElideRight
         }
+
+        // SSH: welches Programm fragt
+        Text {
+            width: parent.width
+            visible: text !== ""
+            text: panel.flow?.program ? I18n.tr("Gefragt von %1").arg(panel.flow.program) : ""
+            textFormat: Text.PlainText
+            color: Colors.fgSurfaceVariant
+            font.family: Config.font
+            font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+    }
+
+    // SSH: Fingerabdruck und Ziel, ueber die volle Breite und nie gekuerzt
+    Item {
+        id: detail
+
+        readonly property string text: panel.flow?.detail ?? ""
+
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: shield.bottom
+            leftMargin: 20
+            rightMargin: 20
+            topMargin: panel.headingOverhang
+        }
+        height: text !== "" ? detailText.implicitHeight + 12 : 0
+
+        Text {
+            id: detailText
+
+            y: 12
+            width: parent.width
+            visible: detail.text !== ""
+            text: detail.text
+            textFormat: Text.PlainText
+            color: Colors.fgSurface
+            font.family: Config.font
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
+        }
     }
 
     // Wie das Passwortfeld des Sperrbildschirms: Punkte-Pille
@@ -125,12 +175,13 @@ Item {
         anchors {
             left: parent.left
             right: parent.right
-            top: shield.bottom
+            top: detail.bottom
             leftMargin: 20
             rightMargin: 20
-            // Mehrzeilige Meldung ragt unter den Kreis
-            topMargin: 16 + Math.max(0, heading.y + heading.height - shield.y - shield.height)
+            topMargin: panel.hasField ? 16 : 0
         }
+        visible: panel.hasField
+        height: panel.hasField ? implicitHeight : 0
         enabled: panel.flow?.isResponseRequired ?? false
         reveal: panel.flow?.responseVisible ?? false
         error: panel.failed
@@ -154,7 +205,7 @@ Item {
         }
         height: text !== "" ? 16 : 0
         horizontalAlignment: Text.AlignHCenter
-        text: panel.flow?.supplementaryMessage || (panel.failed ? I18n.tr("Falsches Passwort") : "")
+        text: panel.flow?.supplementaryMessage || (panel.failed ? panel.flow?.failText ?? I18n.tr("Falsches Passwort") : "")
         color: panel.flow?.supplementaryIsError || panel.failed ? Colors.error : Colors.fgSurfaceVariant
         font.pixelSize: 11
         font.weight: Font.Medium
@@ -182,7 +233,7 @@ Item {
             anchors.left: parent.left
             width: Math.max(cancel.implicitWidth, confirm.implicitWidth)
             tonal: true
-            label: I18n.tr("Abbrechen")
+            label: panel.notice ? I18n.tr("Schließen") : panel.yesNo ? I18n.tr("Nein") : I18n.tr("Abbrechen")
             onClicked: panel.flow?.cancelAuthenticationRequest()
         }
 
@@ -192,7 +243,8 @@ Item {
             anchors.right: parent.right
             width: cancel.width
             filled: true
-            label: I18n.tr("Bestätigen")
+            visible: !panel.notice
+            label: panel.yesNo ? I18n.tr("Ja") : I18n.tr("Bestätigen")
             enabled: (panel.flow?.isResponseRequired ?? false) && !panel.checking
             onClicked: panel.submit()
         }
@@ -201,6 +253,8 @@ Item {
     Connections {
         target: panel.flow
         enabled: panel.active
+        // AskRequest meldet Fehler ueber `retry`
+        ignoreUnknownSignals: true
 
         function onIsResponseRequiredChanged(): void {
             if (panel.flow?.isResponseRequired) {
@@ -219,6 +273,25 @@ Item {
         }
     }
 
+    function reset(): void {
+        password.clear();
+        panel.failed = panel.flow?.retry ?? false;
+        panel.checking = false;
+        if (panel.failed)
+            password.shake();
+        if (active)
+            Qt.callLater(panel.takeFocus);
+    }
+
+    // Erst im naechsten Durchlauf, dann passt hasField zur neuen Abfrage
+    function takeFocus(): void {
+        // Ja/Nein und Hinweis: nur Escape, Enter bestaetigt nichts
+        if (hasField)
+            password.forceActiveFocus();
+        else
+            forceActiveFocus();
+    }
+
     // polkit nennt das eigene Konto mal per Login, mal per Klarname
     function ownIdentity(id: var): bool {
         const name = id.displayName ?? "";
@@ -235,7 +308,8 @@ Item {
         if (!flow?.isResponseRequired)
             return;
 
-        flow.submit(password.text);
+        // Zuerst: nach der Antwort kann schon die naechste Abfrage hier stehen
         panel.checking = true;
+        flow.submit(password.text);
     }
 }

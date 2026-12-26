@@ -174,4 +174,8 @@ Spalten fluchten.
   höhere Blöcke beginnen bündig an der Kreis-Oberkante statt darüber hinauszuragen.
   PAM-Prompt „Password“ folgt der Shell-Sprache. Fehlerzeile darf die Karte wachsen
   lassen – kein dauerhaft reservierter Platz.
+- SSH (`SSH_ASKPASS` → `scripts/ssh-askpass` → `services/auth/Askpass.qml`) nutzt
+  denselben Dialog mit `key` statt shield_lock: Schlüsselname statt Pfad, darunter
+  „Gefragt von …“. Ja/Nein und Hinweise ohne Feld, der Fingerabdruck steht über
+  die volle Breite und wird nie gekürzt. Enter bestätigt Ja/Nein nicht.
 - Screenshots: `docs/notch-shot/shot.sh auth[:failed|:root|:long]` (polkit-Attrappe `FakeAuth.qml`).

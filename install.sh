@@ -390,6 +390,8 @@ declare -A OPTIONAL=(
     [cargo]=rust
     # Papierkorb beim Hyprland-Start aufraeumen (aelter als 30 Tage)
     [trash-empty]=trash-cli
+    # Rueckfall fuer SSH-Abfragen ohne Shell (scripts/ssh-askpass), Dateiauswahl
+    [zenity]=zenity
     # Mein Terminal; fehlt es, nimmt SUPER + Q das erste andere (hypr/apps.lua)
     [kitty]=kitty
 )
