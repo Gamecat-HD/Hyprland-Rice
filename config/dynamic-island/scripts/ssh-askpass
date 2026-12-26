@@ -3,8 +3,8 @@
 
 ssh, ssh-add und ssh-agent rufen das Programm ueber SSH_ASKPASS (rice.lua) mit
 dem Prompt als Argument auf. Die Antwort geht auf stdout, Exit 0; Abbruch oder
-"Nein" ist Exit 1 ohne Ausgabe. SSH_ASKPASS_PROMPT=confirm|none siehe ssh-add(1)
-und readpass.c.
+"Nein" ist Exit 1 ohne Ausgabe (Ausnahme: UpdateHostKeys, siehe main).
+SSH_ASKPASS_PROMPT=confirm|none siehe ssh-add(1) und readpass.c.
 
 Verbindung: Unix-Socket (services/auth/Askpass.qml), je Richtung JSON-Zeilen:
 
@@ -50,7 +50,8 @@ def prompt_kind(prompt: str) -> str:
     if hint == "none":
         return "notice"
     # Host-Schluessel: ssh setzt hier keinen Hinweis und erwartet das Wort "yes"
-    if re.search(r"\(yes/no(/\[fingerprint\])?\)\?\s*$", prompt):
+    # ("(yes/no)? ", "(yes/no/[fingerprint])? ", bei UpdateHostKeys=ask "(yes/no): ")
+    if re.search(r"\(yes/no(/\[fingerprint\])?\)[?:]\s*$", prompt):
         return "hostkey"
     # git fragt ueber SSH_ASKPASS auch nach dem Benutzernamen, der ist nicht geheim
     if prompt.startswith("Username for "):
@@ -121,8 +122,10 @@ def ask_zenity(kind: str, prompt: str, parent_fd: int) -> str:
     elif kind == "notice":
         args = ["--info", "--no-markup", f"--text={prompt}"]
     else:
-        # Im Eingabedialog ist "_" sonst ein Tastenkuerzel (id_ed25519)
-        args = ["--entry", f"--text={prompt.replace('_', '__')}"]
+        # Nur der Eingabedialog wertet "_" als Tastenkuerzel (id_ed25519) und
+        # Folgen wie "\n" aus, mit --no-markup bleibt der Text, wie er ist
+        text = prompt.replace("\\", "\\\\").replace("_", "__")
+        args = ["--entry", f"--text={text}"]
         if kind == "secret":
             args.append("--hide-text")
 
@@ -163,11 +166,14 @@ def main() -> int:
             answer = ask_shell({"kind": kind, "prompt": prompt, "program": program, "parent": parent_id}, parent_fd)
         except Unavailable:
             answer = ask_zenity(kind, prompt, parent_fd)
+        if kind == "hostkey":
+            answer = "yes"
     except Cancelled:
-        return 1
+        # Bei UpdateHostKeys=ask gilt nur "no" als Nein, sonst fragt ssh noch zweimal
+        if not prompt.rstrip().endswith("(yes/no):"):
+            return 1
+        answer = "no"
 
-    if kind == "hostkey":
-        answer = "yes"
     if kind not in ("confirm", "notice"):
         sys.stdout.buffer.write(answer.encode() + b"\n")
         sys.stdout.buffer.flush()

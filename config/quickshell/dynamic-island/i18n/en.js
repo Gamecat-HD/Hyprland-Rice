@@ -871,6 +871,7 @@ var strings = {
     "Anmeldung nicht möglich": "Cannot authenticate",
     "Falsches Passwort": "Wrong password",
     "Der Server %1 ist unbekannt. Trotzdem verbinden?": "The server %1 is unknown. Connect anyway?",
+    "Geänderte Host-Schlüssel des Servers übernehmen?": "Accept the server's updated host keys?",
     "SSH-Schlüssel %1 verwenden?": "Use SSH key %1?",
     "SSH-Schlüssel %1 im Agent behalten?": "Keep SSH key %1 in the agent?",
     "SSH-Schlüssel %1 entsperren": "Unlock SSH key %1",

@@ -177,5 +177,7 @@ Spalten fluchten.
 - SSH (`SSH_ASKPASS` → `scripts/ssh-askpass` → `services/auth/Askpass.qml`) nutzt
   denselben Dialog mit `key` statt shield_lock: Schlüsselname statt Pfad, darunter
   „Gefragt von …“. Ja/Nein und Hinweise ohne Feld, der Fingerabdruck steht über
-  die volle Breite und wird nie gekürzt. Enter bestätigt Ja/Nein nicht.
+  die volle Breite und wird nie gekürzt. Ja/Nein startet mit
+  Fokus auf „Nein“, Tab wechselt. Nach einem Wechsel der Abfrage sind Knöpfe und
+  Eingabe 500 ms gesperrt (`Auth.locked`), Ja/Nein auch beim ersten Öffnen.
 - Screenshots: `docs/notch-shot/shot.sh auth[:failed|:root|:long]` (polkit-Attrappe `FakeAuth.qml`).

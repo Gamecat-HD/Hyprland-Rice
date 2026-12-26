@@ -19,6 +19,42 @@ Singleton {
     // (notice) macht Platz und kommt danach wieder.
     property var ask: null
 
+    // Nach einem Wechsel der Abfrage nimmt AuthPanel kurz nichts an: Klicks und
+    // Tasten galten noch der vorigen. Ja/Nein sperrt auch beim ersten Oeffnen,
+    // es kann unter einem laufenden Klick auftauchen. Ein Feld aus dem
+    // Ruhezustand und die Wiederholung nach falscher Antwort sind sofort bereit.
+    // Steht hier und nicht im Panel, weil das zwischendurch neu entstehen kann.
+    readonly property bool locked: lock.running
+    property bool shown: false
+    property double endedAt: 0
+    property string lastCaller: ""
+
+    onFlowChanged: {
+        const follows = shown || Date.now() - endedAt < lock.interval;
+        if (shown)
+            endedAt = Date.now();
+        shown = !!flow;
+        if (!flow)
+            return;
+        const again = (flow.retry ?? false) && flow.caller === lastCaller;
+        lastCaller = flow.caller ?? "";
+        if (isYesNo(flow) || (follows && !again))
+            lock.restart();
+        else
+            lock.stop();
+    }
+    // Zieht die Abfrage auf einen anderen Monitor um, taucht sie dort neu auf
+    onScreenChanged: if (isYesNo(flow)) lock.restart()
+
+    function isYesNo(flow: var): bool {
+        return flow?.kind === "confirm" || flow?.kind === "hostkey";
+    }
+
+    // Wer noch tippt, hat die neue Abfrage nicht gelesen
+    function extendLock(): void {
+        lock.restart();
+    }
+
     function focusedScreen(): ShellScreen {
         const name = Hyprland.focusedMonitor?.name ?? "";
         return Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0] ?? null;
@@ -65,6 +101,12 @@ Singleton {
             if (request === root.ask && request.kind === "secret")
                 settle.restart();
         }
+    }
+
+    Timer {
+        id: lock
+
+        interval: 500
     }
 
     Timer {

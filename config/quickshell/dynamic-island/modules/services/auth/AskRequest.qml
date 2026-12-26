@@ -98,6 +98,9 @@ Socket {
                     detail: m[2].replace(/\n?This key is not known by any other names\.?/, ""),
                     input: ""
                 };
+            // UpdateHostKeys=ask; welche Schluessel, schreibt ssh nur nach stderr
+            if (prompt === "Accept updated hostkeys? (yes/no):")
+                return { message: I18n.tr("Geänderte Host-Schlüssel des Servers übernehmen?"), input: "" };
         } else if (kind === "confirm") {
             m = lines[0].match(/^Allow use of key (.+)\?$/);
             if (m)

@@ -114,6 +114,7 @@ hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
 -- SSH ohne Terminal fragt in der Notch (services/auth/Askpass.qml), ohne Shell
 -- per zenity. SSH_ASKPASS_REQUIRE bleibt frei: im Terminal fragt ssh dort.
+-- git nimmt es bei HTTPS dagegen immer, auch im Terminal.
 hl.env("SSH_ASKPASS", home .. "/.config/dynamic-island/scripts/ssh-askpass")
 
 --------------------------------------------------------------------------------

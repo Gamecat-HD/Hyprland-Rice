@@ -9,7 +9,9 @@ import Quickshell.Io
 // welche in der Notch steht, entscheidet Auth, dort kommt polkit dazu.
 //
 // Der Socket liegt in XDG_RUNTIME_DIR (0700), die Antwort geht nur ueber die
-// Verbindung zurueck, aus der die Frage kam.
+// Verbindung zurueck, aus der die Frage kam. Grenze: eine zweite Shell mit
+// demselben XDG_RUNTIME_DIR uebernimmt den Socket und nimmt ihn beim Beenden
+// mit; bis die erste neu laedt, fragt dann zenity.
 Singleton {
     id: root
 

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 
 import qs
+import qs.modules.services.auth
 import qs.modules.services.config
 import qs.modules.widgets
 import qs.modules.settings.system
@@ -21,7 +22,7 @@ Item {
 
     readonly property bool ssh: (flow?.kind ?? "") !== ""
     readonly property bool notice: flow?.kind === "notice"
-    readonly property bool yesNo: flow?.kind === "confirm" || flow?.kind === "hostkey"
+    readonly property bool yesNo: Auth.isYesNo(flow)
     readonly property bool hasField: !notice && !yesNo
 
     readonly property real outerWidth: implicitWidth + inset * 2
@@ -54,7 +55,16 @@ Item {
     // Die naechste Abfrage loest die vorige ab, ohne dass die Karte zugeht
     onFlowChanged: if (active && flow) reset()
 
-    Keys.onEscapePressed: panel.flow?.cancelAuthenticationRequest()
+    // Waehrend der Sperre (Auth.locked) liegt der Fokus hier und schluckt alles
+    Keys.onPressed: event => {
+        if (Auth.locked) {
+            Auth.extendLock();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Escape) {
+            panel.flow?.cancelAuthenticationRequest();
+            event.accepted = true;
+        }
+    }
 
     // Kopf wie ein Eintrag der Einstellungs-Leiste: Symbol im 38-px-Kreis,
     // daneben die polkit-Meldung (sagt schon, wofuer – kein eigener Titel)
@@ -182,7 +192,7 @@ Item {
         }
         visible: panel.hasField
         height: panel.hasField ? implicitHeight : 0
-        enabled: panel.flow?.isResponseRequired ?? false
+        enabled: (panel.flow?.isResponseRequired ?? false) && !Auth.locked
         reveal: panel.flow?.responseVisible ?? false
         error: panel.failed
         checking: panel.checking
@@ -234,7 +244,15 @@ Item {
             width: Math.max(cancel.implicitWidth, confirm.implicitWidth)
             tonal: true
             label: panel.notice ? I18n.tr("Schließen") : panel.yesNo ? I18n.tr("Nein") : I18n.tr("Abbrechen")
+            enabled: !Auth.locked
+            border.width: activeFocus ? 2 : 0
+            border.color: Colors.alpha(Colors.primary, 0.8)
             onClicked: panel.flow?.cancelAuthenticationRequest()
+
+            // Nur bei Ja/Nein im Fokus (takeFocus)
+            KeyNavigation.tab: confirm
+            KeyNavigation.backtab: confirm
+            Keys.onPressed: event => panel.pressButton(event, cancel)
         }
 
         TextButton {
@@ -245,8 +263,15 @@ Item {
             filled: true
             visible: !panel.notice
             label: panel.yesNo ? I18n.tr("Ja") : I18n.tr("Bestätigen")
-            enabled: (panel.flow?.isResponseRequired ?? false) && !panel.checking
+            enabled: (panel.flow?.isResponseRequired ?? false) && !panel.checking && !Auth.locked
+            // Auf der gefuellten Flaeche waere primary unsichtbar
+            border.width: activeFocus ? 2 : 0
+            border.color: Colors.fgSurface
             onClicked: panel.submit()
+
+            KeyNavigation.tab: cancel
+            KeyNavigation.backtab: cancel
+            Keys.onPressed: event => panel.pressButton(event, confirm)
         }
     }
 
@@ -260,7 +285,7 @@ Item {
             if (panel.flow?.isResponseRequired) {
                 panel.checking = false;
                 password.clear();
-                Qt.callLater(password.forceActiveFocus);
+                Qt.callLater(panel.takeFocus);
             }
         }
 
@@ -269,7 +294,15 @@ Item {
             panel.failed = true;
             password.clear();
             password.shake();
-            Qt.callLater(password.forceActiveFocus);
+            Qt.callLater(panel.takeFocus);
+        }
+    }
+
+    Connections {
+        target: Auth
+
+        function onLockedChanged(): void {
+            Qt.callLater(panel.takeFocus);
         }
     }
 
@@ -285,11 +318,23 @@ Item {
 
     // Erst im naechsten Durchlauf, dann passt hasField zur neuen Abfrage
     function takeFocus(): void {
-        // Ja/Nein und Hinweis: nur Escape, Enter bestaetigt nichts
-        if (hasField)
+        if (Auth.locked)
+            forceActiveFocus();
+        else if (hasField)
             password.forceActiveFocus();
+        else if (yesNo)
+            cancel.forceActiveFocus();
         else
             forceActiveFocus();
+    }
+
+    // Enter und Leertaste loesen nur den Knopf mit dem Fokus aus
+    function pressButton(event: var, button: var): void {
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
+            return;
+        event.accepted = true;
+        if (button.enabled && !event.isAutoRepeat)
+            button.clicked();
     }
 
     // polkit nennt das eigene Konto mal per Login, mal per Klarname
@@ -305,7 +350,7 @@ Item {
     }
 
     function submit(): void {
-        if (!flow?.isResponseRequired)
+        if (!flow?.isResponseRequired || Auth.locked)
             return;
 
         // Zuerst: nach der Antwort kann schon die naechste Abfrage hier stehen
