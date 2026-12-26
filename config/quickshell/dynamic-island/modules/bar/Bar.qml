@@ -74,7 +74,7 @@ Variants {
         // Verdeckt: Monitor aus (DPMS) oder echtes Vollbild ueber der Top-Ebene
         // (bei polkit-Abfrage liegt die Leiste auf Overlay und bleibt sichtbar)
         readonly property bool covered: Idle.screensOff
-            || (!notch.authOpen && LauncherState.fullscreenScreens.includes(bar.modelData?.name ?? ""))
+            || (!notch.authOpen && fullscreen)
 
         // Visualiser (eigener Prozess): nur, solange etwas spielt UND jemand
         // die Pegel tatsaechlich sieht – eingeklappte Notch (nur wenn zu und
@@ -98,10 +98,31 @@ Variants {
             active: notch.wantsMediaPosition
         }
 
+        // Unter echtem Vollbild zeichnet Hyprland die Top-Ebene nicht und schickt
+        // ihr keine Frame-Callbacks. Hat die Leiste dort einmal gezeichnet (die
+        // Uhr reicht), haelt Qt sie fuer verdeckt und committet nichts mehr, auch
+        // nicht den Wechsel auf Overlay: Die Abfrage bliebe unsichtbar und das
+        // Passwort landete im Spiel. Ein neues Fenster startet gleich auf Overlay.
+        readonly property bool fullscreen: LauncherState.fullscreenScreens.includes(bar.modelData?.name ?? "")
+        readonly property bool authOpen: notch.authOpen
+        property bool remap: false
+        // Zurueck auf Top laege sie ueber dem Vollbild (Hyprland verdeckt nur, was
+        // beim Umschalten schon da war), deshalb bis zu dessen Ende ganz nach unten
+        property bool sunk: false
+        onAuthOpenChanged: {
+            sunk = !authOpen && fullscreen;
+            if (authOpen && fullscreen) {
+                remap = true;
+                Qt.callLater(() => bar.remap = false);
+            }
+        }
+        onFullscreenChanged: if (!fullscreen) sunk = false
+        visible: !remap
+
         screen: bar.modelData
         WlrLayershell.namespace: "dynamic-island-bar"
         // Authentifizierung muss auch ueber echten Vollbild-Fenstern liegen.
-        WlrLayershell.layer: notch.authOpen ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.layer: bar.authOpen ? WlrLayer.Overlay : bar.sunk ? WlrLayer.Bottom : WlrLayer.Top
         // Tastatur holt sich die Leiste nur, wenn wirklich getippt wird:
         // Launcher-Suchfeld oder WLAN-Passwort. Exclusive statt OnDemand, weil
         // der Launcher per Tastenkuerzel aufgeht – da ist kein Klick, der ihm
