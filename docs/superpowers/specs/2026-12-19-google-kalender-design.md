@@ -20,6 +20,10 @@ Serien nie beschädigen, im Zweifel sperren und auf „In Google öffnen“
 verweisen). Alle sind an ihrer Stelle eingearbeitet und mit
 „(Entscheidung Orchestrator, vom Nutzer prüfbar)“ markiert.
 
+**Überarbeitung 2026-12-19 (Nutzerwunsch: an Google und Rice orientiert):**
+Die Seitenleiste des Kalenderfensters ist neu entworfen (Ansicht 5,
+„Seitenleiste“, „Rückfragen“, „Konflikt und Fehler beim Speichern“, Prüfliste).
+
 Pfade ohne Präfix sind relativ zu `config/quickshell/dynamic-island/`.
 
 ## Wozu
@@ -32,8 +36,8 @@ die Woche sieht und Termine anlegt und ändert, ohne den Browser zu öffnen.
 
 ## Ziele
 
-1. In der aufgeklappten Notch stehen unter dem Tagesstreifen die Termine des
-   Tages, auf dem der Streifen steht.
+1. In der aufgeklappten Notch stehen unter dem Tagesstreifen die Termine,
+   die gerade laufen oder gleich beginnen.
 2. Vor einem Termin meldet sich die Notch einmal und zählt danach eingeklappt
    bis zum Beginn herunter.
 3. Eine Kalenderseite in der Notch zeigt den Monat und die Termine der
@@ -357,9 +361,9 @@ Google  ──HTTPS──  gcal.py  ──JSON──  Plugin google-calendar (Ma
 | Einstellungsseite | `plugins/google-calendar/SettingsPage.qml` (Manifest `pages`) | Konto, Kalenderauswahl, Erinnerungen. |
 | Termin-Dienst | `modules/services/calendar/Events.qml` (neu, Singleton, Kern) | Anbieterneutral: Termine, Kalender, Zustand, nächste Erinnerung. Löst Erinnerungen aus. Reicht Schreibaufträge an die angemeldete Quelle weiter. Weiß nichts von Google. |
 | Terminzeile | `modules/widgets/EventRow.qml` (neu) | Eine Zeile für Übersicht, Kalenderseite und Monatsansicht des Fensters. |
-| Monatsblatt | `modules/widgets/MonthGrid.qml` (neu) | Das kleine Monatsblatt der Kalenderseite; dient im Fenster auch als Auswahl hinter den Datumsfeldern. |
+| Monatsblatt | `modules/widgets/MonthGrid.qml` (neu) | Das kleine Monatsblatt der Kalenderseite; dient im Fenster auch als Auswahl hinter dem Datum in der Zeile „Zeit“ der Seitenleiste. |
 | Fensterrahmen | `modules/widgets/CardWindow.qml`, `WindowHeader.qml` (neu, aus `settings/` herausgelöst) | Gemeinsamer Rahmen für Einstellungs- und Kalenderfenster, siehe unten. |
-| Kalenderfenster | `modules/calendar/` (neu): `CalendarState.qml`, `CalendarWindow.qml`, `CalendarCard.qml`, `WeekView.qml`, `MonthView.qml`, `EventBlock.qml`, `EventEditor.qml`; `shell.qml`; `config/hypr/rice.lua` | Woche, Monat, Seitenleiste zum Bearbeiten. |
+| Kalenderfenster | `modules/calendar/` (neu): `CalendarState.qml`, `CalendarWindow.qml`, `CalendarCard.qml`, `WeekView.qml`, `MonthView.qml`, `EventBlock.qml`, `EventEditor.qml`, `EventTitleField.qml`; `shell.qml`; `config/hypr/rice.lua` | Woche, Monat, Seitenleiste zum Bearbeiten. |
 | Übersicht | `modules/bar/components/notch/DatePanel.qml`, `DayColumn.qml`, `Notch.qml` | Liste unter dem Streifen, Punkt an Tagen mit Terminen, Countdown eingeklappt, Erinnerungskarte. |
 | Kalenderseite | `modules/launcher/CalendarPanel.qml` (neu), `LauncherState.qml` | Blätter-Seite „Kalender“ mit Sprung ins Fenster. |
 | Einstellungen | `modules/services/config/Config.qml` (`notch.*` + `meta`), `i18n/en.js` | Schalter für die Anzeigen in der Notch. |
@@ -682,34 +686,58 @@ Alle Maße folgen `menu-style.md`. Neue Texte laufen über `I18n.tr`.
 
 #### 1. Übersicht der Notch (`DatePanel`)
 
-Mockup: „Übersicht mit Terminen“.
+Mockups: „Termine unter dem Tagesstreifen“ und „Ohne Liste“.
 
-- **Liste unter dem Tagesstreifen**, zeigt die Termine des Tages in der Mitte
-  des Streifens. Dreht man den Streifen, folgt die Liste.
+**Die Übersicht zeigt Termine nur, wenn es gleich losgeht** (Entscheidung
+Nutzer (Variante B), 2026-12-19). Den ganzen Tag zeigt die Kalenderseite der
+Notch (Ansicht 4); eine zweite vollständige Tagesliste hier wäre dieselbe
+Funktion an zwei Stellen (G1). Die frühere Regel (Liste folgt dem Streifen,
+höchstens 4 Zeilen, darüber rollt sie, vergangene gedimmt) gilt nicht mehr.
+
+- **Liste unter dem Tagesstreifen**, sichtbar nur, wenn beides zutrifft:
+  Der Streifen steht auf **heute**, und heute läuft gerade ein Termin mit
+  Uhrzeit oder einer beginnt in den **nächsten 2 Stunden**. Sonst gibt es
+  keine Liste, die Karte endet mit dem Streifen. Die 2 Stunden sind fest,
+  keine Einstellung.
+- **Höchstens 2 Zeilen:** zuerst die laufenden Termine, dann der nächste
+  beginnende, jeweils nach Beginn sortiert; nach der zweiten Zeile ist
+  Schluss. Die Liste rollt nicht. Kein Zähler, kein „weitere“. Ein Tag mit
+  20 Terminen zeigt hier also trotzdem höchstens die 2 Zeilen, die jetzt
+  zählen.
+- **Nie in der Übersicht:** vergangene Termine, ganztägige Termine und
+  Termine anderer Tage. Ein Termin fällt mit seinem Ende aus der Liste.
+- Dreht man den Streifen auf einen anderen Tag, verschwindet die Liste; die
+  Punkte unter den Tagen bleiben. Zurück auf heute ist sie wieder da.
 - Zeile nach 3.3 „Ergebnis ohne Untertitel“: Höhe 36, Radius 10, Abstand 2,
   Rand der Liste 6. Links die Zeit in 11 px `fgSurfaceVariant` in fester
-  Spalte („15:30–16:00“, bei ganztägigen „Ganztägig“), daneben der Titel in
-  13 px `fgSurface`, mit Auslassung gekürzt. Kein Bedienelement rechts; die
-  Zeile selbst öffnet den Termin im Kalenderfenster (Seitenleiste). Die Notch
-  klappt dabei zu.
-- **Zustände, je einer mit einem Mittel:** vergangene Termine von heute mit
-  Deckkraft 0,45; beim laufenden Termin steht die Zeit in `primary`; Hover
-  `alpha(fgSurface, 0.04)`.
+  Spalte („15:30–16:00“), daneben der Titel in 13 px `fgSurface`, mit
+  Auslassung gekürzt. Kein Bedienelement rechts.
+- **Klick:** Eine Zeile und jeder Tag im Streifen öffnen die Blätter-Seite
+  „Kalender“ der Notch (Ansicht 4) mit diesem Tag gewählt; bei einer Zeile
+  ist das heute. Ab Stufe 5 öffnet die Zeile stattdessen den Termin im
+  Kalenderfenster (Seitenleiste), und die Notch klappt dabei zu; der Klick
+  auf einen Tag führt weiter auf die Kalenderseite. Ist die Kalenderseite
+  abgeschaltet (`notch.pageCalendar`), tut der Klick bis Stufe 5 nichts;
+  ohne angemeldeten Kalender tut der Klick auf einen Tag nichts, wie heute.
+- **Zustände, je einer mit einem Mittel:** Beim laufenden Termin steht die
+  Zeit in `primary`; Hover `alpha(fgSurface, 0.04)`. Gedimmt wird in der
+  Übersicht nichts, weil vergangene Termine wegfallen.
 - **Kalenderfarbe** als Punkt von 6 px vor der Zeit, **nur wenn mindestens
   zwei Kalender angezeigt werden**. Die Farbe kommt von Google und wird zu
   30 % mit `fgSurfaceVariant` gemischt, damit sie nicht aus dem Farbschema
   fällt.
-- Höchstens 4 Zeilen sichtbar, darüber hinaus rollt die Liste. Kein Zähler,
-  kein „weitere“.
-- **Vorschlag: Ein Tag ohne Termine zeigt nichts.** Die Karte endet dann wie
-  heute mit dem Streifen (G5). Ein „Keine Termine“ bei jedem Überfahren der
-  Notch wäre ein Etikett für Offensichtliches.
+- **Ohne passenden Termin zeigt die Übersicht nichts.** Die Karte endet dann
+  wie heute mit dem Streifen (G5). Ein „Keine Termine“ bei jedem Überfahren
+  der Notch wäre ein Etikett für Offensichtliches.
 - **Punkt unter der Tageszahl** (3 px, `alpha(fgSurface, 0.5)`) an Tagen mit
-  Terminen. Der Streifen wird dafür 4 px höher. So sieht man beim Drehen, wo
-  etwas ist.
+  Terminen, auch an ganztägigen. Der Streifen wird dafür 4 px höher. So
+  sieht man beim Drehen, wo etwas ist.
 - Dreht man den Streifen über das Grundfenster hinaus, wird nachgeladen.
-  Bis die Daten da sind, zeigt der Streifen dort keine Punkte und die Liste
-  nichts; ohne Netz bleibt es so (Entscheidung Orchestrator, vom Nutzer prüfbar).
+  Bis die Daten da sind, zeigt der Streifen dort keine Punkte; ohne Netz
+  bleibt es so (Entscheidung Orchestrator, vom Nutzer prüfbar).
+- Die Liste rechnet minutengenau mit: Ein Termin erscheint 2 Stunden vor
+  Beginn und verschwindet mit seinem Ende, auch während die Übersicht offen
+  ist.
 - Reihenfolge in der Übersicht: Streifen, Termine, „Jetzt läuft“, Akkus.
 - Schalter: `notch.events` („Termine“, Gruppe „Aufgeklappt“ der Notch-Seite,
   Vorgabe an, wirkt nur mit angemeldetem Kalender).
@@ -739,6 +767,9 @@ Mockup: „Kalenderseite der Notch“.
 dem Mausrad und den Seitenpunkten erreichbar wie jede andere Seite; von der
 Übersicht aus ist sie einen Schritt rückwärts entfernt. Die Reihenfolge der
 bestehenden Seiten bleibt.
+Ein Klick auf einen Tag im Streifen der Übersicht (und bis Stufe 5 auf eine
+Terminzeile dort) öffnet sie direkt, mit diesem Tag gewählt und dem Blatt auf
+seinem Monat (Entscheidung Nutzer (Variante B), 2026-12-19).
 
 - Kopf aus `ViewPanel`: Höhe 34, Titel „Kalender“ 13 px mittig, kein Symbol.
 - **Links das Monatsblatt** (238 px): darüber der Monat in 12 px Medium und
@@ -756,7 +787,9 @@ bestehenden Seiten bleibt.
   angemeldet ist. Die Terminliste beginnt dadurch eine Zeile tiefer, die
   Seite ist 16 px höher als ohne ihn.
 - **Rechts die Termine** ab dem gewählten Tag, tageweise, mit denselben
-  Zeilen wie in der Übersicht. Überschrift je Tag nach 3.11 (11 px DemiBold:
+  Zeilen wie in der Übersicht; hier stehen auch ganztägige („Ganztägig“ in
+  der Zeitspalte) und vergangene Termine von heute, die vergangenen mit
+  Deckkraft 0,45. Überschrift je Tag nach 3.11 (11 px DemiBold:
   „Heute“, „Morgen“, „Mo 21.“), nur wenn mindestens zwei Tage zu sehen
   sind. Die Liste rollt bis zum Ende des geladenen Zeitraums.
 - Leer: „Keine Termine“ nach 3.9 (neuer Eintrag in der Tabelle dort), nur
@@ -794,7 +827,10 @@ anlegen, ändern, löschen.
   auf der Seite Tastenkürzel ohne Tasten und kann dort eine bekommen.
 - Klick auf einen Termin in der Notch (Übersicht, Kalenderseite,
   Erinnerungskarte, Eintrag unter der Glocke): öffnet das Fenster auf dem Tag
-  des Termins mit dem Termin in der Seitenleiste.
+  des Termins mit dem Termin in der Seitenleiste. Für die Zeilen der
+  Übersicht löst das den Sprung auf die Kalenderseite ab, den sie bis dahin
+  haben; ein Klick auf einen Tag im Streifen öffnet weiter die Kalenderseite
+  der Notch (Entscheidung Nutzer (Variante B), 2026-12-19).
 - Symbolknopf der Kalenderseite: öffnet das Fenster auf dem dort gewählten
   Tag.
 - Das Fenster öffnet auf dem Bildschirm mit dem Fokus. Ist es schon offen,
@@ -908,82 +944,255 @@ Wie die Kalenderseite der Notch, nur größer.
   Seitenleiste **an der Stelle der Liste**.
 - „Neuer Termin“ legt am gewählten Tag an. Ziehen gibt es im Monat nicht.
 
-**Seitenleiste** (`EventEditor`), 360 breit, rechts in der Karte, durch eine
-Linie `alpha(outline, 0.15)` abgesetzt; das Raster wird entsprechend
-schmaler. Rand 14 (3.13, Formular).
+**Seitenleiste** (`EventEditor`) – **Überarbeitung 2026-12-19 (Nutzerwunsch:
+an Google und Rice orientiert).** Mockups: „Neuer Termin“, „Termin
+bearbeiten“, „Ganztägig“, „Rückfragen“, „Weitere Zustände der Seitenleiste“,
+„Vorher und nachher“. Die erste Fassung (Titel im Kasten, zwei Gruppenkarten
+mit Etikett links und Wert rechts, „Speichern“ unten rechts) ist damit
+ersetzt.
 
-| Von oben | Aufbau |
-|---|---|
-| Kopfzeile, 30 hoch | rechts ⋮ (nur bei bestehendem Termin) und Schließen, beides `IconButton` 30. Kein Titel: der Inhalt ist eindeutig. |
-| Titel | `AccountField` über die ganze Breite, Platzhalter „Titel“. Bei einem neuen Termin liegt der Fokus hier. |
-| Gruppe Zeit | Zeilen zu 50 im Stil von `SettingsRow`, je ein Bedienelement: „Ganztägig“ (Schalter), „Beginn“ (Datumsfeld und Zeitfeld), „Ende“ (ebenso). Mit „Ganztägig“ entfallen die Zeitfelder. |
-| Gruppe Angaben | „Ort“ (`AccountField`), „Kalender“ (`SettingsDropdown`, nur Kalender mit Schreibrecht), „Erinnerung“ (`SettingsDropdown`), „Wiederholung“ (`SettingsDropdown`). Bei Serienterminen sind „Kalender“ und „Wiederholung“ gesperrt. |
-| Meldung | höchstens eine Zeile, 11 px, nur wenn es etwas zu melden gibt |
-| Aktionszeile, unten | rechts „Speichern“ (`filled`), frei erst, wenn etwas geändert ist. Wechselt für Rückfragen. |
+360 breit, rechts in der Karte, durch eine Linie `alpha(outline, 0.15)`
+abgesetzt; das Raster wird entsprechend schmaler. Rand 14 (3.13, Formular),
+Inhalt also 332 breit. Die Leiste endet mit ihrem Inhalt: Unter der Fläche
+steht nichts, auch keine Aktionszeile (G5).
 
-- **Datumsfeld** („Sa 19.12.2026“): Eintippen oder Klick, dann klappt das
-  kleine Monatsblatt (`MonthGrid`) darunter auf. **Zeitfeld** („15:30“):
-  Eintippen; das Mausrad direkt auf dem Feld stellt in Schritten von 15
-  Minuten. Verschiebt man den Beginn, wandert das Ende mit (die Dauer
-  bleibt). Ein Ende vor dem Beginn nimmt das Feld nicht an (Rand in `error`).
-- **Erinnerung:** „Wie im Kalender“, „Keine“, „Zum Beginn“, „5 Minuten“,
-  „10 Minuten“, „15 Minuten“, „30 Minuten“, „1 Stunde“, „1 Tag“. Vorgabe bei
-  neuen Terminen „Wie im Kalender“. Hat ein Termin etwas anderes (mehrere
-  Erinnerungen, E-Mail), steht dort „Eigene“ und bleibt unangetastet,
-  solange man nichts wählt.
-- **Wiederholung** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:**
-  - Bei einem **Einzeltermin** und beim Anlegen wählbar: „Nie“, „Täglich“,
-    „Werktags“, „Wöchentlich“, „Monatlich“, „Jährlich“. Wer bei einem
-    Einzeltermin eine Wiederholung setzt, macht ihn zum Beginn einer Serie.
-  - Bei **jedem Serientermin gesperrt** (Dropdown mit Deckkraft 0,4, nicht
-    aufklappbar). Es zeigt die Regel der Serie: einen der Namen oben oder
-    „Eigene“ für alles andere. Ändern oder Aufheben der Regel geht über „In
-    Google öffnen“ im ⋮.
-  - Gesperrt heißt hier wie überall: gedämpft, ohne Schloss-Symbol und ohne
-    erklärenden Text.
-- **Kalender** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:** bei einem neuen
-  Termin der Hauptkalender, danach der zuletzt benutzte. Bei einem bestehenden
-  **Einzeltermin** verschiebt die Wahl ihn beim Speichern in den anderen
-  Kalender (erst verschieben, dann die übrigen Änderungen). Bei **allen
-  Serienterminen ist das Feld gesperrt**, für die einzelne Instanz wie für
-  die Serie.
-- **Beginn und Ende bei Serienterminen** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:**
+| Von oben | Maße | Aufbau |
+|---|---|---|
+| Kopfzeile | 30 hoch | rechtsbündig: „Speichern“ (`TextButton` `filled`), 8 Abstand, ⋮ und Schließen (`IconButton` 30). Kein Titel: Der Titel des Termins steht direkt darunter. Wechselt für Rückfragen. |
+| Meldung | 11 px, 8 darüber | nur wenn es etwas zu melden gibt (Konflikt, Fehler), höchstens zwei Zeilen |
+| Titel | 10 darunter, 40 hoch | Textfeld **ohne Kasten**, 20 px Medium `fgSurface`, 16 eingerückt. Platzhalter „Titel hinzufügen“ in `alpha(fgSurfaceVariant, 0.7)`. |
+| Fläche | 12 darunter | **eine** Fläche für alles Weitere: Radius 16, `alpha(fgSurface, 0.04)`, kein Rand, Innenrand 6. Zeilen 36 hoch, Radius 10, Abstand 2, **keine Trennlinien**. Zwischen „Ganztägig“ und „Ort“ 8 zusätzlich; der Abstand gliedert in Zeit und Angaben. |
+
+Zeilen der Fläche, von oben. Jede beginnt mit einem Platz von 30 für ihr
+Zeichen (Symbol 18 px `fgSurfaceVariant`), danach der Wert in 13 px
+`fgSurface` über die ganze Breite:
+
+| Zeile | Vorne | Inhalt | Rechts |
+|---|---|---|---|
+| Zeit | `schedule` | „So, 20. Dez. · 11:00 – 12:00“: Datum, Beginn und Ende sind drei anklickbare Teile | – |
+| Ganztägig | frei | Wort „Ganztägig“ | `SettingsSwitch` |
+| Ort | `location_on` | Textfeld über die ganze Breite, Platzhalter „Ort hinzufügen“ | – |
+| Kalender | Farbpunkt 10 px in der Kalenderfarbe | Name des Kalenders | `expand_more` |
+| Erinnerung | `notifications` | „10 Minuten vorher“ | `expand_more` |
+| Wiederholung | `repeat` | „Wiederholt sich nicht“ | `expand_more` |
+
+**Bausteine.** Es bleiben die vorhandenen, in der Fläche in einer flachen
+Fassung (neue Eigenschaft `flat`, keine neuen Dateien außer dem Titelfeld):
+
+- „Ort“ ist ein `AccountField` mit `flat: true`: keine eigene Füllung,
+  Schrift 13 px; Verhalten wie bisher (Esc stellt den alten Text wieder her).
+- „Kalender“, „Erinnerung“ und „Wiederholung“ sind `SettingsDropdown` mit
+  `flat: true`: so breit wie die Zeile, keine eigene Füllung, Wert linksbündig
+  in 13 px, Pfeil rechts; die Liste ist unverändert `SettingsMenu` (gewählter
+  Eintrag: Haken rechts, Text in `primary`, 3.4). Im Dropdown „Kalender“ hat
+  jeder Eintrag seinen Farbpunkt.
+- Die Zeile selbst ist das Bedienelement: Hover `alpha(fgSurface, 0.04)`,
+  aufgeklappt `alpha(fgSurface, 0.1)`, Tastaturfokus und Tippen ein Rand
+  1 px `alpha(primary, 0.5)` (wie `AccountField`). Die Zeile „Ganztägig“
+  schaltet bei einem Klick irgendwo auf der Zeile.
+- Das Titelfeld ist ein eigener kleiner Baustein (`EventTitleField`), siehe
+  „Grenzfälle“.
+
+**Titel**
+
+- Linie statt Kasten, 16 eingerückt wie der Text: **leer** 1 px
+  `alpha(outline, 0.35)`, **Fokus** 2 px `primary`, **Hover** 1 px
+  `alpha(outline, 0.35)`. Ein ausgefüllter Titel ohne Fokus hat keine Linie
+  und liest sich als Überschrift der Leiste.
+- Bei einem neuen Termin liegt der Fokus hier. Ein zu langer Titel läuft im
+  Feld seitlich mit dem Cursor, ohne Fokus endet er mit „…“.
+- Ein Termin ohne Titel wird als „(Ohne Titel)“ gespeichert, wie in Google.
+
+**Zeit**
+
+- **Schreibweise:** Datum „So, 20. Dez.“ (Wochentag ohne Punkt, Monat
+  abgekürzt; das Jahr steht nur dabei, wenn es nicht das laufende ist:
+  „So, 3. Jan. 2027“), Uhrzeit „11:00“, dazwischen „ · “ und „ – “ in
+  `fgSurfaceVariant`. Ziffern mit fester Breite.
+- **Das Enddatum steht nur, wenn es gebraucht wird:** endet der Termin an
+  einem anderen Tag, hat die Zeile zwei Textzeilen („Mo, 21. Dez. · 22:40 –“
+  und darunter „Di, 22. Dez. · 07:25“) und ist entsprechend höher. Sonst
+  steht das Datum einmal.
+- **Ganztägig an:** Die Uhrzeiten entfallen, es stehen immer beide Daten:
+  „Mi, 16. Dez. – Do, 17. Dez.“ (bei einem Tag zweimal derselbe). Beim
+  Einschalten gilt der Tag des Beginns, beim Ausschalten bekommt der Termin
+  die nächste halbe Stunde und eine Stunde Dauer.
+- **Teile:** Jeder Teil ist 26 hoch mit 6 Innenrand und Radius 6. Hover
+  `alpha(fgSurface, 0.04)`; der Teil, der gerade bearbeitet wird, hat die
+  Fläche `alpha(fgSurface, 0.1)` und den Rand 1 px `alpha(primary, 0.5)`.
+- **Datum:** Ein Klick klappt das kleine Monatsblatt (`MonthGrid`) darunter
+  auf (Karte wie `SettingsMenu`: Radius 12, `surfaceContainer`, Rand
+  `outlineVariant`; heute in `error`, gewählt `alpha(primary, 0.18)`); ein
+  Klick auf einen Tag wählt und schließt. Eintippen geht auch: Der Teil zeigt
+  dann „20.12.2026“ zum Überschreiben; angenommen wird „20“, „20.12.“ und
+  „20.12.2026“.
+- **Uhrzeit** (wie in Google): Ein Klick markiert die Zeit zum Überschreiben
+  und klappt darunter eine Liste in **Schritten von 15 Minuten** auf
+  (`SettingsMenu`, die aktuelle Zeit steht in der Mitte und trägt den Haken).
+  Für den Beginn läuft sie von 00:00 bis 23:45. Für das Ende beginnt sie
+  15 Minuten nach dem Beginn und läuft über Mitternacht bis 23:45 Stunden
+  danach. **Freie Eingabe:** „9“, „930“, „9:30“, „9.30“, „0930“ ergeben
+  09:30, also auch Minuten außerhalb des Rasters; Enter oder Verlassen
+  übernimmt, Unlesbares stellt den alten Wert wieder her. Das Mausrad direkt
+  auf dem Teil stellt in Schritten von 15 Minuten. Dauern stehen in der
+  Liste nicht.
+- **Regeln:** Verschiebt man Datum oder Beginn, wandert das Ende mit (die
+  Dauer bleibt). Ein Ende, das als Uhrzeit nicht nach dem Beginn liegt, gilt
+  für den **nächsten Tag**; das Enddatum erscheint dann (zweite Textzeile).
+  Eine rote Fehlermarke gibt es dafür nicht mehr. Im Monatsblatt des
+  Enddatums sind Tage vor dem Beginn gedämpft und nicht wählbar.
+- **Zeitzone** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:** Die Teile
+  zeigen Rechnerzeit; ein Termin aus einer anderen Zone behält sie beim
+  Speichern. Nur bei einem solchen Termin steht unter der Zeit eine Zeile in
+  11 px `fgSurfaceVariant` mit seiner Ortszeit: „16:40 – 01:25 in New York“.
+  Sie ist Anzeige, kein Feld.
+- **Bei Serienterminen** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:**
   Ändert man nur Uhrzeit oder Dauer, bietet die Rückfrage beide Wege. Ändert
   man den **Tag**, gilt das nur für diesen Termin: Die Rückfrage zeigt
   „Abbrechen“ und „Nur dieser Termin“. Dasselbe gilt für den Schalter
   „Ganztägig“.
-- **Zeitzone** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:** Die Felder zeigen
-  Rechnerzeit. Ein Termin, der in einer anderen Zone angelegt wurde, behält
-  sie beim Speichern; ein Feld dafür gibt es nicht.
-- **⋮:** „In Google öffnen“ (für alles, was die Shell nicht kann) und
-  „Löschen“ (`danger`).
+
+**Angaben**
+
+- **Kalender** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:** nur
+  Kalender mit Schreibrecht. Bei einem neuen Termin der Hauptkalender, danach
+  der zuletzt benutzte. Bei einem bestehenden **Einzeltermin** verschiebt die
+  Wahl ihn beim Speichern in den anderen Kalender (erst verschieben, dann die
+  übrigen Änderungen). Bei **allen Serienterminen ist die Zeile gesperrt**,
+  für die einzelne Instanz wie für die Serie.
+- **Erinnerung:** Die Zeile nennt immer die Vorlaufzeit selbst, nie einen
+  Verweis. Liste: „Keine Erinnerung“, „Zum Beginn“, „5 Minuten vorher“,
+  „10 Minuten vorher“, „15 Minuten vorher“, „30 Minuten vorher“, „1 Stunde
+  vorher“, „1 Tag vorher“.
+  - Gilt für den Termin die Standard-Erinnerung seines Kalenders (immer bei
+    einem neuen Termin), zeigt die Zeile deren Wert aus `defaultReminders`,
+    zum Beispiel „10 Minuten vorher“, oder „Keine Erinnerung“. Solange man
+    nichts wählt, bleibt der Termin beim Standard seines Kalenders
+    (`useDefault`); wechselt man den Kalender, zeigt die Zeile dessen Wert.
+    Erst eine Wahl aus der Liste schreibt eine eigene Erinnerung. „Wie im
+    Kalender“ gibt es als Eintrag nicht mehr.
+  - Steht ein Wert nicht in der Liste (etwa 45 Minuten), zeigt die Zeile ihn
+    ausgeschrieben. Hat ein Termin mehrere Erinnerungen oder eine per E-Mail,
+    steht dort „Eigene Erinnerung“; beides bleibt unangetastet, solange man
+    nichts wählt.
+  - **Ganztägige Termine:** Google meldet deren Standard-Erinnerung nicht.
+    Die Liste hat dann nur „Wie in Google“ (Vorgabe, derselbe Wortlaut wie
+    bei der Vorlaufzeit im Einstellungsfenster) und „Keine Erinnerung“.
+- **Wiederholung** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:**
+  - Bei einem **Einzeltermin** und beim Anlegen wählbar: „Wiederholt sich
+    nicht“, „Täglich“, „Werktags“, „Wöchentlich“, „Monatlich“, „Jährlich“.
+    Wer bei einem Einzeltermin eine Wiederholung setzt, macht ihn zum Beginn
+    einer Serie.
+  - Bei **jedem Serientermin gesperrt**. Die Zeile zeigt die Regel der
+    Serie: einen der Namen oben oder „Eigene Wiederholung“ für alles andere.
+    Ändern oder Aufheben der Regel geht über „In Google öffnen“ im ⋮.
+- **Gesperrte Zeile** (Entscheidung Nutzer 2026-12-19: gesperrt bleibt
+  lesbar)**:** Symbol und Wert in **voller Deckkraft**, aber ohne Pfeil,
+  ohne Hover, nicht aufklappbar, nicht in der Tab-Reihenfolge, der Zeiger
+  bleibt der normale. **Der fehlende Pfeil ist das eine Zeichen für „nicht
+  änderbar“**, bei einer einzelnen Zeile (Serie) genauso wie bei einem ganz
+  gesperrten Termin. Kein Schloss-Symbol, kein erklärender Text, keine
+  Dämpfung.
+
+**Kopfzeile**
+
+- **„Speichern“ steht nur da, wenn es etwas zu speichern gibt:** bei einem
+  neuen Termin von Anfang an, bei einem bestehenden ab der ersten Änderung.
+  Ein gesperrtes „Speichern“ gibt es nicht. Sein Platz links von ⋮ ist frei,
+  wenn es fehlt; ⋮ und Schließen bleiben, wo sie sind. Es ist die eine
+  gefüllte Aktion des Fensters („Neuer Termin“ ist schlicht, solange die
+  Seitenleiste offen ist).
+- **⋮** (nur bei bestehendem Termin): „In Google öffnen“ (für alles, was die
+  Shell nicht kann) und „Löschen“ (`danger`).
 - **Schließen** schließt die Seitenleiste; ein unveränderter Entwurf
   verschwindet dabei ohne Rückfrage.
-- **Ungespeicherte Änderungen** (Entscheidung Orchestrator, vom Nutzer prüfbar)**:**
-  Alles, was den Inhalt der Seitenleiste ersetzen oder wegnehmen würde, löst
-  zuerst die Rückfrage „Änderungen verwerfen?“ in der Aktionszeile aus,
-  links „Weiter bearbeiten“ (sicher), rechts „Verwerfen“ (`danger`):
-  - Schließen der Seitenleiste oder des Fensters,
-  - Klick auf einen anderen Termin oder in eine freie Stelle,
-  - „Neuer Termin“,
-  - ein Sprung aus der Notch auf einen anderen Termin,
-  - Zurück, Vor, „Heute“ und der Wechsel zwischen Woche und Monat.
+- Nach dem Speichern bleibt die Seitenleiste mit dem neuen Stand offen
+  („Speichern“ ist dann wieder weg), nach dem Löschen schließt sie.
 
-  Nach „Verwerfen“ geschieht, was den Anlass gab; nach „Weiter bearbeiten“
-  nichts. Solange es ungespeicherte Änderungen gibt, ist das Ziehen anderer
-  Blöcke gesperrt.
-- **Abgleich im Hintergrund bei offenen Änderungen**
-  (Entscheidung Orchestrator, vom Nutzer prüfbar): Er überschreibt die Felder der
-  Seitenleiste nicht und lässt den ETag stehen, mit dem sie geöffnet wurde.
-  Hat sich der Termin inzwischen bei Google geändert, läuft „Speichern“
-  dadurch in den Konfliktweg (412): Der neuere Stand gewinnt und wird
-  geladen. Im Raster darf der Block schon den neuen Stand zeigen.
-- Ein Termin ohne Titel wird als „(Ohne Titel)“ gespeichert, wie in Google.
-- Nach dem Speichern bleibt die Seitenleiste mit dem neuen Stand offen, nach
-  dem Löschen schließt sie.
+**Ungespeicherte Änderungen** (Entscheidung Orchestrator, vom Nutzer prüfbar)**.**
+Alles, was den Inhalt der Seitenleiste ersetzen oder wegnehmen würde, löst
+zuerst die Rückfrage „Änderungen verwerfen?“ aus, links „Weiter bearbeiten“
+(sicher), rechts „Verwerfen“ (`danger`):
 
-**Rückfragen** (3.12), immer in der Aktionszeile der Seitenleiste: ein Text
-mit Fragezeichen darüber, sichere Aktion links, die anderen rechts.
+- Schließen der Seitenleiste oder des Fensters,
+- Klick auf einen anderen Termin oder in eine freie Stelle,
+- „Neuer Termin“,
+- ein Sprung aus der Notch auf einen anderen Termin,
+- Zurück, Vor, „Heute“ und der Wechsel zwischen Woche und Monat.
+
+Nach „Verwerfen“ geschieht, was den Anlass gab; nach „Weiter bearbeiten“
+nichts. Solange es ungespeicherte Änderungen gibt, ist das Ziehen anderer
+Blöcke gesperrt.
+
+**Abgleich im Hintergrund bei offenen Änderungen**
+(Entscheidung Orchestrator, vom Nutzer prüfbar)**.** Er überschreibt die Felder
+der Seitenleiste nicht und lässt den ETag stehen, mit dem sie geöffnet wurde.
+Hat sich der Termin inzwischen bei Google geändert, läuft „Speichern“
+dadurch in den Konfliktweg (412): Der neuere Stand gewinnt und wird geladen.
+Im Raster darf der Block schon den neuen Stand zeigen.
+
+**Tastatur in der Seitenleiste.** Angezeigt wird davon nichts (Anti-KI-Look),
+und alles geht auch mit der Maus (G2).
+
+| Taste | Wirkung |
+|---|---|
+| Tab, Umschalt+Tab | Reihenfolge wie auf dem Bild: Titel → Datum → Beginn → (Enddatum) → Ende → Ganztägig → Ort → Kalender → Erinnerung → Wiederholung → „Speichern“ → ⋮ → Schließen. Gesperrtes und Fehlendes wird übersprungen. |
+| Enter | im Titel und im Ort: speichert, wenn es etwas zu speichern gibt. In Datum und Uhrzeit: übernimmt den Wert und schließt Blatt oder Liste, speichert nicht. Auf einer Dropdown-Zeile: klappt die Liste auf. |
+| Leertaste | auf „Ganztägig“: schaltet; auf einer Dropdown-Zeile: klappt auf |
+| Pfeil hoch, runter | in einer offenen Liste: wandert; im Monatsblatt bewegen die vier Pfeile den Tag |
+| Strg+Enter, Strg+S | speichert von jeder Stelle der Seitenleiste aus |
+| Esc | immer nur ein Schritt: erst schließt eine offene Liste oder das Monatsblatt; sonst stellt ein Feld, in dem getippt wird, seinen alten Wert wieder her und gibt den Fokus ab; sonst beantwortet es eine offene Rückfrage mit der sicheren Aktion; sonst schließt es die Seitenleiste, bei ungespeicherten Änderungen also mit „Änderungen verwerfen?“. Erst danach schließt Esc das Fenster. |
+| in einer Rückfrage | Der Fokus liegt auf der sicheren Aktion links, Enter löst die Aktion mit dem Fokus aus, Tab wandert durch die Knöpfe. Eine gefährliche Aktion liegt nie unter dem ersten Enter. |
+
+Eine Taste zum Löschen gibt es nicht; „Löschen“ steht im ⋮.
+
+**Grenzfälle gegen `menu-style.md`, so entschieden**
+
+- **Symbole am Zeilenanfang.** Verboten sind „Deko-Symbole vor Titeln“,
+  erlaubt „Symbole, die einen Zustand zeigen“ (Abschnitt 2). Ein
+  Deko-Symbol steht **zusätzlich** zu einem Titel, der dasselbe sagt (ein
+  Kalender-Symbol vor „Kalender“). Hier steht das Symbol **anstelle** des
+  Wortes: Die Zeilen haben kein Etikett mehr, das Symbol ist ihre einzige
+  Beschriftung und trägt damit Bedeutung („Hörsaal 2“ oder „Uni“ sagen
+  allein nicht, was sie sind). Das Wort links zurückzuholen brächte das Loch
+  in der schmalen Leiste zurück. Vorbilder im Rice: die Einträge der Leiste
+  im Einstellungsfenster, der Kopf des pkexec-Dialogs, die Erinnerungskarte.
+  Regel daraus: **je Zeile genau eine Beschriftung, Symbol oder Wort, nie
+  beides.** „Ganztägig“ hat das Wort und deshalb kein Symbol. Der Farbpunkt
+  beim Kalender ist ein Zustand (welcher Kalender, welche Farbe) und ersetzt
+  das Symbol.
+- **Titelfeld ohne Kasten.** `menu-style.md` kennt als Textfeld nur
+  `AccountField` (Kasten, Höhe 30) und in 3.14 keine Rolle für 20 px. Der
+  Titel ist hier aber zugleich die Überschrift der Leiste, die sonst keinen
+  Kopftitel hat; ein Kasten in Größe der anderen Felder macht ihn zu einem
+  Feld unter vielen. Deshalb ein eigener Baustein `EventTitleField`, 20 px
+  Medium (eine Stufe unter dem Fenstertitel mit 24 px Medium), mit Linie
+  statt Kasten. Beim Bauen in 3.14 und Abschnitt 4 von `menu-style.md`
+  nachtragen. Er gilt nur für dieses Feld und ist kein Ersatz für
+  `AccountField`.
+- **„Speichern“ im Kopf.** 3.1 sieht im Kopf Symbolknöpfe vor (⋮,
+  Schließen). Der Textknopf steht trotzdem dort, weil die Leiste nach G5 mit
+  ihrem Inhalt endet und ein Knopf am unteren Rand je nach Fensterhöhe
+  mehrere hundert Pixel vom letzten Feld entfernt läge. Er ist ein
+  `TextButton` `filled`, keine Pille, ohne Symbol, die einzige gefüllte
+  Aktion der Ansicht (3.6), und er steht nur da, wenn er etwas tut.
+- **Drei anklickbare Teile in der Zeile „Zeit“.** 3.3 will je Zeile ein
+  Bedienelement. Datum, Beginn und Ende sind zusammen **ein** Wert, der
+  Zeitraum, und stehen deshalb wie bei Google in einer Zeile statt in drei.
+- **Zeilen zu 36 statt 50.** 50 ist die Zeile des Einstellungsfensters mit
+  Etikett links und Bedienelement rechts. Die Zeilen hier haben kein Etikett
+  und sind selbst das Bedienelement; sie folgen der Listenzeile aus 3.3
+  (36 hoch, 13 px, Radius 10, Abstand 2, Rand der Liste 6).
+
+**Rückfragen** (3.12), immer **an der Stelle der Kopfzeile** der Seitenleiste
+(Überarbeitung 2026-12-19; vorher in einer Aktionszeile am unteren Rand):
+Die Kopfzeile wechselt. Wo „Speichern“, ⋮ und Schließen standen, steht der
+Text mit Fragezeichen (13 px `fgSurface`, Zeile 30 hoch), 8 darunter die
+Knöpfe (`TextButton`, 30 hoch): sichere Aktion links, die anderen rechts.
+Der Kopf ist so lange 38 höher, Titel und Fläche rücken mit `Morph` nach
+unten und danach zurück. Solange die Rückfrage offen ist, nehmen Titel und
+Fläche keine Eingabe an; sie sehen dabei aus wie vorher. Die Rückfrage steht damit dort, wo sie ausgelöst wurde
+(„Speichern“, ⋮ und Schließen liegen alle im Kopf).
 
 | Anlass | Text | Links | Rechts |
 |---|---|---|---|
@@ -1018,29 +1227,54 @@ Ausnahmen mitverschieben oder löschen wird die Shell in keinem Fall.
 | Kalender nur lesbar (abonniert, Feiertage) | gesperrt |
 | Termin eines anderen Veranstalters (Einladung) | gesperrt |
 | eigener Termin **mit Gästen** | gesperrt (entschieden): Eine Änderung müsste die Gäste benachrichtigen oder ließe sie im Unklaren; das macht man über „In Google öffnen“. |
-| Serientermin | wie oben, aber „Kalender“ und „Wiederholung“ immer gesperrt, Tageswechsel nur für den einzelnen Termin |
+| Serientermin | wie oben, aber die Zeilen „Kalender“ und „Wiederholung“ immer gesperrt (lesbar, ohne Pfeil), Tageswechsel nur für den einzelnen Termin |
 | Geburtstag, Fokuszeit, Abwesenheit, Termin aus Gmail (`eventType` ≠ `default`) | gesperrt |
 
-Gesperrt heißt: Die Seitenleiste zeigt alle Felder mit Deckkraft 0,4, es gibt
-kein „Speichern“ und im ⋮ nur „In Google öffnen“, der Block lässt sich nicht
-ziehen. Eine Meldung steht dafür nicht da; der Zustand ist an den Feldern zu
-sehen.
+**Gesperrt heißt** (Entscheidung Nutzer 2026-12-19; vorher alles mit
+Deckkraft 0,4): Die Seitenleiste ist eine **Leseansicht**. Titel, Zeit und
+alle Werte stehen in voller Deckkraft, denn solche Termine liest man vor
+allem. Weg fällt alles, was Bedienung anbietet:
 
-**Konflikt und Fehler beim Speichern.** Eine Zeile über der Aktionszeile,
-sonst nichts:
+- kein „Speichern“, zu keinem Zeitpunkt,
+- keine Pfeile an „Kalender“, „Erinnerung“ und „Wiederholung“,
+- **die Zeile „Ganztägig“ entfällt**: Ein Schalter in voller Deckkraft sähe
+  bedienbar aus, und ob ein Termin ganztägig ist, zeigt die Zeit-Zeile schon
+  (Daten ohne Uhrzeiten),
+- eine leere Zeile „Ort“ entfällt, es gibt keinen Platzhalter,
+- kein Hover auf Zeilen und Zeit-Teilen, keine Linie unter dem Titel, kein
+  Textcursor, kein Fokusrand; Titel und Zeilen stehen nicht in der
+  Tab-Reihenfolge (Tab erreicht nur ⋮ und Schließen),
+- im ⋮ nur „In Google öffnen“ (ohne Netz gar kein ⋮),
+- der Block lässt sich nicht ziehen, der Zeiger bleibt der normale.
+
+**Woran man „gesperrt“ erkennt:** an genau diesen fehlenden Bedienteilen,
+vor allem an den fehlenden Pfeilen und dem fehlenden Schalter, und daran,
+dass das ⋮ nur den Weg „In Google öffnen“ anbietet. Eine Meldung, ein
+Schloss oder eine Dämpfung gibt es dafür nicht. Ohne Netz sagt es zusätzlich
+die Zeile im Kopf des Fensters („Kein Netz, Stand von 14:50“). Dasselbe
+Mittel gilt für die beiden bei Serien gesperrten Zeilen; es gibt damit in
+der Seitenleiste nur noch eine Darstellung für „nicht änderbar“, und
+Deckkraft 0,4 kommt in ihr nicht mehr vor. Gedämpft bleibt, was außerhalb
+der Seitenleiste ein gesperrter Knopf ist („Neuer Termin“ ohne Netz).
+
+**Konflikt und Fehler beim Speichern.** Eine Zeile unter der Kopfzeile (11 px,
+8 Abstand, höchstens zwei Zeilen, `fgSurfaceVariant` oder `error` wie in der
+Tabelle), sonst nichts. Titel und Fläche rücken um ihre Höhe nach unten. Sie
+verschwindet mit der nächsten Änderung an einem Feld, mit dem nächsten
+Speichern und wenn ein anderer Termin geöffnet wird:
 
 | Fall | Zeile | Danach |
 |---|---|---|
-| Termin inzwischen anderswo geändert (412) | „Inzwischen geändert, neuer Stand geladen“ | Der neuere Stand gewinnt: Die Felder zeigen ihn, die eigenen Änderungen sind weg, „Speichern“ ist wieder gesperrt. Wer will, ändert noch einmal. |
+| Termin inzwischen anderswo geändert (412) | „Inzwischen geändert, neuer Stand geladen“ | Der neuere Stand gewinnt: Die Felder zeigen ihn, die eigenen Änderungen sind weg, „Speichern“ ist wieder weg. Wer will, ändert noch einmal. |
 | Termin inzwischen gelöscht (404/410) | – | Die Seitenleiste schließt, der Block verschwindet. |
 | Netz weg beim Speichern | „Kein Netz, nicht gespeichert“ in `error` | Die Felder bleiben, wie sie sind; nichts wird vorgemerkt. Ab hier gilt „Ohne Netz“. |
-| Google lehnt ab | „Google hat die Änderung abgelehnt“ in `error` | Die Felder bleiben, „Speichern“ bleibt frei. |
+| Google lehnt ab | „Google hat die Änderung abgelehnt“ in `error` | Die Felder bleiben, „Speichern“ bleibt stehen. |
 | Kalenderwechsel gelungen, Änderungen danach nicht (Entscheidung Orchestrator, vom Nutzer prüfbar) | „Verschoben, Änderungen nicht gespeichert“ in `error` | Die Seitenleiste lädt den Stand aus dem neuen Kalender; die übrigen Änderungen sind weg. |
 | Fehler nach dem Ziehen | dieselbe Zeile wie beim Speichern im Formular | Der Block springt zurück, die Seitenleiste öffnet mit dem Termin und der Zeile. |
 
-Während ein Auftrag läuft, sind „Speichern“ und die Felder gesperrt; eine
-Fortschrittsanzeige gibt es nicht, weil es in der Regel unter einer Sekunde
-dauert.
+Während ein Auftrag läuft, nehmen „Speichern“ und die Felder keine Eingabe
+an; eine Fortschrittsanzeige gibt es nicht, weil es in der Regel unter einer
+Sekunde dauert.
 
 **Ohne Netz oder mit abgelaufener Anmeldung**
 
@@ -1048,7 +1282,7 @@ dauert.
   Termine aus dem Cache. Im Kopf steht links von Zurück/Vor eine Textzeile in
   12 px `fgSurfaceVariant`: „Kein Netz, Stand von 14:50“. „Neuer Termin“ ist
   gesperrt, nichts lässt sich ziehen, die Seitenleiste zeigt Termine mit
-  gesperrten Feldern und ohne „Speichern“. **Nichts wird für später
+  gesperrten Feldern, ohne „Speichern“ und ohne ⋮. **Nichts wird für später
   vorgemerkt.** Sobald ein Abgleich wieder gelingt, verschwindet die Zeile
   und alles ist wieder frei.
 - **Anmeldung abgelaufen:** kein Raster, mittig „Anmeldung abgelaufen“ in
@@ -1064,9 +1298,10 @@ dauert.
   Bis dahin ist das Raster leer, ohne Ladeanzeige.
 
 **Tastatur.** Das Fenster ist ein normales Fenster und hat den Fokus wie jede
-App. Esc schließt erst die Seitenleiste, dann das Fenster; Enter im
-Titelfeld speichert. Angezeigt wird davon nichts (Anti-KI-Look), und alles
-geht auch mit der Maus (G2).
+App. Esc schließt erst die Seitenleiste, dann das Fenster. Was in der
+Seitenleiste gilt (Tab-Reihenfolge, Enter, Esc in Schritten), steht dort
+unter „Tastatur in der Seitenleiste“. Angezeigt wird davon nichts
+(Anti-KI-Look), und alles geht auch mit der Maus (G2).
 
 #### 6. Desktop-Widget `calendar` (spätere Stufe)
 
@@ -1132,7 +1367,7 @@ ohne Banner.
 
 | Zustand | Übersicht | Kalenderseite der Notch | Kalenderfenster | Einstellungsfenster | Glocke |
 |---|---|---|---|---|---|
-| Kein Netz, Cache jünger als 24 h | Termine aus dem Cache | wie immer | Cache, Zeile im Kopf „Kein Netz, Stand von …“, Bearbeiten gesperrt | Unterzeile „Kein Netz, Stand von …“ | nichts |
+| Kein Netz, Cache jünger als 24 h | Termine und Punkte aus dem Cache | wie immer | Cache, Zeile im Kopf „Kein Netz, Stand von …“, Bearbeiten gesperrt | Unterzeile „Kein Netz, Stand von …“ | nichts |
 | Kein Netz, Cache älter als 24 h | keine Termine | rechts statt der Liste: „Kein Netz“ | leeres Raster, dieselbe Zeile im Kopf, Bearbeiten gesperrt | wie oben | nichts |
 | Anmeldung abgelaufen | keine Termine | rechts statt der Liste: „Anmeldung abgelaufen“ in `error` und Textknopf „Neu anmelden“, der die Seite im Einstellungsfenster öffnet; kein Sprung ins Kalenderfenster | mittig „Anmeldung abgelaufen“ in `error` und „Neu anmelden“ | siehe oben | **eine** Benachrichtigung „Anmeldung bei Google abgelaufen“, einmal je Vorfall |
 | Google antwortet mit Fehler | Cache, solange jünger als 24 h | wie immer | Cache; ein Schreibversuch meldet „Google hat die Änderung abgelehnt“ in der Seitenleiste | Unterzeile „Google antwortet nicht, Stand von …“ | nichts |
@@ -1208,8 +1443,10 @@ Titel.
    `range` liefern Termine, abmelden räumt auf.
    **Dazu der 8-Tage-Test aus „Risiko: Personal mode und sensitiver Scope“**;
    erst mit ihm ist die Stufe abgeschlossen.
-2. Übersicht: Liste und Punkte. Ein Klick auf einen Termin tut bis Stufe 5
-   nichts.
+2. Übersicht: Liste (nur laufende und in 2 Stunden beginnende Termine von
+   heute) und Punkte. Ein Klick auf eine Zeile oder einen Tag öffnet die
+   Kalenderseite der Notch mit diesem Tag, sobald es sie gibt (Stufe 4); ab
+   Stufe 5 öffnet die Zeile den Termin im Kalenderfenster.
 3. Erinnerungen: Karte, Countdown, Eintrag, Sonderfälle.
 4. Kalenderseite der Notch mit Nachladen (der Sprung-Knopf kommt mit
    Stufe 5).
@@ -1222,8 +1459,10 @@ Titel.
    Feldern. Prüfbar ohne Schreibrecht zu benutzen.
 6. **Bearbeiten im Formular.** Erst nach bestandenem 8-Tage-Test. Helfer:
    `get`, `create`, `update`, `move`, `delete` mit Tests; `Events`:
-   Schreibaufträge; Seitenleiste: Felder, „Neuer Termin“, Speichern, Löschen,
-   alle Rückfragen, Serien, Konflikt, Sperren. Prüfbar an einem eigens
+   Schreibaufträge; Seitenleiste nach der Überarbeitung vom 2026-12-19:
+   `EventTitleField`, `flat` für `AccountField` und `SettingsDropdown`, Zeile
+   „Zeit“ mit Monatsblatt und Zeitliste, „Neuer Termin“, Speichern, Löschen,
+   alle Rückfragen, Serien, Konflikt, Sperren, Tastatur. Prüfbar an einem eigens
    angelegten Testkalender, bevor echte Termine angefasst werden.
    **Prüfschritt Ausnahmen** (Entscheidung Orchestrator, vom Nutzer prüfbar): im
    Testkalender eine wöchentliche Serie anlegen, zwei Termine einzeln
@@ -1269,8 +1508,15 @@ Jede Stufe ist für sich benutzbar.
 - Wie überlappende Termine in Spuren verteilt werden, wenn mehr als zwei
   ineinandergreifen, und ab welcher Breite ein Block nur noch den Titel
   zeigt.
-- Aufbau des Datumsfelds (Popup mit `MonthGrid`) und welche Schreibweisen das
-  Zeitfeld beim Eintippen annimmt.
+- Wie die Teile der Zeile „Zeit“ gebaut sind (ein Baustein je Teil oder einer
+  für die Zeile), wie das Monatsblatt und die Zeitliste an ihrem Teil hängen
+  und ob die Zeitliste weitere Schreibweisen annimmt als die genannten.
+- Wie `flat` in `AccountField` und `SettingsDropdown` umgesetzt wird, solange
+  beide ohne `flat` aussehen und sich verhalten wie vorher (mit
+  `docs/settings-shot/shot.sh` gegengeprüft), und wie der Farbpunkt in die
+  Einträge des Dropdowns „Kalender“ kommt.
+- Wie der Ortsname aus der Zeitzone für die Zeile „… in New York“ entsteht
+  (Vorschlag: letzter Teil des IANA-Namens, Unterstriche als Leerzeichen).
 - Wie die Wiederholungsregeln der Liste als RRULE geschrieben (nur beim
   Anlegen und am Einzeltermin) und zur Anzeige erkannt werden; alles nicht
   Erkannte ist „Eigene“.
@@ -1288,9 +1534,10 @@ Jede Stufe ist für sich benutzbar.
 - Wie `Events` das Aufwachen und Zeitsprünge erkennt und wie der Zeitgeber
   für die nächste Erinnerung gebaut ist.
 - Wie Vollbild und Game Mode abgefragt werden (`SessionModes`, Hyprland).
-- Die Bewegung, wenn die Übersicht beim Drehen des Streifens ihre Höhe
-  ändert (Vorschlag: `Morph`, mit kurzer Verzögerung, damit schnelles Drehen
-  nicht flattert).
+- Die Bewegung, wenn die Liste der Übersicht kommt oder geht (Streifen von
+  heute weg oder zurück gedreht, Termin rückt ins Zeitfenster oder endet;
+  Vorschlag: `Morph`, mit kurzer Verzögerung, damit schnelles Drehen nicht
+  flattert).
 - Ob der Eintrag unter der Glocke über `notify-send` oder direkt über den
   Dienst `Notifications` entsteht.
 - Die Mischung der Kalenderfarbe und die genaue Breite der Zeitspalte.
@@ -1308,17 +1555,28 @@ in der Pflicht.
 
 | # | Prüfpunkt | Kalenderfenster Woche | Kalenderfenster Monat | Seitenleiste | Kalenderseite der Notch |
 |---|---|---|---|---|---|
-| 1 | Kürzel, Bedienhinweis, Fußzeile | keine; Ziehen, Esc und Enter werden nirgends erklärt | keine | keine; die Aktionszeile ist Bedienung, kein Hinweis | keine |
-| 2 | Jedes Element einmal, alles mit der Maus | Kalenderauswahl nur im Einstellungsfenster; „Heute“ nur, wenn es etwas tut; Anlegen per Knopf, Klick oder Ziehen führt in dasselbe Formular | wie Woche | Schließen führt bei Änderungen in die Rückfrage, kein zweiter „Abbrechen“-Knopf; Gesperrtes ist gedämpft, ohne Schloss-Symbol; Datum und Zeit auch per Klick bzw. Mausrad | Sprung ins Fenster einmal; kein Anlegen |
-| 3 | Kopf nach 3.1 | Titel 24 px Medium = Zeitraum, rechts ⋮ und Schließen, keine zweite Zeile, kein Zähler im Titel | ebenso | kein Kopf, Inhalt eindeutig; nur ⋮ und Schließen | Kopf der Blätter-Seite unverändert; der eine Symbolknopf steht in der ersten Inhaltszeile |
-| 4 | Je Zustand eine Markierung, je Zeile ein Bedienelement | heute = `error`; vergangen = Jetzt-Linie; gewählt = Rand `primary`; nichts doppelt | heute = `error`; gewählt = Fläche `alpha(primary, 0.18)` | je Zeile ein Bedienelement; „Beginn“ und „Ende“ sind je ein Wert aus Datum und Zeit | wie bisher |
-| 5 | Pillen nur nach 3.7, Aktionen als Textknopf | keine Pillen; Blöcke sind Inhalt mit Radius 8; Aktionen als `TextButton`, Ansicht als Dropdown | Titel in den Zellen sind Text mit Punkt, keine Chips | Dropdowns statt Chip-Auswahl, eine gefüllte Hauptaktion | – |
-| 6 | Kein Zähler, Pfad, Etikett für Offensichtliches | keine Terminzahl, keine KW, keine Legende | kein „weitere“, keine Zahl je Tag | kein Titel „Termin bearbeiten“, keine Erklärtexte | keine |
-| 7 | Rückfragen: sicher links, gefährlich rechts | – | – | alle Rückfragen an Ort und Stelle in der Aktionszeile, Text mit „?“, links „Abbrechen“ bzw. „Weiter bearbeiten“ | – |
+| 1 | Kürzel, Bedienhinweis, Fußzeile | keine; Ziehen, Esc und Enter werden nirgends erklärt | keine | keine; die Leiste endet mit der Fläche (G5), die frühere Aktionszeile am unteren Rand ist weg; Tab, Enter, Strg+S und Esc werden nirgends genannt; Platzhalter („Titel hinzufügen“, „Ort hinzufügen“) sind leere Werte, keine Anleitung | keine |
+| 2 | Jedes Element einmal, alles mit der Maus | Kalenderauswahl nur im Einstellungsfenster; „Heute“ nur, wenn es etwas tut; Anlegen per Knopf, Klick oder Ziehen führt in dasselbe Formular | wie Woche | „Speichern“ einmal und nur, wenn es etwas tut; „Löschen“ und „In Google öffnen“ nur im ⋮; Schließen führt bei Änderungen in die Rückfrage, kein zweiter „Abbrechen“-Knopf; je Zeile eine Beschriftung (Symbol **oder** Wort); Datum per Monatsblatt, Uhrzeit per Liste oder Mausrad, nichts nur über die Tastatur | Sprung ins Fenster einmal; kein Anlegen |
+| 3 | Kopf nach 3.1 | Titel 24 px Medium = Zeitraum, rechts ⋮ und Schließen, keine zweite Zeile, kein Zähler im Titel | ebenso | kein Titel im Kopf, rechts ⋮ und Schließen; **Abweichung:** davor der Textknopf „Speichern“ (begründet unter „Grenzfälle“) | Kopf der Blätter-Seite unverändert; der eine Symbolknopf steht in der ersten Inhaltszeile |
+| 4 | Je Zustand eine Markierung, je Zeile ein Bedienelement | heute = `error`; vergangen = Jetzt-Linie; gewählt = Rand `primary`; nichts doppelt | heute = `error`; gewählt = Fläche `alpha(primary, 0.18)` | Fokus = Linie (Titel) bzw. Rand (Zeile), aufgeklappt = Fläche, nicht änderbar = kein Pfeil (volle Deckkraft, keine Dämpfung, kein Schloss), gewählter Listeneintrag = Haken; je Zeile ein Bedienelement, **Abweichung:** die Zeile „Zeit“ hat drei Teile eines Werts (begründet unter „Grenzfälle“) | wie bisher |
+| 5 | Pillen nur nach 3.7, Aktionen als Textknopf | keine Pillen; Blöcke sind Inhalt mit Radius 8; Aktionen als `TextButton`, Ansicht als Dropdown | Titel in den Zellen sind Text mit Punkt, keine Chips | keine Pillen, keine Chips: die Teile der Zeit sind Textteile mit Radius 6 und Fläche nur beim Bearbeiten; Auswahl über `SettingsDropdown` (`flat`), Aktionen als `TextButton` ohne Symbol, eine gefüllte Hauptaktion | – |
+| 6 | Kein Zähler, Pfad, Etikett für Offensichtliches | keine Terminzahl, keine KW, keine Legende | kein „weitere“, keine Zahl je Tag | kein Titel „Termin bearbeiten“, keine Etiketten „Beginn“, „Ende“, „Ort“, „Kalender“, „Erinnerung“, „Wiederholung“, keine Dauer in der Zeitliste, keine Erklärtexte; die Zeile zur Zeitzone steht nur bei abweichender Zone | keine |
+| 7 | Rückfragen: sicher links, gefährlich rechts | – | – | alle Rückfragen an Ort und Stelle: die Kopfzeile wechselt; Text mit „?“, links „Abbrechen“ bzw. „Weiter bearbeiten“, rechts `danger` beim Löschen und Verwerfen; der Tastaturfokus liegt auf der sicheren Aktion | – |
 
-Abweichung, bewusst: Bei „Serientermin ändern?“ stehen rechts zwei Knöpfe
-statt einem. 3.12 kennt nur zwei Wege; hier gibt es drei, und „Abbrechen“
-bleibt allein links.
+Die Spalte „Seitenleiste“ gilt für die Überarbeitung vom 2026-12-19 und ist
+gegen die Mockups „Neuer Termin“, „Termin bearbeiten“, „Ganztägig“,
+„Rückfragen“ und „Weitere Zustände der Seitenleiste“ geprüft.
+
+Abweichungen, bewusst:
+
+- Bei „Serientermin ändern?“ stehen rechts zwei Knöpfe statt einem. 3.12
+  kennt nur zwei Wege; hier gibt es drei, und „Abbrechen“ bleibt allein
+  links.
+- Seitenleiste: Textknopf „Speichern“ im Kopf (3.1), drei Teile in der Zeile
+  „Zeit“ (3.3), Titelfeld ohne Kasten in 20 px Medium (3.14, Abschnitt 4),
+  Zeilen zu 36 statt 50, Symbol statt Etikett am Zeilenanfang (Abschnitt 2).
+  Die Begründungen stehen in Ansicht 5 unter „Grenzfälle gegen
+  `menu-style.md`“.
 
 ## Entschieden
 
@@ -1335,8 +1593,12 @@ Fragen.
 | 6 | Schlummern | Nein. Der Countdown ersetzt es. |
 | 7 | Platz der Kalenderseite beim Blättern | Am Ende der Reihe. |
 | 8 | Leerer Tag in der Übersicht | Nichts zeigen. |
+| 8a | Wie viele Termine zeigt die Übersicht? (Entscheidung Nutzer (Variante B), 2026-12-19) | Nur, wenn es gleich losgeht: Streifen auf heute, Termin mit Uhrzeit läuft oder beginnt in den nächsten 2 Stunden; höchstens 2 Zeilen, kein Rollen. Den ganzen Tag zeigt die Kalenderseite der Notch (G1). Zeile und Tag im Streifen öffnen die Kalenderseite, ab Stufe 5 öffnet die Zeile das Kalenderfenster. |
 | 9 | Feiertage auf der Kalenderseite | Vorerst nein; über den Google-Kalender „Feiertage in Deutschland“ kommen sie von selbst. |
 | 10 | Termine mit Gästen ändern? | Nein. Sie sind in der Shell gesperrt und über „In Google öffnen“ erreichbar; die Shell verschickt nie etwas an andere. |
+| S1 | Symbole am Zeilenanfang der Seitenleiste statt der Wörter „Ort“, „Kalender“, „Erinnerung“, „Wiederholung“? (Entscheidung Nutzer 2026-12-19) | Ja, wie im Entwurf: je Zeile Symbol oder Wort, nie beides. |
+| S2 | Gesperrte Termine lesbar statt gedämpft? (Entscheidung Nutzer 2026-12-19) | Ja. Titel, Zeit und Werte in voller Deckkraft; Pfeile, Schalter und Hover fallen weg. Gilt für Termine mit Gästen, Einladungen, nur lesbare Kalender, ohne Netz und für die bei Serien gesperrten Zeilen „Kalender“ und „Wiederholung“. Erkennbar an den fehlenden Bedienteilen, ohne Schloss und ohne Meldung (Ansicht 5, „Gesperrt heißt“). |
+| S3 | „Speichern“ nur zeigen, wenn es etwas zu speichern gibt? (Entscheidung Nutzer 2026-12-19) | Ja, wie im Entwurf. |
 
 Dazu neu vom Nutzer: Termine anlegen und bearbeiten; eigenes Kalenderfenster
 mit Woche (Vorgabe) und Monat; Seitenleiste zum Bearbeiten; bei Serien nur
@@ -1346,5 +1608,5 @@ Anzeige und Erinnerung.
 
 ## Offene Fragen an den Nutzer
 
-Keine. Was nach dem Bauen noch zu klären ist, steht als Prüfschritt in den
-Stufen 1 (Token nach 8 Tagen) und 6 (Serien mit Ausnahmen).
+Keine. Was nach dem Bauen noch zu klären ist, steht als Prüfschritt in
+den Stufen 1 (Token nach 8 Tagen) und 6 (Serien mit Ausnahmen).

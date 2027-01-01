@@ -738,7 +738,7 @@ kitty_setup() {
 # ------------------------------------------------------- Rust-Helfer ---
 # Fehlt ein Binary, nimmt die Shell die Python-Fassung. Darum ist ein
 # gescheiterter Build hier nur eine Warnung.
-RUST_HELPERS=(dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks)
+RUST_HELPERS=(dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks dynamic-island-lyrics)
 
 build_helpers() {
     step "Rust-Helfer bauen"

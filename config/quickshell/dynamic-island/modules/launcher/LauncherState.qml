@@ -7,6 +7,7 @@ import Quickshell.Io
 
 import qs
 import qs.modules.services.config
+import qs.modules.services.calendar
 
 // Gemeinsamer Zustand des Launchers. Die Notch (im Bar-Fenster) schaltet ihn
 // an, das Launcher-Fenster hängt seine Sichtbarkeit daran – die beiden leben
@@ -29,6 +30,7 @@ Singleton {
     //   "control"    Steuerung: Kacheln, WLAN/BT/Audio, Tray
     //   "notifications"  Benachrichtigungsliste
     //   "system"     Auslastung und Temperaturen
+    //   "calendar"   Monatsblatt und Termine (nur mit angemeldetem Kalender)
     //   "plugin"     Notch-Ansicht eines Plugins (Manifest `panels.notch`),
     //                welches sagt `pluginView` (Plugin-id)
     property string mode: "apps"
@@ -120,7 +122,8 @@ Singleton {
         "sysTemps", "sysThrottle"].some(k => Config.notch[k])
     readonly property var views: ["overview"].concat(
         [["media", Config.notch.pageMedia && root.mediaHasCards], ["control", Config.notch.pageControl],
-         ["notifications", Config.notch.pageNotifications], ["system", Config.notch.pageSystem && root.systemHasCards]]
+         ["notifications", Config.notch.pageNotifications], ["system", Config.notch.pageSystem && root.systemHasCards],
+         ["calendar", Config.notch.pageCalendar && Events.available]]
         .filter(v => v[1]).map(v => v[0]))
     readonly property int viewIndex: root.open ? root.views.indexOf(root.mode) : 0
 
@@ -159,10 +162,36 @@ Singleton {
             root.blockedHint();
             return;
         }
+        // Die Kalenderseite gibt es nur mit angemeldetem Kalender
+        if (mode === "calendar" && !Events.available)
+            return;
         root.mode = mode;
         root.screen = target;
         root.open = true;
     }
+
+    // Kalenderseite mit einem bestimmten Tag ("JJJJ-MM-TT") oeffnen (Klick
+    // in der Uebersicht der Notch). Die Seite entsteht beim Oeffnen neu, liest
+    // `calendarDay` in ihrem Component.onCompleted und leert es wieder.
+    property string calendarDay: ""
+    // Kalenderseite in der Reihe (angemeldet und notch.pageCalendar an).
+    // Nur dann fuehrt ein Klick in der Uebersicht dorthin.
+    readonly property bool calendarPage: root.views.includes("calendar")
+
+    function showCalendar(target: ShellScreen, day: string): void {
+        if (!root.calendarPage)
+            return;
+        root.calendarDay = day;
+        root.showMode(target, "calendar");
+        // Gesperrt (Vollbild, kein Kalender): der Tag soll nicht beim
+        // naechsten Oeffnen auftauchen
+        if (!root.open || root.mode !== "calendar" || root.screen !== target)
+            root.calendarDay = "";
+    }
+
+    // Kalender abgemeldet, waehrend seine Seite offen ist: zu statt leerer Karte
+    readonly property bool calendarGone: root.open && root.mode === "calendar" && !Events.available
+    onCalendarGoneChanged: if (root.calendarGone) root.close()
 
     function close(): void {
         root.open = false;
@@ -257,7 +286,7 @@ Singleton {
     // allein wechselt den Monitor nicht. Die Untermenues (media, control …)
     // sind seit dem Escape-Fix ebenfalls exklusiv und gehen deshalb mit zu.
     readonly property var exclusiveModes: ["apps", "wallpaper", "theme", "power", "keys", "clipboard", "plugin",
-                                           "media", "control", "notifications", "system"]
+                                           "media", "control", "notifications", "system", "calendar"]
 
     Connections {
         target: Hyprland
@@ -519,6 +548,11 @@ Singleton {
 
         function system(): void {
             root.request("system", true);
+        }
+
+        // Blaetter-Seite Kalender (nur mit angemeldetem Kalender)
+        function calendar(): void {
+            root.request("calendar", true);
         }
 
         // Fuer Skripte/Tests: welche Monitore gerade sperren

@@ -105,6 +105,7 @@ Singleton {
         "notch.clock": { title: "Uhr", group: "Eingeklappt" },
         "notch.workspaces": { title: "Workspaces", group: "Eingeklappt" },
         "notch.date": { title: "Datum", group: "Eingeklappt" },
+        "notch.reminder": { title: "Erinnerung", group: "Eingeklappt" },
         "notch.media": { title: "Cover", group: "Eingeklappt" },
         "notch.visualizer": { title: "Visualiser", group: "Eingeklappt" },
         "notch.messages": { title: "Nachrichten-Zähler", group: "Eingeklappt" },
@@ -112,6 +113,7 @@ Singleton {
         // Aufgeklappte Uebersicht (Hover-Karte)
         "notch.hoverOpen": { title: "Beim Hovern aufklappen", group: "Aufgeklappt", desc: "Sonst per Klick" },
         "notch.calendar": { title: "Kalender", group: "Aufgeklappt" },
+        "notch.events": { title: "Termine", group: "Aufgeklappt" },
         "notch.nowPlaying": { title: "Jetzt läuft", group: "Aufgeklappt" },
         "notch.stats": { title: "Systemwerte", group: "Aufgeklappt" },
         "notch.batteries": { title: "Geräte-Akkus", group: "Aufgeklappt" },
@@ -124,6 +126,8 @@ Singleton {
         "notch.pageControl": { title: "Steuerung", group: "Seiten", sub: "notch-control" },
         "notch.pageNotifications": { title: "Benachrichtigungen", group: "Seiten", sub: "notch-notifications" },
         "notch.pageSystem": { title: "System", group: "Seiten", sub: "notch-system" },
+        // Nur mit angemeldetem Kalender in der Reihe (LauncherState.views)
+        "notch.pageCalendar": { title: "Kalender", group: "Seiten" },
         "notch.mediaSources": { title: "Quellenwahl", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
         "notch.mediaCover": { title: "Cover", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true } },
         "notch.mediaRing": { title: "Visualiser-Ring", group: "Anzeigen", page: "notch-media", requires: { "notch.pageMedia": true, "notch.mediaCover": true } },
@@ -883,11 +887,15 @@ Singleton {
                 property bool clock: true
                 property bool workspaces: true
                 property bool date: true
+                // Countdown zum naechsten Termin statt des Datums (Kalender)
+                property bool reminder: true
                 property bool media: true
                 property bool visualizer: true
                 property bool record: true
                 property bool hoverOpen: true
                 property bool calendar: true
+                // Termine unter dem Streifen (nur mit angemeldetem Kalender)
+                property bool events: true
                 property bool nowPlaying: true
                 // Systemwerte der Uebersicht; seit configVersion 2 aus
                 property bool stats: false
@@ -897,6 +905,7 @@ Singleton {
                 property bool pageControl: true
                 property bool pageNotifications: true
                 property bool pageSystem: true
+                property bool pageCalendar: true
                 property bool mediaSources: true
                 property bool mediaCover: true
                 property bool mediaRing: true

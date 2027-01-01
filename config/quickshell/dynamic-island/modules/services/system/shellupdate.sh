@@ -96,7 +96,7 @@ printf '%s\n' "$changed" | grep -q '^config/dynamic-island/rust/' && rust_change
 tree=$(git rev-parse 'HEAD:config/dynamic-island/rust' 2>/dev/null) || tree=
 
 need_build() {
-    for h in dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks; do
+    for h in dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks dynamic-island-lyrics; do
         [ -x "$bin/$h" ] || return 0
     done
     [ -x "$di/bin/dynamic-island-rs" ] || return 0
@@ -107,7 +107,7 @@ need_build() {
     oldest=
     oldest_m=
     for f in "$bin/dynamic-island-idle" "$bin/dynamic-island-bluetooth-agent" \
-             "$bin/dynamic-island-looks" "$di/bin/dynamic-island-rs"; do
+             "$bin/dynamic-island-looks" "$bin/dynamic-island-lyrics" "$di/bin/dynamic-island-rs"; do
         m=$(stat -c %Y "$f" 2>/dev/null) || continue
         if [ -z "$oldest" ] || [ "$m" -lt "$oldest_m" ]; then
             oldest="$f"
@@ -147,7 +147,7 @@ elif [ "$rust_changed" = 1 ] || need_build; then
     elif out=$(cargo build --release --quiet --manifest-path "$di/rust/Cargo.toml" --target-dir "$di/rust/target" 2>&1); then
         built="$di/rust/target/release"
         ok=1
-        for h in dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks; do
+        for h in dynamic-island-idle dynamic-island-bluetooth-agent dynamic-island-looks dynamic-island-lyrics; do
             if [ -x "$built/$h" ]; then
                 install_bin "$built/$h" "$bin/$h" || ok=0
             else

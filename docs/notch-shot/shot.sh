@@ -5,8 +5,12 @@
 #              power, apps, clipboard, keys
 #              auth[:failed|:root|:long] (pkexec-Dialog mit Attrappe statt polkit)
 #              plugin:<id> (Notch-Ansicht), wallpaper:<id> (Sektion der Wallpaper-Auswahl)
+#              reminder (Erinnerungskarte, nur mit CAL=1), calendar (Kalenderseite, nur mit CAL),
+#              calendar:<n> (Kalenderseite mit heute + n Tagen gewählt, wie ein Klick in der Übersicht)
 #   Umgebung: SRC, OUT, DELAY, LOG wie bei settings-shot; PRE = Befehl vor
 #             dem Start in der Sandbox (z. B. shell.json im Wegwerf-HOME ändern).
+#             CAL=1 = Termine aus FakeCalendar.qml (zwei Kalender, relativ zu jetzt);
+#             CAL=empty/offline/auth/later siehe FakeCalendar.qml.
 # Grenzen: wie settings-shot; ohne D-Bus/MPRIS/Hyprland fehlen Musik, Akkus,
 # Workspaces und Benachrichtigungen.
 # Masken/Schatten zeichnet der Software-Renderer nicht (Bildvorschauen leer),
@@ -24,6 +28,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 rsync -a --exclude .qmlls.ini "$SRC/" "$WORK/copy/"
 cp "$HERE/harness.qml" "$WORK/copy/shell.qml"
+# Attrappe einer Kalender-Quelle; der Harness meldet sie nur mit CAL=1 an
+cp "$HERE/FakeCalendar.qml" "$WORK/copy/"
 # pkexec-Dialog ohne polkit: Auth durch Attrappe ersetzen
 case "$1" in auth*) cp "$HERE/FakeAuth.qml" "$WORK/copy/modules/services/auth/Auth.qml" ;; esac
 # hyprctl-Attrappe mit echten Monitordaten (nur lesend geholt)
@@ -42,7 +48,7 @@ for try in 1 2 3; do
         --setenv XDG_RUNTIME_DIR /run/user/"$(id -u)" --unsetenv WAYLAND_DISPLAY --unsetenv DISPLAY \
         --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv HYPRLAND_INSTANCE_SIGNATURE \
         --setenv PATH "$WORK/bin:/usr/bin" --setenv QT_QPA_PLATFORM offscreen --setenv QT_QUICK_BACKEND software \
-        --setenv STATE "$1" --setenv OUT "$OUT/$2" --setenv DELAY "${DELAY:-6000}" \
+        --setenv STATE "$1" --setenv CAL "${CAL:-}" --setenv OUT "$OUT/$2" --setenv DELAY "${DELAY:-6000}" \
         --setenv W "${3:-900}" --setenv H "${4:-520}" \
         bash -c "${PRE:-true}; timeout 25 qs -p '$WORK/copy' --no-color 2>&1 | grep -v i18n | tail -${LOG:-0}"
     [ -f "$OUT/$2" ] && { echo "$OUT/$2"; exit 0; }

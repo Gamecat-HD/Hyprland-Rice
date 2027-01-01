@@ -16,6 +16,14 @@ import "i18n/en.js" as En
 //
 //     I18n.tr("Wechsel alle %1 min").arg(n)
 //
+// Ein optionaler zweiter Parameter ist ein Kontext fuer Woerter, die je
+// nach Ort verschieden uebersetzt werden. Gesucht wird zuerst der Schluessel
+// `kontext|text` in i18n/en.js, dann `text` als Rueckfall:
+//
+//     I18n.tr("Anzeigen", "calendar")
+//
+// Auf Deutsch kommt immer `text` unveraendert zurueck.
+//
 // Weil tr() `language` liest, uebersetzen Bindungen beim Umschalten neu.
 // Fehlende Eintraege findet auch `python i18n/check.py` (ohne Shell).
 Singleton {
@@ -30,9 +38,23 @@ Singleton {
     // Schon gemeldete Luecken, damit das Log nicht bei jeder Bindung anschlaegt
     property var reported: ({})
 
-    function tr(text: string): string {
+    function tr(text: string, context): string {
         if (root.german || !text)
             return text;
+        if (typeof context === "string" && context !== "") {
+            const key = context + "|" + text;
+            const scoped = En.strings[key];
+            if (scoped !== undefined)
+                return scoped;
+            const fallback = En.strings[text];
+            if (fallback !== undefined)
+                return fallback;
+            if (!root.reported[key]) {
+                root.reported[key] = true;
+                console.info(`i18n: keine Uebersetzung fuer "${key}"`);
+            }
+            return text;
+        }
         const out = En.strings[text];
         if (out !== undefined)
             return out;

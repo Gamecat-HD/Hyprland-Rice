@@ -14,6 +14,8 @@ Item {
     required property date day
     required property date today
     required property int offset          // Abstand zur Mitte, negativ = früher
+    // Punkt unter der Zahl: an diesem Tag gibt es Termine
+    property bool hasEvents: false
 
     readonly property int distance: Math.min(Math.abs(offset), 4)
     readonly property bool isFocus: offset === 0
@@ -72,5 +74,16 @@ Item {
             font.pixelSize: [15, 13, 11.5, 10, 9][column.distance]
             font.weight: column.isFocus || column.isToday ? Font.Bold : Font.Normal
         }
+    }
+
+    // 3 px unter der Pille; der Streifen ist dafuer 4 px hoeher (DatePanel)
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 39
+        width: 3
+        height: 3
+        radius: 1.5
+        visible: column.hasEvents
+        color: Colors.alpha(Colors.fgSurface, 0.5)
     }
 }

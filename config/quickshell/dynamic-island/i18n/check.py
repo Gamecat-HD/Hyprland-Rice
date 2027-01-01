@@ -7,6 +7,8 @@
 Erfasst String-Literale in I18n.tr(...)-Ausdruecken in QML- und JS-Dateien
 (auch Ternaries und Objekt-Maps direkt im Aufruf), ausserdem label/labels/
 desc/title/zero-Texte aus der Config.qml-Meta und aus plugin.json-Dateien.
+Ein zweites String-Literal als Kontext (`I18n.tr("Text", "ctx")`) erwartet
+den Schluessel `ctx|Text` in i18n/en.js.
 Texte, die komplett ueber Variablen kommen, meldet die Shell selbst im Log
 ("i18n: keine Uebersetzung fuer …"), sobald sie angezeigt werden.
 """
@@ -79,6 +81,46 @@ def skip_comment(src: str, i: int) -> int:
     return i
 
 
+def split_args(expr: str) -> list[str]:
+    """Argumente eines Aufrufs an Kommas ausserhalb von Strings und Klammern."""
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    i = 0
+    n = len(expr)
+    while i < n:
+        if expr.startswith("//", i) or expr.startswith("/*", i):
+            i = skip_comment(expr, i)
+            continue
+        c = expr[i]
+        if c in "\"'`":
+            i = skip_string(expr, i)
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth = max(0, depth - 1)
+        elif c == "," and depth == 0:
+            parts.append(expr[start:i])
+            start = i + 1
+        i += 1
+    parts.append(expr[start:])
+    return parts
+
+
+def single_literal(expr: str) -> str | None:
+    """Wert, wenn der Ausdruck genau ein String-Literal ist, sonst None."""
+    s = expr.strip()
+    if len(s) < 2 or s[0] not in "\"'" or s[-1] != s[0]:
+        return None
+    if skip_string(s, 0) != len(s):
+        return None
+    try:
+        return unquote(s)
+    except (ValueError, json.JSONDecodeError):
+        return None
+
+
 def find_matching(src: str, open_idx: int) -> int:
     pairs = {"(": ")", "[": "]", "{": "}"}
     stack: list[str] = []
@@ -138,7 +180,11 @@ def literal_values(expr: str) -> list[str]:
 
 
 def call_literals(src: str) -> list[str]:
-    """String-Literale aus allen I18n.tr(...)-Aufrufen (ausserhalb Kommentaren)."""
+    """Erwartete i18n-Schluessel aus allen I18n.tr(...)-Aufrufen.
+
+    Mit Kontext-Literal (`I18n.tr("Text", "ctx")`) wird `ctx|Text` erwartet;
+    sonst gelten die String-Literale des Ausdrucks selbst als Schluessel.
+    """
     out: list[str] = []
     i = 0
     n = len(src)
@@ -159,7 +205,13 @@ def call_literals(src: str) -> list[str]:
             if j < n and src[j] == "(":
                 close = find_matching(src, j)
                 if close != -1:
-                    out.extend(literal_values(src[j + 1:close]))
+                    args = src[j + 1:close]
+                    parts = split_args(args)
+                    ctx = single_literal(parts[1]) if len(parts) >= 2 else None
+                    if ctx:
+                        out.extend(f"{ctx}|{lit}" for lit in literal_values(parts[0]))
+                    else:
+                        out.extend(literal_values(args))
                     i = close + 1
                     continue
         i += 1

@@ -12,7 +12,8 @@ import qs.modules.services.core
 //
 // Quellen: bei Spotify zuerst Spotifys eigener Text ueber die Extension
 // (MediaQueue.requestLyrics, Antwort in MediaQueue.lyrics), sonst bzw. ohne
-// Treffer lrclib.net (lyrics.py, mit Cache in ~/.cache/dynamic-island/lyrics).
+// Treffer lrclib.net (dynamic-island-lyrics, ohne das Binary lyrics.py; beide mit
+// demselben Cache in ~/.cache/dynamic-island/lyrics).
 //
 // Mitlaufen ohne Polling: die MPRIS-Position laesst sich jederzeit lesen
 // (Quickshell rechnet sie aus der letzten bekannten Position und der seither
@@ -86,7 +87,9 @@ Singleton {
     function fetchLrclib(): void {
         spotifyWait.stop();
         fetch.forKey = root.key;
-        fetch.command = ["python3", "-I", root.script, root.cacheDir,
+        // dynamic-island-lyrics (Rust), sonst lyrics.py mit denselben Angaben
+        fetch.command = ["sh", "-c", "command -v dynamic-island-lyrics >/dev/null && exec dynamic-island-lyrics --cache-dir \"$2\" --artist \"$3\" --title \"$4\" --album \"$5\" --duration \"$6\"; exec python3 -I \"$@\"",
+            "sh", root.script, root.cacheDir,
             Media.artist, Media.title, Media.album,
             String(Media.hasLength ? Math.round(Media.length) : 0)];
         fetch.running = true;

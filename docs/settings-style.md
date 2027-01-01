@@ -91,6 +91,10 @@ Spalten fluchten.
   (`notch` z. B. nicht). Gewählte Symbole werden gefüllt – außer die, die
   gefüllt zum Klumpen werden (monitor, keyboard).
 - Texte: `I18n.tr("Deutsch")`, Eintrag in `i18n/en.js`, Prüfung `python i18n/check.py`.
+  Wo ein Wort je nach Ort anders heißt, gibt ein optionaler zweiter Parameter den
+  Kontext an: `I18n.tr("Anzeigen", "calendar")` sucht `calendar|Anzeigen` in
+  `en.js` und fällt sonst auf `Anzeigen` zurück (beschrieben im Kopf von
+  `I18n.qml`).
 
 ## Arbeitsweise
 
@@ -138,6 +142,31 @@ Spalten fluchten.
 - Notch-Seiten: Zeilen unter „Seiten“ schalten die ganze Karte, › öffnet die
   Teile (`notch-media|control|notifications|system`).
 
+## Seite „Kalender“ (2026-12-19)
+
+- `plugins/google-calendar/SettingsPage.qml`, eigener Eintrag in der Leiste
+  (Manifest `pages.*.sidebar: true`, Unterzeile „Google-Konto, Erinnerungen“).
+  Gegen `menu-style.md` Abschnitt 5 und diesen Stil geprüft in den Zuständen
+  ohne Zugangsdatei, Datei hinterlegt, ohne Netz und Anmeldung abgelaufen;
+  Nachher-Bilder in `docs/mockups/google-kalender/nachher/`.
+- Gruppen „Google-Konto“, „Anzeigen“, „Erinnerungen“ im Stil von
+  `GroupCard`/`SettingsRow` (Inhalt max. 760 px, Zeilen 50/60 px, Überschrift
+  13 px DemiBold `fgSurfaceVariant`, Trennlinie `alpha(outline, 0.15)` 16 px
+  eingerückt, Gruppenabstand 22). Die Gruppen „Anzeigen“ und „Erinnerungen“
+  erscheinen erst nach der Anmeldung (auch bei abgelaufener Anmeldung mit dem
+  letzten Kalenderstand).
+- Je Zustand ein Mittel: Kontozeile bzw. Fehlerzeile in `Colors.error`
+  („Anmeldung abgelaufen“, „Keine Desktop-Client-Datei“); „Anmelden“ und
+  „Neu anmelden“ sind jeweils die eine gefüllte Hauptaktion, „Abbrechen“ schlicht;
+  „Abmelden“ steht als `danger` im ⋮ und fragt an Ort und Stelle nach
+  („Abmelden?“, Abbrechen links, Abmelden rechts gefüllt in `danger`).
+- Keine Kürzel, Bedienhinweise, Fußzeilen, Zähler oder Pfade; die Schalter
+  `notch.events`, `notch.reminder` und `notch.pageCalendar` stehen auf der
+  Notch-Seite, nicht hier (G1). Kalender erscheinen als Zeile mit 10-px-
+  Farbpunkt, Name und Schalter, die Vorlaufzeit als Dropdown.
+- Texte über `I18n.tr`, „Anzeigen“ mit Kontext `calendar` („Calendars shown“);
+  keine doppelte Überschrift der Seite.
+
 ## Netzwerk und Bluetooth (2026-12-10)
 
 - Zwei Seiten statt „Bluetooth & VPN“: `NetworkEditor` (WLAN, LAN, darunter der
@@ -151,7 +180,7 @@ Spalten fluchten.
 
 ## Noch nicht nach diesem Stil geprüft
 
-- Plugin-Seiten (z. B. Terminal-Looks-Editor).
+- Plugin-Seiten (außer der Seite „Kalender“ oben, z. B. Terminal-Looks-Editor).
 - Helligkeit/Lautstärke-Regler (`LevelSlider`, `OsdSlider`): bei hohem Wert
   eine voll helle Pille.
 - Textfelder: `Field` (MonitorsEditor) und `KbField` könnten `AccountField`

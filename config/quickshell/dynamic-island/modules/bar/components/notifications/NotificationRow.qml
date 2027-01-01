@@ -193,7 +193,9 @@ Item {
                 anchors.centerIn: parent
                 visible: icon.status !== Image.Ready
 
-                text: row.critical ? "release_alert" : row.hasPreview ? "screenshot_region" : "chat"
+                // Eigene Eintraege der Shell bringen ein Symbol mit (Kalender: "event")
+                text: row.critical ? "release_alert" : row.hasPreview ? "screenshot_region"
+                                                                     : (row.notif?.symbol || "chat")
                 color: row.critical ? Colors.error : Colors.fgSurfaceVariant
                 font.family: "Material Symbols Outlined"
                 font.pixelSize: row.iconSize - 4

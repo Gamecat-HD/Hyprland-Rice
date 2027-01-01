@@ -9,6 +9,8 @@
 #   Umgebung: SRC  Shell-Ordner (Vorgabe: der aus diesem Repo)
 #             OUT  Ordner fuer die Bilder (Vorgabe: ./shots)
 #             DELAY ms bis zum Bild (Vorgabe 6000), LOG Zeilen Log (Vorgabe 0)
+#             PRE  Befehl vor dem Start in der Sandbox (z. B. shell.json oder
+#                  plugins.json im Wegwerf-HOME aendern)
 #
 # Grenzen: Popups (Dropdown/⋮) fehlen im Bild (Overlay-Ebene), MultiEffect-
 # Masken/Schatten zeichnet der Software-Renderer nicht (Bildvorschauen leer),
@@ -44,7 +46,7 @@ for try in 1 2 3; do
         --setenv PATH "$WORK/bin:/usr/bin" --setenv QT_QPA_PLATFORM offscreen --setenv QT_QUICK_BACKEND software \
         --setenv SECTION "$1" --setenv OUT "$OUT/$2" --setenv DELAY "${DELAY:-6000}" \
         --setenv W "${3:-1400}" --setenv H "${4:-900}" \
-        bash -c "timeout 25 qs -p '$WORK/copy' --no-color 2>&1 | grep -v i18n | tail -${LOG:-0}"
+        bash -c "${PRE:-true}; timeout 25 qs -p '$WORK/copy' --no-color 2>&1 | grep -v i18n | tail -${LOG:-0}"
     [ -f "$OUT/$2" ] && { echo "$OUT/$2"; exit 0; }
 done
 echo "kein Bild: $2" >&2
