@@ -1,0 +1,20 @@
+[package]
+name = "dynamic-island-lyrics"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dynamic-island-lyrics"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+# Features wie in cli: cargo vereinigt sie im Workspace, mehr hier aendert auch die CLI
+clap = { version = "4", default-features = false, features = ["std", "derive", "error-context"] }
+regex = "1"
+reqwest = { version = "0.13.5", features = ["blocking", "query", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+sha1_smol = "1"

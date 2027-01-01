@@ -2,13 +2,15 @@
 
 Rust-Fassungen von Shell-Helfern, die vorher in Python liefen. Die QML-Dateien
 starten das Binary aus `~/.local/bin`, wenn es dort liegt, sonst das Python-Skript.
-Beide sprechen dasselbe Protokoll. `install.sh` baut und installiert die Binaries.
+Beide sprechen dasselbe Protokoll
+(`dynamic-island-lyrics` nimmt seine Angaben aber als Optionen statt der Reihe nach). `install.sh` baut und installiert die Binaries.
 
 | Binary | Python-Fassung | Aufrufer |
 |---|---|---|
 | `dynamic-island-idle` | `modules/services/idle/idlehelper.py` | `Idle.qml` |
 | `dynamic-island-bluetooth-agent` | `modules/services/bluetooth/agent.py` | `BluetoothService.qml` |
 | `dynamic-island-looks` | `plugins/terminal/looks.py` | `plugins/terminal/Main.qml` |
+| `dynamic-island-lyrics` | `modules/services/media/lyrics.py` | `Lyrics.qml` |
 
 `dynamic-island-rs` ist das neue Frontend von `dynamic-island`. Es macht `plugin`,
 `scheme` und `wallpaper` selbst. Alles andere, jede Hilfe und jede Eingabe, die es
@@ -34,7 +36,7 @@ Ein Nachbau wuerde also fast jedes Wallpaper anders einfaerben.
 Binary loeschen und die Shell neu starten, fuer die CLI den Symlink umstellen:
 
 ```sh
-rm ~/.local/bin/dynamic-island-idle ~/.local/bin/dynamic-island-bluetooth-agent ~/.local/bin/dynamic-island-looks
+rm ~/.local/bin/dynamic-island-idle ~/.local/bin/dynamic-island-bluetooth-agent ~/.local/bin/dynamic-island-looks ~/.local/bin/dynamic-island-lyrics
 ln -sfn ~/.config/dynamic-island/bin/dynamic-island ~/.local/bin/dynamic-island
 ```
 
