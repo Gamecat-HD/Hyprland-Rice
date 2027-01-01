@@ -1,6 +1,6 @@
 # Performance-Analyse & Optimierungsbericht (`dynamic-island`)
 
-**Stand:** Worktree `/home/user/hyprland-rice-pakete/perf` (Branch `mm-perf`), Zielplattform Quickshell / Qt 6.12 / Hyprland.  
+**Stand:** Worktree `~/hyprland-rice-pakete/perf` (Branch `mm-perf`), Zielplattform Quickshell / Qt 6.12 / Hyprland.  
 **Basiscode:** `config/quickshell/dynamic-island/`
 
 > **Hinweis:** Die Abschnitte 1–5 sind der ungepruefte Rohbericht. Was davon

@@ -1,9 +1,9 @@
 # Umsetzungsplan: Menüs minimal
 
-Stand 2026-12-18. Worktree `/home/user/hyprland-rice-menues`, Branch
+Stand 2026-12-18. Worktree `~/hyprland-rice-menues`, Branch
 `menues-minimal` (Basis `main` f60a4d5). Shell-Code:
 `config/quickshell/dynamic-island/`, alle Pfade unten relativ dazu.
-`/home/user/hyprland-rice` ist die Live-Shell und wird nicht angefasst.
+`~/hyprland-rice` ist die Live-Shell und wird nicht angefasst.
 
 Maßstab ist [`docs/menu-style.md`](../../menu-style.md). Vorher-Bilder:
 `docs/mockups/menues-minimal/vorher/`. Zeilennummern gelten für f60a4d5 und
@@ -591,9 +591,9 @@ auf den Notch-Zweig kürzen.
 > `qs -p <worktree>` oder `qs -c dynamic-island` zum Testen starten.
 
 ```bash
-cd /home/user/hyprland-rice-menues
-export SRC=/home/user/hyprland-rice-menues/config/quickshell/dynamic-island
-export OUT=/home/user/hyprland-rice-menues/docs/mockups/menues-minimal/nachher
+cd ~/hyprland-rice-menues
+export SRC=~/hyprland-rice-menues/config/quickshell/dynamic-island
+export OUT=~/hyprland-rice-menues/docs/mockups/menues-minimal/nachher
 N=$OUT
 
 # Notch: shot.sh <zustand> <datei> [b h], Bild landet in $OUT

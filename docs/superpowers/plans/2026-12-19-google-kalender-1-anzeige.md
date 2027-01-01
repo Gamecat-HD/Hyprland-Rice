@@ -14,7 +14,7 @@ Pfade ohne Präfix sind relativ zu `config/quickshell/dynamic-island/`; `docs/�
 
 ## Global Constraints
 
-- Arbeiten nur in einem Git-Worktree (`git worktree add -b google-kalender ~/projects/hyprland-rice-kalender main`). `/home/user/hyprland-rice` ist die laufende Shell (`~/.config/quickshell/dynamic-island` zeigt darauf) und wird nicht angefasst; untracked `config/hypr/custom/` und `config/hypr/monitors.lua.bak` nie anfassen.
+- Arbeiten nur in einem Git-Worktree (`git worktree add -b google-kalender ~/projects/hyprland-rice-kalender main`). `~/hyprland-rice` ist die laufende Shell (`~/.config/quickshell/dynamic-island` zeigt darauf) und wird nicht angefasst; untracked `config/hypr/custom/` und `config/hypr/monitors.lua.bak` nie anfassen.
 - Die Shell nie außerhalb der Sandbox starten (`qs -p …` beendet sonst die laufende Shell). Geprüft wird nur über `docs/*-shot/shot.sh`.
 - Helfer nur mit Python-Standardbibliothek; keine neuen Pakete, kein `pip`.
 - Scopes, genau diese zwei, von Anfang an: `https://www.googleapis.com/auth/calendar.events` und `https://www.googleapis.com/auth/calendar.calendarlist.readonly`.

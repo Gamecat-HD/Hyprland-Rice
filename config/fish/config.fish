@@ -49,10 +49,10 @@ export PATH="$HOME/.local/bin:$PATH"
 
 
 # Added by Antigravity CLI installer
-set -gx PATH "/home/user/.local/bin" $PATH
+set -gx PATH "$HOME/.local/bin" $PATH
 
 # opencode
-fish_add_path /home/user/.opencode/bin
+fish_add_path $HOME/.opencode/bin
 
 # bun
 set --export BUN_INSTALL "/tmp/opencode/bun"
